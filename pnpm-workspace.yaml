@@ -3,5 +3,4 @@ allowBuilds:
 overrides:
   "@emnapi/runtime": "1.11.3"
 minimumReleaseAgeExclude:
-  - "@astrojs/vite-plugin-astro@0.1.6"
-  - astro@7.5.1
+  - astro@7.5.2
