@@ -1,6 +1,7 @@
 import { defineConfig, fontProviders } from "astro/config";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
+import vercel from "@astrojs/vercel";
 import { napiImageService } from "@astrojs/image-napi";
 
 import tailwindcss from "@tailwindcss/vite";
@@ -8,8 +9,41 @@ import tailwindcss from "@tailwindcss/vite";
 // https://astro.build/config
 export default defineConfig({
   site: "https://www.stephenpark.dev",
+  adapter: vercel({
+    staticHeaders: true,
+  }),
   prefetch: {
     prefetchAll: true,
+  },
+  markdown: {
+    syntaxHighlight: "prism",
+  },
+  security: {
+    csp: {
+      algorithm: "SHA-256",
+      directives: [
+        "default-src 'self'",
+        "img-src 'self' data: blob: https://vercel.live https://vercel.com",
+        "font-src 'self' https://vercel.live https://assets.vercel.com",
+        "connect-src 'self' https://api.open-meteo.com https://vercel.live wss://ws-us3.pusher.com",
+        "frame-src https://vercel.live",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "form-action 'self'",
+        "upgrade-insecure-requests",
+      ],
+      scriptDirective: {
+        resources: ["'self'", "https://vercel.live"],
+      },
+      styleDirective: {
+        resources: [
+          { resource: "'self'", kind: "element" },
+          { resource: "https://vercel.live", kind: "element" },
+          { resource: "'unsafe-inline'", kind: "attribute" },
+        ],
+      },
+    },
   },
   integrations: [mdx(), sitemap()],
   fonts: [
