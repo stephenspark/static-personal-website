@@ -138,14 +138,6 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
         </button>
         <button
           type="button"
-          data-travel-view="globe"
-          aria-pressed="false"
-          class="cursor-pointer rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65 aria-[pressed=false]:hover:text-base-content"
-        >
-          3D Globe
-        </button>
-        <button
-          type="button"
           data-travel-view="us"
           aria-pressed="false"
           class="cursor-pointer rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65 aria-[pressed=false]:hover:text-base-content"
@@ -213,15 +205,6 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
         </div>
       </div>
     </div>
-
-    <!-- Globe Rotation Presets (shown only in 3D Globe mode) -->
-    <div
-      id="travel-globe-presets"
-      hidden
-      role="group"
-      aria-label="Globe camera focus presets"
-      class="flex flex-wrap items-center gap-1.5"
-    ></div>
 
     <!-- Main Visualization Stage -->
     <div

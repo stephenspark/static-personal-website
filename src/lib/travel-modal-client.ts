@@ -15,22 +15,8 @@ import {
   type TravelTag,
 } from "./travels";
 
-type ViewMode = "world" | "globe" | "us" | "charts" | "list";
+type ViewMode = "world" | "us" | "charts" | "list";
 type DotSizeMode = "uniform" | "visits" | "days";
-
-interface GlobePreset {
-  id: string;
-  label: string;
-  rotate: [number, number];
-}
-
-const GLOBE_PRESETS: readonly GlobePreset[] = [
-  { id: "home", label: "Pacific / Home", rotate: [125, -28] },
-  { id: "americas", label: "Americas", rotate: [95, -18] },
-  { id: "europe", label: "Europe", rotate: [-10, -48] },
-  { id: "asia", label: "Asia", rotate: [-126, -28] },
-  { id: "oceania", label: "Oceania", rotate: [-155, 28] },
-];
 
 async function loadMapDeps() {
   const [Plot, topojson, worldAtlas, usAtlas] = await Promise.all([
@@ -156,7 +142,6 @@ function initTravelModal(): void {
   const dialog = document.getElementById("travel-map-dialog") as HTMLDialogElement | null;
   const dataEl = document.getElementById("travel-places-data");
   const stageEl = document.getElementById("travel-viz-stage");
-  const globePresetsBar = document.getElementById("travel-globe-presets");
   const mapOptionsBar = document.getElementById("travel-map-options");
   const statusLiveEl = document.getElementById("travel-filter-live");
   const closeBtn = document.getElementById("travel-modal-close");
@@ -177,7 +162,6 @@ function initTravelModal(): void {
   let activeView: ViewMode = "world";
   let showArcs = false;
   let dotSizeMode: DotSizeMode = "visits";
-  let globeRotate: [number, number] = [125, -28];
   const filters: TravelFilters = {
     continent: "all",
     status: "all",
@@ -206,24 +190,6 @@ function initTravelModal(): void {
   const sizeButtons = Array.from(
     dialog.querySelectorAll<HTMLButtonElement>("button[data-travel-size]"),
   );
-
-  // Build globe rotation preset buttons
-  if (globePresetsBar) {
-    globePresetsBar.replaceChildren();
-    for (const preset of GLOBE_PRESETS) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.dataset.globePreset = preset.id;
-      btn.textContent = preset.label;
-      btn.className =
-        "cursor-pointer rounded-md border border-base-content/12 px-2 py-1 font-mono text-[11px] text-base-content/70 transition-colors hover:border-primary/40 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
-      btn.addEventListener("click", () => {
-        globeRotate = [...preset.rotate];
-        renderCurrentView();
-      });
-      globePresetsBar.appendChild(btn);
-    }
-  }
 
   function hasActiveFilters(): boolean {
     return filters.continent !== "all" || filters.status !== "all" || filters.tag !== "all";
@@ -263,12 +229,9 @@ function initTravelModal(): void {
     if (resetBtn) {
       resetBtn.hidden = !hasActiveFilters();
     }
-    const isMapView = activeView === "world" || activeView === "globe" || activeView === "us";
+    const isMapView = activeView === "world" || activeView === "us";
     if (mapOptionsBar) {
       mapOptionsBar.hidden = !isMapView;
-    }
-    if (globePresetsBar) {
-      globePresetsBar.hidden = activeView !== "globe";
     }
   }
 
@@ -311,14 +274,12 @@ function initTravelModal(): void {
     stageEl.replaceChildren(wrap);
   }
 
-  function renderWorldOrGlobe(filtered: readonly TravelPlace[], isGlobe: boolean): void {
+  function renderWorldMap(filtered: readonly TravelPlace[]): void {
     if (!stageEl || !deps) return;
     const { Plot, countries } = deps;
     const width = Math.max(300, Math.round(stageEl.clientWidth || 760));
     const compact = width < 480;
-    const height = isGlobe
-      ? Math.min(compact ? 340 : 440, Math.round(width * 0.72))
-      : Math.round(width * 0.52);
+    const height = Math.round(width * 0.52);
 
     const visitedIsos = new Set(filtered.map((p) => p.countryIso.padStart(3, "0")));
     const arcs = showArcs ? buildFlightArcs(filtered, homeBase) : [];
@@ -333,8 +294,8 @@ function initTravelModal(): void {
     const svg = Plot.plot({
       width,
       height,
-      margin: isGlobe ? 10 : 6,
-      projection: isGlobe ? { type: "orthographic", rotate: globeRotate } : { type: "equal-earth" },
+      margin: 6,
+      projection: { type: "equal-earth" },
       style: {
         background: "transparent",
         color: "var(--color-base-content)",
@@ -345,7 +306,7 @@ function initTravelModal(): void {
       marks: [
         Plot.sphere({
           fill: "var(--color-base-200)",
-          fillOpacity: isGlobe ? 0.65 : 0.45,
+          fillOpacity: 0.45,
           stroke: "var(--color-base-content)",
           strokeOpacity: 0.18,
           strokeWidth: 1,
@@ -448,55 +409,7 @@ function initTravelModal(): void {
       ],
     });
 
-    const container = document.createElement("div");
-    container.className = isGlobe
-      ? "relative cursor-grab active:cursor-grabbing select-none touch-none"
-      : "relative";
-    container.appendChild(svg);
-
-    if (isGlobe) {
-      const hint = document.createElement("p");
-      hint.className = "mt-2 text-center font-mono text-[11px] text-base-content/50";
-      hint.textContent = "Drag globe to spin or pick a region preset above.";
-      container.appendChild(hint);
-
-      let dragging = false;
-      let startX = 0;
-      let startY = 0;
-      let startRotate: [number, number] = [...globeRotate];
-      let rafId = 0;
-
-      container.addEventListener("pointerdown", (e) => {
-        dragging = true;
-        startX = e.clientX;
-        startY = e.clientY;
-        startRotate = [...globeRotate];
-        container.setPointerCapture(e.pointerId);
-      });
-
-      container.addEventListener("pointermove", (e) => {
-        if (!dragging) return;
-        const dx = e.clientX - startX;
-        const dy = e.clientY - startY;
-        const nextLon = startRotate[0] + dx * 0.45;
-        const nextLat = Math.max(-75, Math.min(75, startRotate[1] - dy * 0.35));
-        globeRotate = [nextLon, nextLat];
-        if (!rafId) {
-          rafId = requestAnimationFrame(() => {
-            rafId = 0;
-            renderWorldOrGlobe(filtered, true);
-          });
-        }
-      });
-
-      const stopDrag = (): void => {
-        dragging = false;
-      };
-      container.addEventListener("pointerup", stopDrag);
-      container.addEventListener("pointercancel", stopDrag);
-    }
-
-    stageEl.replaceChildren(container);
+    stageEl.replaceChildren(svg);
   }
 
   function renderUsMap(filtered: readonly TravelPlace[]): void {
@@ -912,9 +825,7 @@ function initTravelModal(): void {
     }
 
     if (activeView === "world") {
-      renderWorldOrGlobe(filtered, false);
-    } else if (activeView === "globe") {
-      renderWorldOrGlobe(filtered, true);
+      renderWorldMap(filtered);
     } else if (activeView === "us") {
       renderUsMap(filtered);
     } else {
