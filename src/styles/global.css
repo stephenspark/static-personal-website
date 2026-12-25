@@ -134,13 +134,11 @@
     --color-primary-content: oklch(100% 0 0);
   }
 
-  :root:not([data-contrast="normal"])
-    [class*="text-base-content/"]:not([aria-pressed="true"]) {
+  :root:not([data-contrast="normal"]) [class*="text-base-content/"]:not([aria-pressed="true"]) {
     color: color-mix(in oklab, var(--color-base-content) 92%, transparent);
   }
 
-  :root:not([data-contrast="normal"])
-    [aria-hidden="true"][class*="text-base-content/"] {
+  :root:not([data-contrast="normal"]) [aria-hidden="true"][class*="text-base-content/"] {
     color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
   }
 

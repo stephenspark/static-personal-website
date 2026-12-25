@@ -15,36 +15,29 @@ const { photos, profileUrl } = Astro.props;
   id="photo-lightbox"
   closedby="any"
   aria-labelledby="lightbox-title"
-  class="photo-lightbox m-auto max-w-[min(94vw,72rem)] max-h-[94dvh] w-fit flex-col gap-3 rounded-2xl bg-base-100/95 text-base-content p-3 sm:p-4 ring-1 ring-base-content/12 shadow-2xl overflow-hidden"
+  class="photo-lightbox m-auto max-h-[94dvh] w-fit max-w-[min(94vw,72rem)] flex-col gap-3 overflow-hidden rounded-2xl bg-base-100/95 p-3 text-base-content shadow-2xl ring-1 ring-base-content/12 sm:p-4"
 >
   <div class="flex items-center justify-between gap-4 px-1">
-    <div class="flex items-center gap-2.5 min-w-0">
-      <span
-        id="lightbox-counter"
-        class="font-mono text-xs text-base-content/55 shrink-0"
-      ></span>
+    <div class="flex min-w-0 items-center gap-2.5">
+      <span id="lightbox-counter" class="shrink-0 font-mono text-xs text-base-content/55"></span>
       <span
         id="lightbox-pinned"
         hidden
-        class="inline-flex items-center gap-1 rounded-md bg-primary/14 px-1.5 py-0.5 font-mono text-[11px] text-primary shrink-0"
+        class="inline-flex shrink-0 items-center gap-1 rounded-md bg-primary/14 px-1.5 py-0.5 font-mono text-[11px] text-primary"
       >
         <Icon name="pin" size={10} />
         Pinned
       </span>
-      <h2
-        id="lightbox-title"
-        class="text-sm font-medium text-base-content truncate"
-      >
-      </h2>
+      <h2 id="lightbox-title" class="truncate text-sm font-medium text-base-content"></h2>
     </div>
 
-    <div class="flex items-center gap-1 shrink-0">
+    <div class="flex shrink-0 items-center gap-1">
       <a
         id="lightbox-glass-link"
         href={profileUrl}
         target="_blank"
         rel="noreferrer"
-        class="btn btn-ghost btn-xs text-base-content/70 hover:text-base-content hover:bg-base-content/10 gap-1"
+        class="btn gap-1 btn-ghost text-base-content/70 btn-xs hover:bg-base-content/10 hover:text-base-content"
       >
         Glass
         <Icon name="arrow-up-right" size={12} />
@@ -54,7 +47,7 @@ const { photos, profileUrl } = Astro.props;
         type="button"
         autofocus
         aria-label="Close lightbox"
-        class="btn btn-ghost btn-circle btn-xs text-base-content/75 hover:text-base-content hover:bg-base-content/10"
+        class="btn btn-circle btn-ghost text-base-content/75 btn-xs hover:bg-base-content/10 hover:text-base-content"
       >
         <Icon name="close" size={16} />
       </button>
@@ -63,13 +56,13 @@ const { photos, profileUrl } = Astro.props;
 
   <div
     id="lightbox-stage"
-    class="relative flex items-center justify-center min-h-0 flex-1 select-none [touch-action:pan-y_pinch-zoom]"
+    class="relative flex min-h-0 flex-1 [touch-action:pan-y_pinch-zoom] items-center justify-center select-none"
   >
     <button
       id="lightbox-prev"
       type="button"
       aria-label="Previous photo"
-      class="btn btn-circle btn-sm bg-black/50 hover:bg-black/75 border-white/15 text-white absolute left-2 z-10 backdrop-blur-xs"
+      class="btn absolute left-2 z-10 btn-circle border-white/15 bg-black/50 text-white backdrop-blur-xs btn-sm hover:bg-black/75"
     >
       <Icon name="chevron-left" size={16} />
     </button>
@@ -78,14 +71,14 @@ const { photos, profileUrl } = Astro.props;
       id="lightbox-image"
       src=""
       alt=""
-      class="max-h-[75dvh] max-w-[min(88vw,68rem)] w-auto h-auto object-contain rounded-lg"
+      class="h-auto max-h-[75dvh] w-auto max-w-[min(88vw,68rem)] rounded-lg object-contain"
     />
 
     <button
       id="lightbox-next"
       type="button"
       aria-label="Next photo"
-      class="btn btn-circle btn-sm bg-black/50 hover:bg-black/75 border-white/15 text-white absolute right-2 z-10 backdrop-blur-xs"
+      class="btn absolute right-2 z-10 btn-circle border-white/15 bg-black/50 text-white backdrop-blur-xs btn-sm hover:bg-black/75"
     >
       <Icon name="chevron-right" size={16} />
     </button>
@@ -94,51 +87,28 @@ const { photos, profileUrl } = Astro.props;
   <div
     id="lightbox-exif"
     class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 pt-0.5 font-mono text-xs text-base-content/60"
-  >
-  </div>
+  ></div>
 </dialog>
 
-<script
-  id="photos-data"
-  type="application/json"
-  set:html={serializeJsonForScript(photos)}
-/>
+<script id="photos-data" type="application/json" set:html={serializeJsonForScript(photos)} />
 
 <script>
   import type { LightboxPhoto } from "../lib/glass";
 
   const dataEl = document.getElementById("photos-data");
-  const dialog = document.getElementById(
-    "photo-lightbox",
-  ) as HTMLDialogElement | null;
+  const dialog = document.getElementById("photo-lightbox") as HTMLDialogElement | null;
   const stageEl = document.getElementById("lightbox-stage");
-  const imgEl = document.getElementById(
-    "lightbox-image",
-  ) as HTMLImageElement | null;
+  const imgEl = document.getElementById("lightbox-image") as HTMLImageElement | null;
   const titleEl = document.getElementById("lightbox-title");
   const counterEl = document.getElementById("lightbox-counter");
   const pinnedBadgeEl = document.getElementById("lightbox-pinned");
   const exifEl = document.getElementById("lightbox-exif");
-  const glassLinkEl = document.getElementById(
-    "lightbox-glass-link",
-  ) as HTMLAnchorElement | null;
+  const glassLinkEl = document.getElementById("lightbox-glass-link") as HTMLAnchorElement | null;
   const closeBtn = document.getElementById("lightbox-close");
-  const prevBtn = document.getElementById(
-    "lightbox-prev",
-  ) as HTMLButtonElement | null;
-  const nextBtn = document.getElementById(
-    "lightbox-next",
-  ) as HTMLButtonElement | null;
+  const prevBtn = document.getElementById("lightbox-prev") as HTMLButtonElement | null;
+  const nextBtn = document.getElementById("lightbox-next") as HTMLButtonElement | null;
 
-  if (
-    dataEl &&
-    dialog &&
-    imgEl &&
-    titleEl &&
-    counterEl &&
-    exifEl &&
-    glassLinkEl
-  ) {
+  if (dataEl && dialog && imgEl && titleEl && counterEl && exifEl && glassLinkEl) {
     const photos = JSON.parse(dataEl.textContent || "[]") as LightboxPhoto[];
     const loadedFullSrcs = new Set<string>();
     const previewSrcByIndex = new Map<number, string>();
@@ -150,17 +120,13 @@ const { photos, profileUrl } = Astro.props;
       if (supportsDisplayTransition !== undefined) {
         return supportsDisplayTransition;
       }
-      if (
-        !window.CSS?.supports?.("transition-behavior", "allow-discrete") ||
-        !document.body
-      ) {
+      if (!window.CSS?.supports?.("transition-behavior", "allow-discrete") || !document.body) {
         return false;
       }
       const probe = document.createElement("div");
-      probe.style.cssText =
-        "transition: display 1s allow-discrete !important; display: block;";
+      probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
       document.body.appendChild(probe);
-      getComputedStyle(probe).display;
+      void getComputedStyle(probe).display;
       probe.style.display = "none";
       supportsDisplayTransition = getComputedStyle(probe).display === "block";
       probe.remove();
@@ -168,10 +134,7 @@ const { photos, profileUrl } = Astro.props;
     }
 
     function supportsTopLayerExit(): boolean {
-      return (
-        Boolean(window.CSS?.supports?.("overlay", "auto")) &&
-        canTransitionDisplay()
-      );
+      return Boolean(window.CSS?.supports?.("overlay", "auto")) && canTransitionDisplay();
     }
 
     async function closeLightbox(): Promise<void> {
@@ -230,8 +193,7 @@ const { photos, profileUrl } = Astro.props;
       if (loadedFullSrcs.has(photo.fullSrc)) {
         imgEl.src = photo.fullSrc;
       } else {
-        const previewSrc =
-          previewSrcByIndex.get(photo.index) || photo.thumbSrc;
+        const previewSrc = previewSrcByIndex.get(photo.index) || photo.thumbSrc;
         imgEl.src = previewSrc;
 
         const hiRes = new Image();
@@ -286,24 +248,17 @@ const { photos, profileUrl } = Astro.props;
 
     document.addEventListener("gallery:filter-change", (event) => {
       const lens = (event as CustomEvent<{ lens?: string }>).detail?.lens ?? "all";
-      visiblePhotos =
-        lens === "all"
-          ? photos
-          : photos.filter((photo) => photo.lens === lens);
+      visiblePhotos = lens === "all" ? photos : photos.filter((photo) => photo.lens === lens);
       activeVisibleIndex = 0;
     });
 
     document.addEventListener("gallery:open-photo", (event) => {
-      const detail = (
-        event as CustomEvent<{ photoIndex?: number; previewSrc?: string }>
-      ).detail;
+      const detail = (event as CustomEvent<{ photoIndex?: number; previewSrc?: string }>).detail;
       if (typeof detail?.photoIndex !== "number") return;
       if (detail.previewSrc) {
         previewSrcByIndex.set(detail.photoIndex, detail.previewSrc);
       }
-      const visibleIdx = visiblePhotos.findIndex(
-        (photo) => photo.index === detail.photoIndex,
-      );
+      const visibleIdx = visiblePhotos.findIndex((photo) => photo.index === detail.photoIndex);
       if (visibleIdx === -1) return;
       renderPhoto(visibleIdx);
       dialog.removeAttribute("data-closing");
@@ -337,10 +292,7 @@ const { photos, profileUrl } = Astro.props;
       const isOutside = (e: PointerEvent): boolean => {
         const r = dialog.getBoundingClientRect();
         return (
-          e.clientX < r.left ||
-          e.clientX > r.right ||
-          e.clientY < r.top ||
-          e.clientY > r.bottom
+          e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
         );
       };
       let pressedOutside = false;
@@ -419,10 +371,7 @@ const { photos, profileUrl } = Astro.props;
 
           const dx = touch.clientX - startX;
           const dy = touch.clientY - startY;
-          if (
-            Math.abs(dx) >= SWIPE_MIN_X &&
-            Math.abs(dx) > Math.abs(dy) * SWIPE_HORIZONTAL_RATIO
-          ) {
+          if (Math.abs(dx) >= SWIPE_MIN_X && Math.abs(dx) > Math.abs(dy) * SWIPE_HORIZONTAL_RATIO) {
             stepPhoto(dx < 0 ? 1 : -1);
           }
         },

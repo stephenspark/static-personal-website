@@ -22,116 +22,99 @@ const tagFilters = Array.from(tagCounts.entries())
   .map(([name, count]) => ({ name, count }));
 ---
 
-<Layout
-  title="Journal"
-  description="Notes on bouldering, travel, and hobbies by Stephen Park."
->
-  <main class="flex-1 w-full max-w-5xl mx-auto px-6 py-12 sm:py-16">
+<Layout title="Journal" description="Notes on bouldering, travel, and hobbies by Stephen Park.">
+  <main class="mx-auto w-full max-w-5xl flex-1 px-6 py-12 sm:py-16">
     <div class="animate-fade-up">
       <div class:list={[tagFilters.length > 1 ? "mb-6" : "mb-10"]}>
-        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Journal</h1>
-        <p class="text-sm text-base-content/60 mt-1.5">
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Journal</h1>
+        <p class="mt-1.5 text-sm text-base-content/60">
           Notes on bouldering, travel, and everything outside of work
         </p>
       </div>
 
-      {
-        tagFilters.length > 1 && (
-          <div class="mb-7">
-            <div
-              role="group"
-              aria-label="Filter journal entries by topic"
-              class="flex flex-wrap items-center gap-1.5"
+      {tagFilters.length > 1 && (
+        <div class="mb-7">
+          <div
+            role="group"
+            aria-label="Filter journal entries by topic"
+            class="flex flex-wrap items-center gap-1.5"
+          >
+            <button
+              type="button"
+              data-tag-filter="all"
+              aria-pressed="true"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
             >
+              <span>All</span>
+              <span class="text-[11px] tabular-nums opacity-60">{entries.length}</span>
+            </button>
+            {tagFilters.map((tag) => (
               <button
                 type="button"
-                data-tag-filter="all"
-                aria-pressed="true"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                data-tag-filter={tag.name}
+                aria-pressed="false"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
               >
-                <span>All</span>
-                <span class="text-[11px] opacity-60 tabular-nums">
-                  {entries.length}
-                </span>
+                <span>{tag.name}</span>
+                <span class="text-[11px] tabular-nums opacity-60">{tag.count}</span>
               </button>
-              {tagFilters.map((tag) => (
-                <button
-                  type="button"
-                  data-tag-filter={tag.name}
-                  aria-pressed="false"
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  <span>{tag.name}</span>
-                  <span class="text-[11px] opacity-60 tabular-nums">
-                    {tag.count}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <p
-              id="journal-filter-status"
-              aria-live="polite"
-              class="sr-only"
-            />
+            ))}
           </div>
-        )
-      }
+          <p id="journal-filter-status" aria-live="polite" class="sr-only" />
+        </div>
+      )}
 
-      {
-        entries.length === 0 ? (
-          <section class="rounded-2xl border border-base-content/10 bg-base-200/45 p-8">
-            <p class="text-sm text-base-content/70">
-              No journal entries published yet. Check back soon.
-            </p>
-          </section>
-        ) : (
-          <ol class="divide-y divide-base-content/8 border-t border-base-content/8">
-            {entries.map((entry) => {
-              const formattedDate = formatJournalDate(entry.data.pubDate);
-              const readMinutes = estimateReadingMinutes(entry.body);
-              return (
-                <li data-entry-tags={entry.data.tags.join(",")}>
-                  <a
-                    href={`/journal/${entry.id}`}
-                    class="group block py-6 -mx-3 px-3 rounded-xl hover:bg-base-content/4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  >
-                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/50">
-                      <time datetime={entry.data.pubDate.toISOString()}>
-                        {formattedDate}
-                      </time>
-                      <span aria-hidden="true" class="text-base-content/25">
-                        &middot;
-                      </span>
-                      <span>{readMinutes} min read</span>
-                      {entry.data.tags.map((tag) => (
-                        <>
-                          <span aria-hidden="true" class="text-base-content/25">
-                            &middot;
-                          </span>
-                          <span class="text-primary/85">{tag}</span>
-                        </>
-                      ))}
-                    </div>
+      {entries.length === 0 ? (
+        <section class="rounded-2xl border border-base-content/10 bg-base-200/45 p-8">
+          <p class="text-sm text-base-content/70">
+            No journal entries published yet. Check back soon.
+          </p>
+        </section>
+      ) : (
+        <ol class="divide-y divide-base-content/8 border-t border-base-content/8">
+          {entries.map((entry) => {
+            const formattedDate = formatJournalDate(entry.data.pubDate);
+            const readMinutes = estimateReadingMinutes(entry.body);
+            return (
+              <li data-entry-tags={entry.data.tags.join(",")}>
+                <a
+                  href={`/journal/${entry.id}`}
+                  class="group -mx-3 block rounded-xl px-3 py-6 transition-colors hover:bg-base-content/4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/50">
+                    <time datetime={entry.data.pubDate.toISOString()}>{formattedDate}</time>
+                    <span aria-hidden="true" class="text-base-content/25">
+                      &middot;
+                    </span>
+                    <span>{readMinutes} min read</span>
+                    {entry.data.tags.map((tag) => (
+                      <>
+                        <span aria-hidden="true" class="text-base-content/25">
+                          &middot;
+                        </span>
+                        <span class="text-primary/85">{tag}</span>
+                      </>
+                    ))}
+                  </div>
 
-                    <h2 class="mt-2 text-lg font-semibold tracking-tight text-base-content group-hover:text-primary transition-colors flex items-center gap-1.5">
-                      <span>{entry.data.title}</span>
-                      <Icon
-                        name="arrow-right"
-                        size={14}
-                        class="opacity-0 -translate-x-1 transition-all duration-200 group-hover:opacity-75 group-hover:translate-x-0 shrink-0"
-                      />
-                    </h2>
+                  <h2 class="mt-2 flex items-center gap-1.5 text-lg font-semibold tracking-tight text-base-content transition-colors group-hover:text-primary">
+                    <span>{entry.data.title}</span>
+                    <Icon
+                      name="arrow-right"
+                      size={14}
+                      class="shrink-0 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-75"
+                    />
+                  </h2>
 
-                    <p class="mt-1.5 max-w-2xl text-sm sm:text-[15px] text-base-content/70 leading-relaxed">
-                      {entry.data.description}
-                    </p>
-                  </a>
-                </li>
-              );
-            })}
-          </ol>
-        )
-      }
+                  <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-base-content/70 sm:text-[15px]">
+                    {entry.data.description}
+                  </p>
+                </a>
+              </li>
+            );
+          })}
+        </ol>
+      )}
     </div>
   </main>
 
@@ -139,9 +122,7 @@ const tagFilters = Array.from(tagCounts.entries())
     const filterButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>("button[data-tag-filter]"),
     );
-    const items = Array.from(
-      document.querySelectorAll<HTMLLIElement>("li[data-entry-tags]"),
-    );
+    const items = Array.from(document.querySelectorAll<HTMLLIElement>("li[data-entry-tags]"));
     const statusEl = document.getElementById("journal-filter-status");
 
     if (filterButtons.length > 0 && items.length > 0) {
@@ -160,9 +141,7 @@ const tagFilters = Array.from(tagCounts.entries())
           }
 
           for (const item of items) {
-            const tags = (item.dataset.entryTags ?? "")
-              .split(",")
-              .filter(Boolean);
+            const tags = (item.dataset.entryTags ?? "").split(",").filter(Boolean);
             const matches = targetTag === "all" || tags.includes(targetTag);
             item.hidden = !matches;
             if (matches) visibleCount += 1;

@@ -111,9 +111,7 @@ function normalizePost(post: RawGlassPost): GlassPhoto | null {
     shareUrl: post.share_url || `${GLASS_PROFILE_URL}/${post.friendly_id}`,
     width: post.width,
     height: post.height,
-    prominentColor: post.prominent_color
-      ? `#${post.prominent_color.replace(/^#/, "")}`
-      : "#262626",
+    prominentColor: post.prominent_color ? `#${post.prominent_color.replace(/^#/, "")}` : "#262626",
     imageUrl,
     isPinned: Boolean(post.is_pinned),
     exif: {
@@ -139,9 +137,7 @@ export function selectGalleryPhotos(
   latestCount?: number,
 ): GlassPhoto[] {
   const maxLatest =
-    latestCount === undefined
-      ? Number.POSITIVE_INFINITY
-      : Math.max(0, Math.floor(latestCount));
+    latestCount === undefined ? Number.POSITIVE_INFINITY : Math.max(0, Math.floor(latestCount));
   const seenIds = new Set<string>();
   const pinned: GlassPhoto[] = [];
 
@@ -180,13 +176,8 @@ export function selectGalleryPhotos(
   return [...pinned, ...latest];
 }
 
-export function parseGalleryPhotosFromHtml(
-  html: string,
-  latestCount?: number,
-): GlassPhoto[] {
-  const match = html.match(
-    /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/,
-  );
+export function parseGalleryPhotosFromHtml(html: string, latestCount?: number): GlassPhoto[] {
+  const match = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
   if (!match?.[1]) {
     throw new Error("Could not locate __NEXT_DATA__ in Glass profile HTML");
   }
@@ -206,9 +197,7 @@ export function parseGalleryPhotosFromHtml(
  * returning an empty list if Glass is unreachable or its payload changes so
  * the UI can render a clean link to the Glass profile.
  */
-export async function getGlassPhotos(
-  latestCount?: number,
-): Promise<GlassPhoto[]> {
+export async function getGlassPhotos(latestCount?: number): Promise<GlassPhoto[]> {
   try {
     const response = await fetch(GLASS_PROFILE_URL, {
       headers: {

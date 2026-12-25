@@ -12,14 +12,10 @@ export interface JournalEntryLike {
   data: JournalMeta;
 }
 
-export function getPublishedJournalEntries<T extends JournalEntryLike>(
-  entries: readonly T[],
-): T[] {
+export function getPublishedJournalEntries<T extends JournalEntryLike>(entries: readonly T[]): T[] {
   return entries
     .filter((entry) => !entry.data.draft)
-    .toSorted(
-      (a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime(),
-    );
+    .toSorted((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime());
 }
 
 export function formatJournalDate(date: Date): string {

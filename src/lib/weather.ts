@@ -59,10 +59,7 @@ function buildWeatherUrl(location: WeatherLocation): string {
   return url.toString();
 }
 
-export function describeWeatherCode(
-  code: number,
-  isDay: boolean,
-): WeatherCondition {
+export function describeWeatherCode(code: number, isDay: boolean): WeatherCondition {
   switch (code) {
     case 0:
       return { label: "Clear", icon: isDay ? "sun" : "moon" };
@@ -112,12 +109,8 @@ export function describeWeatherCode(
   }
 }
 
-export function formatTemperature(
-  tempF: number,
-  unit: TemperatureUnit,
-): string {
-  const value =
-    unit === "C" ? Math.round(((tempF - 32) * 5) / 9) : Math.round(tempF);
+export function formatTemperature(tempF: number, unit: TemperatureUnit): string {
+  const value = unit === "C" ? Math.round(((tempF - 32) * 5) / 9) : Math.round(tempF);
   return `${value}°${unit}`;
 }
 
@@ -167,16 +160,11 @@ export function readCachedLocationWeather(
   }
 }
 
-export function readCachedSeattleWeather(
-  now = Date.now(),
-): WeatherSnapshot | null {
+export function readCachedSeattleWeather(now = Date.now()): WeatherSnapshot | null {
   return readCachedLocationWeather(SEATTLE_LOCATION, now);
 }
 
-function writeCachedLocationWeather(
-  location: WeatherLocation,
-  weather: WeatherSnapshot,
-): void {
+function writeCachedLocationWeather(location: WeatherLocation, weather: WeatherSnapshot): void {
   try {
     sessionStorage.setItem(getCacheKey(location), JSON.stringify(weather));
   } catch {
@@ -278,9 +266,7 @@ const ICON_SHAPES: Record<WeatherIconName, readonly SvgElementSpec[]> = {
       d: "M18.376 14.512a6 6 0 0 0 3.461-4.127c.148-.625-.659-.97-1.248-.714a4 4 0 0 1-5.259-5.26c.255-.589-.09-1.395-.716-1.248a6 6 0 0 0-4.594 5.36",
     },
   ],
-  cloud: [
-    { tag: "path", d: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" },
-  ],
+  cloud: [{ tag: "path", d: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" }],
   fog: [
     { tag: "path", d: "M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" },
     { tag: "path", d: "M16 17H7" },

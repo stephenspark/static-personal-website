@@ -10,10 +10,7 @@ import {
   type RawGlassPost,
 } from "../src/lib/glass";
 
-function makePost(
-  id: string,
-  overrides: Partial<RawGlassPost> = {},
-): RawGlassPost {
+function makePost(id: string, overrides: Partial<RawGlassPost> = {}): RawGlassPost {
   return {
     friendly_id: id,
     description: `Photo ${id}`,
@@ -69,23 +66,14 @@ describe("selectGalleryPhotos", () => {
 
     const result = selectGalleryPhotos(posts, 2);
 
-    expect(result.map((p) => p.id)).toEqual([
-      "pinned-1",
-      "pinned-2",
-      "latest-1",
-      "latest-2",
-    ]);
+    expect(result.map((p) => p.id)).toEqual(["pinned-1", "pinned-2", "latest-1", "latest-2"]);
     expect(result.map((p) => p.isPinned)).toEqual([true, true, false, false]);
   });
 
   it("includes all pinned and all non-pinned posts up to Glass's payload cap when latestCount is omitted", () => {
     const posts: RawGlassPost[] = [
-      ...Array.from({ length: 9 }, (_, i) =>
-        makePost(`p-${i + 1}`, { is_pinned: true }),
-      ),
-      ...Array.from({ length: 41 }, (_, i) =>
-        makePost(`l-${i + 1}`, { is_pinned: false }),
-      ),
+      ...Array.from({ length: 9 }, (_, i) => makePost(`p-${i + 1}`, { is_pinned: true })),
+      ...Array.from({ length: 41 }, (_, i) => makePost(`l-${i + 1}`, { is_pinned: false })),
     ];
 
     const result = selectGalleryPhotos(posts);
@@ -136,11 +124,7 @@ describe("selectGalleryPhotos", () => {
 
     const result = selectGalleryPhotos(posts, 2);
 
-    expect(result.map((p) => p.id)).toEqual([
-      "dup-pinned",
-      "latest-1",
-      "latest-2",
-    ]);
+    expect(result.map((p) => p.id)).toEqual(["dup-pinned", "latest-1", "latest-2"]);
     expect(result.map((p) => p.isPinned)).toEqual([true, false, false]);
   });
 
@@ -150,18 +134,18 @@ describe("selectGalleryPhotos", () => {
       makePost("latest-1", { is_pinned: false }),
     ];
 
-    expect(selectGalleryPhotos(posts, 0).map((p) => p.id)).toEqual([
-      "pinned-1",
-    ]);
-    expect(selectGalleryPhotos(posts, -3).map((p) => p.id)).toEqual([
-      "pinned-1",
-    ]);
+    expect(selectGalleryPhotos(posts, 0).map((p) => p.id)).toEqual(["pinned-1"]);
+    expect(selectGalleryPhotos(posts, -3).map((p) => p.id)).toEqual(["pinned-1"]);
   });
 
   it("skips malformed posts and normalizes color/image fallbacks", () => {
     const posts: RawGlassPost[] = [
       { friendly_id: "missing-image", width: 1000, height: 1000, is_pinned: true },
-      { friendly_id: "missing-dims", image2048x2048: "https://cdn.glass.photo/x", is_pinned: false },
+      {
+        friendly_id: "missing-dims",
+        image2048x2048: "https://cdn.glass.photo/x",
+        is_pinned: false,
+      },
       makePost("fallback-img", {
         is_pinned: false,
         prominent_color: undefined,
@@ -196,9 +180,7 @@ describe("parseGalleryPhotosFromHtml", () => {
   });
 
   it("throws when __NEXT_DATA__ script is missing", () => {
-    expect(() => parseGalleryPhotosFromHtml("<html></html>")).toThrow(
-      /__NEXT_DATA__/,
-    );
+    expect(() => parseGalleryPhotosFromHtml("<html></html>")).toThrow(/__NEXT_DATA__/);
   });
 
   it("throws when Glass payload shape is unexpected", () => {
@@ -235,10 +217,7 @@ describe("getGlassPhotos and fallback behavior", () => {
 
   it("returns an empty array on network error instead of a stale fixture", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockRejectedValue(new Error("network unreachable")),
-    );
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network unreachable")));
 
     const photos = await getGlassPhotos();
 
@@ -278,12 +257,8 @@ describe("getGlassPhotos and fallback behavior", () => {
 
 describe("EXIF formatting helpers", () => {
   it("formats lens names, dates, and combined EXIF parts", () => {
-    expect(formatLensName("Sigma 56mm F1.4 DC DN | Contemporary")).toBe(
-      "Sigma 56mm f/1.4",
-    );
-    expect(formatLensName("Fujifilm XF18-55mmF2.8-4 R LM OIS")).toBe(
-      "XF18-55mm f/2.8-4",
-    );
+    expect(formatLensName("Sigma 56mm F1.4 DC DN | Contemporary")).toBe("Sigma 56mm f/1.4");
+    expect(formatLensName("Fujifilm XF18-55mmF2.8-4 R LM OIS")).toBe("XF18-55mm f/2.8-4");
     expect(formatTakenDate("2025-11-02T14:46:18Z")).toBe("Nov 2025");
     expect(formatTakenDate("not-a-date")).toBe("");
     expect(
@@ -296,13 +271,6 @@ describe("EXIF formatting helpers", () => {
         iso: "160",
         dateTaken: "2026-01-15T10:00:00Z",
       }),
-    ).toEqual([
-      "Fujifilm X-S20",
-      "Sigma 23mm f/1.4",
-      "ƒ/2.0",
-      "1/500s",
-      "ISO 160",
-      "Jan 2026",
-    ]);
+    ).toEqual(["Fujifilm X-S20", "Sigma 23mm f/1.4", "ƒ/2.0", "1/500s", "ISO 160", "Jan 2026"]);
   });
 });

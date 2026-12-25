@@ -17,21 +17,25 @@ const { label, timeZone, latitude, longitude, class: className } = Astro.props;
   data-latitude={latitude}
   data-longitude={longitude}
   class:list={[
-    "font-mono text-xs text-base-content/55 flex flex-wrap items-center gap-x-2 gap-y-1",
+    "flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/55",
     className,
   ]}
 >
   <span>{label}</span>
   <span data-location-time-wrap class="hidden items-center gap-2">
-    <span aria-hidden="true" class="text-base-content/25">&middot;</span>
+    <span aria-hidden="true" class="text-base-content/25">
+      &middot;
+    </span>
     <time data-location-time class="text-base-content/65"></time>
   </span>
   <span data-location-weather-wrap class="hidden items-center gap-2">
-    <span aria-hidden="true" class="text-base-content/25">&middot;</span>
+    <span aria-hidden="true" class="text-base-content/25">
+      &middot;
+    </span>
     <button
       data-location-weather
       type="button"
-      class="inline-flex items-center gap-1.5 text-base-content/65 hover:text-base-content transition-colors cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-base-content/65 transition-colors hover:text-base-content focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none"
     ></button>
   </span>
 </p>
@@ -50,18 +54,14 @@ const { label, timeZone, latitude, longitude, class: className } = Astro.props;
     type WeatherSnapshot,
   } from "../lib/weather";
 
-  for (const root of document.querySelectorAll<HTMLElement>(
-    "[data-location-status]",
-  )) {
+  for (const root of document.querySelectorAll<HTMLElement>("[data-location-status]")) {
     const label = root.dataset.label ?? "";
     const timeZone = root.dataset.timeZone ?? "UTC";
     const latitude = Number(root.dataset.latitude);
     const longitude = Number(root.dataset.longitude);
 
     const timeEl = root.querySelector<HTMLTimeElement>("[data-location-time]");
-    const timeWrap = root.querySelector<HTMLElement>(
-      "[data-location-time-wrap]",
-    );
+    const timeWrap = root.querySelector<HTMLElement>("[data-location-time-wrap]");
 
     if (timeEl && timeWrap) {
       const formatter = new Intl.DateTimeFormat("en-US", {
@@ -83,19 +83,10 @@ const { label, timeZone, latitude, longitude, class: className } = Astro.props;
       window.setInterval(updateTime, 30_000);
     }
 
-    const weatherBtn = root.querySelector<HTMLButtonElement>(
-      "[data-location-weather]",
-    );
-    const weatherWrap = root.querySelector<HTMLElement>(
-      "[data-location-weather-wrap]",
-    );
+    const weatherBtn = root.querySelector<HTMLButtonElement>("[data-location-weather]");
+    const weatherWrap = root.querySelector<HTMLElement>("[data-location-weather-wrap]");
 
-    if (
-      weatherBtn &&
-      weatherWrap &&
-      Number.isFinite(latitude) &&
-      Number.isFinite(longitude)
-    ) {
+    if (weatherBtn && weatherWrap && Number.isFinite(latitude) && Number.isFinite(longitude)) {
       const location: WeatherLocation = { latitude, longitude, timeZone };
       let currentWeather: WeatherSnapshot | null = null;
       let unit: TemperatureUnit = readStoredUnit();

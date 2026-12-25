@@ -6,18 +6,24 @@ Guidance for AI coding agents working in this repository.
 
 ```bash
 pnpm dev                         # Start dev server at http://localhost:4321
-pnpm build                       # Run `astro check` (type-check) + `astro build` → ./dist/
+pnpm check                       # Run `astro sync` + Rust TS 7.1 checker (`tsrs --noEmit --runExternalCode`)
+pnpm lint                        # Run Oxlint with type-aware rules via `tsrs` (`--deny-warnings`)
+pnpm lint:fix                    # Auto-fix Oxlint diagnostics
+pnpm format                      # Format files with Oxfmt (`.astro`, MDX, CSS, TS, Tailwind class sorting)
+pnpm format:check                # Verify formatting without modifying files
+pnpm build                       # Run `astro sync`, `tsrs` TS 7.1 type-check, and `astro build` → ./dist/
 pnpm preview                     # Preview production build locally
 pnpm test                        # Run Vitest (unit tests + full `pnpm run build` check)
 pnpm test -- --reporter=verbose  # Run tests with full output
 ```
 
-There is no separate lint script — `pnpm build` runs `astro check` for TypeScript and Astro component type validation.
+- **Type-checking**: `pnpm build` (and `pnpm check`) runs `tsrs` (Oxc's Rust TypeScript 7.1 checker, `tsrs --noEmit --runExternalCode`) using `@astrojs/ts-content-mapper` configured in `tsconfig.json` for TypeScript and `.astro` component type validation.
+- **Linting & Formatting**: `oxlint` (`.oxlintrc.json`, with `options.typeAware: true` backed by `tsrs` and `TSRS_LINT_RUN_EXTERNAL_CODE=1`) lints `.ts`/`.mjs` files and `<script>` blocks inside `.astro` components. `oxfmt` (`.oxfmtrc.json`, with `astro: true`, `@astrojs/compiler-rs`, and `sortTailwindcss` pointed at `src/styles/global.css`) formats the repo and sorts Tailwind utility classes.
 
 ## Toolchain
 
 - **Runtime & Package Manager**: Node `^26.15.1` and pnpm `12.30.1`, pinned via `packageManager` and `devEngines` (`onFail: "download"`) in `package.json`.
-- **Workspace Config**: `pnpm-workspace.yaml` configures targeted `overrides` for transitive dependencies (`@emnapi/runtime` for `@astrojs/check` compatibility, plus security overrides for `css-select`, `css-what`, `domutils`, and `postcss-selector-parser`).
+- **Workspace Config**: `pnpm-workspace.yaml` enables `shellEmulator: true` (for cross-platform env prefixes in scripts), configures targeted security `overrides` for transitive dependencies (`css-select`, `css-what`, `domutils`, and `postcss-selector-parser`), and applies minimal `patchedDependencies` for `@vercel/analytics@2.0.1` and `@vercel/speed-insights@2.1.1` (stripping two unused `@ts-expect-error` directives that trip TS 7.1 `TS2578`).
 
 ## Architecture
 
@@ -45,4 +51,4 @@ Fully static Astro 7 site deployed to Vercel (no SSR):
 
 - **Analytics**: `@vercel/analytics` and `@vercel/speed-insights` Astro components are rendered in `src/layouts/Layout.astro`.
 - **Tests**: Vitest runs unit tests for `src/lib/glass.ts` (`tests/glass.test.ts`), `src/lib/journal.ts` (`tests/journal.test.ts`), `src/lib/json.ts` (`tests/json.test.ts`), `vercel.json` security headers/CSP (`tests/vercel-config.test.ts`), and `src/lib/weather.ts` (`tests/weather.test.ts`), plus an end-to-end build test (`tests/build.test.ts`) that spawns `pnpm run build` with `NODE_ENV=production` (120s build timeout / 125s test timeout) and verifies exit code `0`.
-- **CI**: `.github/workflows/ci.yml` runs `pnpm test` (`astro check`, Vitest, and `astro build`) on pushes/PRs to `main`. `.github/workflows/codeql.yml` runs GitHub CodeQL (`javascript-typescript`, `build-mode: none`) on pushes/PRs to `main` and weekly on schedule. `.github/workflows/rebuild-photos.yml` runs daily at `12:00 UTC` (and on manual `workflow_dispatch`) to POST the `VERCEL_DEPLOY_HOOK_URL` secret so newly pinned/posted Glass photos sync automatically.
+- **CI**: `.github/workflows/ci.yml` runs `pnpm lint`, `pnpm format:check`, and `pnpm test` (`astro sync`, TS 7.1 type-check, Vitest, and `astro build`) on pushes/PRs to `main`. `.github/workflows/codeql.yml` runs GitHub CodeQL (`javascript-typescript`, `build-mode: none`) on pushes/PRs to `main` and weekly on schedule. `.github/workflows/rebuild-photos.yml` runs daily at `12:00 UTC` (and on manual `workflow_dispatch`) to POST the `VERCEL_DEPLOY_HOOK_URL` secret so newly pinned/posted Glass photos sync automatically.

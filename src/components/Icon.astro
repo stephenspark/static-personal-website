@@ -93,13 +93,11 @@ const shapes = ICON_SHAPES[name];
   aria-hidden="true"
   class={className}
 >
-  {
-    shapes.map((shape) =>
-      shape.tag === "circle" ? (
-        <circle cx={shape.cx} cy={shape.cy} r={shape.r} />
-      ) : (
-        <path d={shape.d} fill={shape.fill} stroke={shape.stroke} />
-      ),
-    )
-  }
+  {shapes.map((shape) =>
+    shape.tag === "circle" ? (
+      <circle cx={shape.cx} cy={shape.cy} r={shape.r} />
+    ) : (
+      <path d={shape.d} fill={shape.fill} stroke={shape.stroke} />
+    ),
+  )}
 </svg>

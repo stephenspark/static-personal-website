@@ -11,104 +11,90 @@ interface Props {
 const { photos, lensFilters, thumbSizes } = Astro.props;
 ---
 
-{
-  lensFilters.length > 1 && (
-    <div class="mb-7">
-      <div
-        role="group"
-        aria-label="Filter photos by lens"
-        class="flex flex-wrap items-center gap-1.5"
+{lensFilters.length > 1 && (
+  <div class="mb-7">
+    <div
+      role="group"
+      aria-label="Filter photos by lens"
+      class="flex flex-wrap items-center gap-1.5"
+    >
+      <button
+        type="button"
+        data-lens-filter="all"
+        aria-pressed="true"
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+      >
+        <span>All</span>
+        <span class="text-[11px] tabular-nums opacity-60">{photos.length}</span>
+      </button>
+      {lensFilters.map((lens) => (
+        <button
+          type="button"
+          data-lens-filter={lens.name}
+          aria-pressed="false"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+        >
+          <span>{lens.name}</span>
+          <span class="text-[11px] tabular-nums opacity-60">{lens.count}</span>
+        </button>
+      ))}
+    </div>
+    <p id="gallery-filter-status" aria-live="polite" class="sr-only" />
+  </div>
+)}
+
+<section id="photo-gallery" aria-label="Photography gallery" class="photo-masonry">
+  {photos.map((photo, index) => {
+    const isLcpCandidate = index < 3;
+    return (
+      <figure
+        data-photo-lens={photo.lens}
+        data-photo-aspect={photo.aspectRatio}
+        style={`--row-span: ${photo.defaultRowSpan};`}
       >
         <button
           type="button"
-          data-lens-filter="all"
-          aria-pressed="true"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          data-photo-index={index}
+          aria-label={`Open ${photo.isPinned ? "pinned " : ""}photo: ${photo.altText}`}
+          class="group relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-base-200 text-left ring-1 ring-base-content/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          style={`aspect-ratio: ${photo.width} / ${photo.height}; background-color: ${photo.prominentColor};`}
         >
-          <span>All</span>
-          <span class="text-[11px] opacity-60 tabular-nums">
-            {photos.length}
-          </span>
-        </button>
-        {lensFilters.map((lens) => (
-          <button
-            type="button"
-            data-lens-filter={lens.name}
-            aria-pressed="false"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <span>{lens.name}</span>
-            <span class="text-[11px] opacity-60 tabular-nums">
-              {lens.count}
+          <img
+            src={photo.thumbSrc}
+            srcset={`${photo.thumbSmallSrc} 480w, ${photo.thumbSrc} 900w`}
+            sizes={thumbSizes}
+            alt={photo.altText}
+            width={photo.thumbWidth}
+            height={photo.thumbHeight}
+            loading={isLcpCandidate ? "eager" : "lazy"}
+            fetchpriority={isLcpCandidate ? "high" : undefined}
+            decoding={isLcpCandidate ? "sync" : "async"}
+            class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
+          />
+
+          {photo.isPinned && (
+            <span
+              aria-hidden="true"
+              class="pointer-events-none absolute top-2.5 right-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/30 text-white/65 opacity-65 ring-1 ring-white/12 backdrop-blur-sm transition-all duration-300 group-hover:bg-black/50 group-hover:text-amber-300 group-hover:opacity-100 group-hover:ring-amber-300/25 group-focus-visible:bg-black/50 group-focus-visible:text-amber-300 group-focus-visible:opacity-100 group-focus-visible:ring-amber-300/25"
+            >
+              <Icon name="pin" size={11} />
             </span>
-          </button>
-        ))}
-      </div>
-      <p id="gallery-filter-status" aria-live="polite" class="sr-only" />
-    </div>
-  )
-}
+          )}
 
-<section
-  id="photo-gallery"
-  aria-label="Photography gallery"
-  class="photo-masonry"
->
-  {
-    photos.map((photo, index) => {
-      const isLcpCandidate = index < 3;
-      return (
-        <figure
-          data-photo-lens={photo.lens}
-          data-photo-aspect={photo.aspectRatio}
-          style={`--row-span: ${photo.defaultRowSpan};`}
-        >
-          <button
-            type="button"
-            data-photo-index={index}
-            aria-label={`Open ${photo.isPinned ? "pinned " : ""}photo: ${photo.altText}`}
-            class="group relative block w-full overflow-hidden rounded-xl bg-base-200 ring-1 ring-base-content/10 text-left cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            style={`aspect-ratio: ${photo.width} / ${photo.height}; background-color: ${photo.prominentColor};`}
-          >
-            <img
-              src={photo.thumbSrc}
-              srcset={`${photo.thumbSmallSrc} 480w, ${photo.thumbSrc} 900w`}
-              sizes={thumbSizes}
-              alt={photo.altText}
-              width={photo.thumbWidth}
-              height={photo.thumbHeight}
-              loading={isLcpCandidate ? "eager" : "lazy"}
-              fetchpriority={isLcpCandidate ? "high" : undefined}
-              decoding={isLcpCandidate ? "sync" : "async"}
-              class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
-            />
-
-            {photo.isPinned && (
-              <span
-                aria-hidden="true"
-                class="pointer-events-none absolute top-2.5 right-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/30 text-white/65 ring-1 ring-white/12 backdrop-blur-sm opacity-65 transition-all duration-300 group-hover:opacity-100 group-hover:bg-black/50 group-hover:text-amber-300 group-hover:ring-amber-300/25 group-focus-visible:opacity-100 group-focus-visible:bg-black/50 group-focus-visible:text-amber-300 group-focus-visible:ring-amber-300/25"
-              >
-                <Icon name="pin" size={11} />
-              </span>
+          <div class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-3.5 pt-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
+            {photo.description && (
+              <p class="line-clamp-2 text-xs leading-snug font-medium text-white">
+                {photo.description}
+              </p>
             )}
-
-            <div class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-3.5 pt-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
-              {photo.description && (
-                <p class="text-xs font-medium text-white line-clamp-2 leading-snug">
-                  {photo.description}
-                </p>
-              )}
-              {photo.cardMeta && (
-                <p class="font-mono text-[11px] text-white/70 mt-1 truncate">
-                  {photo.cardMeta}
-                </p>
-              )}
-            </div>
-          </button>
-        </figure>
-      );
-    })
-  }
+            {photo.cardMeta && (
+              <p class="mt-1 truncate font-mono text-[11px] text-white/70">{photo.cardMeta}</p>
+            )}
+          </div>
+        </button>
+      </figure>
+    );
+  })}
 </section>
 
 <script>
@@ -117,9 +103,7 @@ const { photos, lensFilters, thumbSizes } = Astro.props;
   const filterButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>("button[data-lens-filter]"),
   );
-  const photoCards = Array.from(
-    document.querySelectorAll<HTMLElement>("figure[data-photo-lens]"),
-  );
+  const photoCards = Array.from(document.querySelectorAll<HTMLElement>("figure[data-photo-lens]"));
 
   if (galleryEl && photoCards.length > 0) {
     const updateMasonrySpans = (): void => {
@@ -160,8 +144,7 @@ const { photos, lensFilters, thumbSizes } = Astro.props;
       }
 
       for (const card of photoCards) {
-        const matches =
-          lens === "all" || (card.dataset.photoLens ?? "") === lens;
+        const matches = lens === "all" || (card.dataset.photoLens ?? "") === lens;
         card.hidden = !matches;
         if (matches) visibleCount += 1;
       }
@@ -174,9 +157,7 @@ const { photos, lensFilters, thumbSizes } = Astro.props;
             : `Showing ${visibleCount} ${noun} taken with ${lens}.`;
       }
 
-      document.dispatchEvent(
-        new CustomEvent("gallery:filter-change", { detail: { lens } }),
-      );
+      document.dispatchEvent(new CustomEvent("gallery:filter-change", { detail: { lens } }));
     };
 
     for (const btn of filterButtons) {
@@ -195,9 +176,7 @@ const { photos, lensFilters, thumbSizes } = Astro.props;
         if (photoIndex < 0) return;
         const cardImg = trigger.querySelector("img");
         const previewSrc =
-          cardImg instanceof HTMLImageElement &&
-          cardImg.complete &&
-          cardImg.currentSrc
+          cardImg instanceof HTMLImageElement && cardImg.complete && cardImg.currentSrc
             ? cardImg.currentSrc
             : "";
         document.dispatchEvent(

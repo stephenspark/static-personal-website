@@ -59,9 +59,7 @@ async function optimizePhoto(photo: GlassPhoto): Promise<GalleryPhoto> {
   const shortLens = formatLensName(photo.exif.lens);
   const takenDate = formatTakenDate(photo.exif.dateTaken);
   const exifParts = formatExifParts(photo.exif);
-  const cardMeta = [shortLens, photo.exif.aperture, takenDate]
-    .filter(Boolean)
-    .join(" · ");
+  const cardMeta = [shortLens, photo.exif.aperture, takenDate].filter(Boolean).join(" · ");
   const defaultRowSpan = Math.ceil((314.67 * aspectRatio + 16) / 4);
 
   return {
@@ -78,9 +76,7 @@ async function optimizePhoto(photo: GlassPhoto): Promise<GalleryPhoto> {
     fullHeight,
     cardMeta,
     exifParts,
-    altText:
-      photo.description ||
-      `Photograph taken with ${photo.exif.camera || "Fujifilm X-S20"}`,
+    altText: photo.description || `Photograph taken with ${photo.exif.camera || "Fujifilm X-S20"}`,
   };
 }
 
@@ -94,10 +90,7 @@ const cameraCounts = new Map<string, number>();
 const lensCounts = new Map<string, number>();
 for (const photo of photos) {
   if (photo.exif.camera) {
-    cameraCounts.set(
-      photo.exif.camera,
-      (cameraCounts.get(photo.exif.camera) ?? 0) + 1,
-    );
+    cameraCounts.set(photo.exif.camera, (cameraCounts.get(photo.exif.camera) ?? 0) + 1);
   }
   if (photo.lens) {
     lensCounts.set(photo.lens, (lensCounts.get(photo.lens) ?? 0) + 1);
@@ -140,65 +133,53 @@ const lightboxPayload: LightboxPhoto[] = photos.map((p, index) => ({
   title="Photos"
   description="Pinned favorites and latest photography by Stephen Park on Glass, shot on Fujifilm X-S20."
 >
-  <main class="flex-1 w-full max-w-5xl mx-auto px-6 py-12 sm:py-16">
+  <main class="mx-auto w-full max-w-5xl flex-1 px-6 py-12 sm:py-16">
     <div class="animate-fade-up">
       <div
         class:list={[
-          "flex flex-col sm:flex-row sm:items-end justify-between gap-4",
+          "flex flex-col justify-between gap-4 sm:flex-row sm:items-end",
           lensFilters.length > 1 ? "mb-6" : "mb-10",
         ]}
       >
         <div>
-          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
-            Photography
-          </h1>
-          <p class="text-sm text-base-content/60 mt-1.5">
+          <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Photography</h1>
+          <p class="mt-1.5 text-sm text-base-content/60">
             Pinned favorites &amp; latest from Glass
           </p>
-          {
-            gearItems.length > 0 && (
-              <p class="font-mono text-xs text-base-content/45 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                {gearItems.map((item, idx) => (
-                  <>
-                    {idx > 0 && (
-                      <span aria-hidden="true" class="text-base-content/25">
-                        &middot;
-                      </span>
-                    )}
-                    <span>{item}</span>
-                  </>
-                ))}
-              </p>
-            )
-          }
+          {gearItems.length > 0 && (
+            <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/45">
+              {gearItems.map((item, idx) => (
+                <>
+                  {idx > 0 && (
+                    <span aria-hidden="true" class="text-base-content/25">
+                      &middot;
+                    </span>
+                  )}
+                  <span>{item}</span>
+                </>
+              ))}
+            </p>
+          )}
         </div>
 
-        {
-          hasPhotos && (
-            <a
-              href={GLASS_PROFILE_URL}
-              target="_blank"
-              rel="noreferrer"
-              class="btn btn-ghost btn-sm self-start sm:self-auto gap-1.5 text-base-content/75 hover:text-base-content"
-            >
-              View all on Glass
-              <Icon name="arrow-up-right" size={14} />
-            </a>
-          )
-        }
+        {hasPhotos && (
+          <a
+            href={GLASS_PROFILE_URL}
+            target="_blank"
+            rel="noreferrer"
+            class="btn gap-1.5 self-start btn-ghost text-base-content/75 btn-sm hover:text-base-content sm:self-auto"
+          >
+            View all on Glass
+            <Icon name="arrow-up-right" size={14} />
+          </a>
+        )}
       </div>
 
-      {
-        !hasPhotos ? (
-          <PhotosUnavailable profileUrl={GLASS_PROFILE_URL} />
-        ) : (
-          <PhotoGallery
-            photos={photos}
-            lensFilters={lensFilters}
-            thumbSizes={THUMB_SIZES}
-          />
-        )
-      }
+      {!hasPhotos ? (
+        <PhotosUnavailable profileUrl={GLASS_PROFILE_URL} />
+      ) : (
+        <PhotoGallery photos={photos} lensFilters={lensFilters} thumbSizes={THUMB_SIZES} />
+      )}
     </div>
   </main>
 

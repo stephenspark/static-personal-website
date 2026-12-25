@@ -32,10 +32,7 @@ export default defineConfig({
   ],
   image: {
     service: napiImageService(),
-    domains: [
-      "stephen-park-personal-website-public.s3.amazonaws.com",
-      "cdn.glass.photo",
-    ],
+    domains: ["stephen-park-personal-website-public.s3.amazonaws.com", "cdn.glass.photo"],
   },
   vite: {
     plugins: [tailwindcss()],

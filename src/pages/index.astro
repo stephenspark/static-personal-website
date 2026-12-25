@@ -7,16 +7,12 @@ import { SEATTLE_LOCATION } from "../lib/weather";
 ---
 
 <Layout>
-  <main
-    class="flex-1 w-full max-w-xl mx-auto px-6 py-16 sm:py-20 flex flex-col justify-center"
-  >
+  <main class="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-6 py-16 sm:py-20">
     <div class="animate-fade-up">
       <!-- Editorial Intro Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center gap-5 mb-8">
+      <div class="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center">
         <div class="avatar shrink-0">
-          <div
-            class="w-20 h-20 rounded-full ring-1 ring-base-content/15 bg-base-200"
-          >
+          <div class="h-20 w-20 rounded-full bg-base-200 ring-1 ring-base-content/15">
             <Image
               src="https://stephen-park-personal-website-public.s3.amazonaws.com/assets/headshot.jpg"
               alt="Stephen Park headshot"
@@ -30,12 +26,8 @@ import { SEATTLE_LOCATION } from "../lib/weather";
         </div>
 
         <div>
-          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
-            Stephen Park
-          </h1>
-          <p class="text-sm text-base-content/60 mt-1">
-            Senior Software Engineer
-          </p>
+          <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Stephen Park</h1>
+          <p class="mt-1 text-sm text-base-content/60">Senior Software Engineer</p>
           <LocationStatus
             label="Seattle, WA"
             timeZone={SEATTLE_LOCATION.timeZone}
@@ -47,29 +39,33 @@ import { SEATTLE_LOCATION } from "../lib/weather";
       </div>
 
       <!-- Bio -->
-      <div
-        class="space-y-4 text-[15px] sm:text-base text-base-content/75 leading-relaxed mb-8"
-      >
+      <div class="mb-8 space-y-4 text-[15px] leading-relaxed text-base-content/75 sm:text-base">
         <p>
-          Hello! I'm a remote software engineer at <a
+          Hello! I'm a remote software engineer at{" "}
+          <a
             href="https://www.leveltenenergy.com"
             target="_blank"
             rel="noreferrer"
-            class="text-base-content font-medium underline underline-offset-4 decoration-base-content/30 hover:decoration-primary transition-colors"
-            >LevelTen Energy</a
-          >, where I help build the transaction infrastructure powering the
-          global clean energy transition.
+            class="font-medium text-base-content underline decoration-base-content/30 underline-offset-4 transition-colors hover:decoration-primary"
+          >
+            LevelTen Energy
+          </a>
+          , where I help build the transaction infrastructure powering the global clean energy
+          transition.
         </p>
         <p>
-          Outside of work, I enjoy tinkering with new web tools, studying
-          foreign languages, bouldering, traveling, watching basketball, and
-          taking photos with my Fujifilm kit. You can also view my <a
+          Outside of work, I enjoy tinkering with new web tools, studying foreign languages,
+          bouldering, traveling, watching basketball, and taking photos with my Fujifilm kit. You
+          can also view my{" "}
+          <a
             href="https://stephen-park-personal-website-public.s3.amazonaws.com/assets/StephenParkResume2026.pdf"
             target="_blank"
             rel="noreferrer"
-            class="text-base-content font-medium underline underline-offset-4 decoration-base-content/30 hover:decoration-primary transition-colors"
-            >resume</a
-          >.
+            class="font-medium text-base-content underline decoration-base-content/30 underline-offset-4 transition-colors hover:decoration-primary"
+          >
+            resume
+          </a>
+          .
         </p>
       </div>
 
@@ -77,7 +73,7 @@ import { SEATTLE_LOCATION } from "../lib/weather";
       <div class="flex flex-wrap items-center gap-2">
         <a
           href="/photos"
-          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-primary/14 text-primary hover:bg-primary/22 transition-colors"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-primary/14 px-3.5 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-primary/22"
         >
           Photography
           <Icon name="arrow-right" size={14} />
@@ -85,7 +81,7 @@ import { SEATTLE_LOCATION } from "../lib/weather";
 
         <a
           href="/journal"
-          class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm text-base-content/70 hover:text-base-content hover:bg-base-content/6 transition-colors"
+          class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-base-content/70 transition-colors hover:bg-base-content/6 hover:text-base-content"
         >
           Journal
           <Icon name="arrow-right" size={12} class="opacity-55" />
@@ -95,7 +91,7 @@ import { SEATTLE_LOCATION } from "../lib/weather";
           href="https://github.com/stephenspark"
           target="_blank"
           rel="noreferrer"
-          class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm text-base-content/70 hover:text-base-content hover:bg-base-content/6 transition-colors"
+          class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-base-content/70 transition-colors hover:bg-base-content/6 hover:text-base-content"
         >
           GitHub
           <Icon name="arrow-up-right" size={12} class="opacity-55" />
@@ -105,7 +101,7 @@ import { SEATTLE_LOCATION } from "../lib/weather";
           href="https://www.linkedin.com/in/stephenspark"
           target="_blank"
           rel="noreferrer"
-          class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm text-base-content/70 hover:text-base-content hover:bg-base-content/6 transition-colors"
+          class="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm text-base-content/70 transition-colors hover:bg-base-content/6 hover:text-base-content"
         >
           LinkedIn
           <Icon name="arrow-up-right" size={12} class="opacity-55" />

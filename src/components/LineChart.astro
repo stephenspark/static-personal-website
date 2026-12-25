@@ -64,9 +64,8 @@ const chartPayload = {
   <div
     data-chart-mount
     aria-hidden="true"
-    class="w-full min-h-[240px] sm:min-h-[280px] lg:min-h-[340px] text-base-content [&_svg]:block [&_svg]:w-full [&_svg]:h-auto [&_svg]:overflow-visible"
-  >
-  </div>
+    class="min-h-[240px] w-full text-base-content sm:min-h-[280px] lg:min-h-[340px] [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:overflow-visible"
+  ></div>
 
   <table class="sr-only">
     <caption>{title}</caption>
@@ -78,40 +77,36 @@ const chartPayload = {
       </tr>
     </thead>
     <tbody>
-      {
-        data.map((point) => (
-          <tr>
-            <td>{point.x}</td>
-            <td>{point.label ?? point.y}</td>
-            <td>{point.note ?? ""}</td>
-          </tr>
-        ))
-      }
+      {data.map((point) => (
+        <tr>
+          <td>{point.x}</td>
+          <td>{point.label ?? point.y}</td>
+          <td>{point.note ?? ""}</td>
+        </tr>
+      ))}
     </tbody>
   </table>
 
-  {
-    (caption || (sourceLabel && sourceUrl)) && (
-      <figcaption class="mt-3 font-mono text-[11px] text-base-content/50 leading-relaxed">
-        {caption && <span>{caption}</span>}
-        {caption && sourceLabel && sourceUrl && <span> </span>}
-        {sourceLabel && sourceUrl && (
-          <span>
-            Source:{" "}
-            <a
-              href={sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              class="underline underline-offset-3 decoration-base-content/30 hover:text-base-content hover:decoration-primary transition-colors"
-            >
-              {sourceLabel}
-            </a>
-            .
-          </span>
-        )}
-      </figcaption>
-    )
-  }
+  {(caption || (sourceLabel && sourceUrl)) && (
+    <figcaption class="mt-3 font-mono text-[11px] leading-relaxed text-base-content/50">
+      {caption && <span>{caption}</span>}
+      {caption && sourceLabel && sourceUrl && <span> </span>}
+      {sourceLabel && sourceUrl && (
+        <span>
+          Source:{" "}
+          <a
+            href={sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            class="underline decoration-base-content/30 underline-offset-3 transition-colors hover:text-base-content hover:decoration-primary"
+          >
+            {sourceLabel}
+          </a>
+          .
+        </span>
+      )}
+    </figcaption>
+  )}
 
   <script
     type="application/json"
@@ -124,8 +119,7 @@ const chartPayload = {
   type PlotModule = typeof import("@observablehq/plot");
 
   let plotPromise: Promise<PlotModule> | undefined;
-  const loadPlot = (): Promise<PlotModule> =>
-    (plotPromise ??= import("@observablehq/plot"));
+  const loadPlot = (): Promise<PlotModule> => (plotPromise ??= import("@observablehq/plot"));
 
   interface Point {
     x: number;
@@ -149,9 +143,7 @@ const chartPayload = {
 
   async function mountLineChart(figure: HTMLElement): Promise<void> {
     const mount = figure.querySelector<HTMLElement>("[data-chart-mount]");
-    const configEl = figure.querySelector<HTMLScriptElement>(
-      "script[data-chart-config]",
-    );
+    const configEl = figure.querySelector<HTMLScriptElement>("script[data-chart-config]");
     if (!mount || !configEl) return;
 
     const config = JSON.parse(configEl.textContent || "{}") as ChartConfig;
@@ -194,8 +186,7 @@ const chartPayload = {
           domain: [xMin, xMax],
           label: null,
           ticks: isCompact ? 5 : 6,
-          tickFormat:
-            config.xFormat === "year" ? (d: number) => String(d) : undefined,
+          tickFormat: config.xFormat === "year" ? (d: number) => String(d) : undefined,
         },
         y: {
           domain: [0, yDomainMax],
@@ -297,9 +288,7 @@ const chartPayload = {
     }
   }
 
-  const lineCharts = Array.from(
-    document.querySelectorAll<HTMLElement>("[data-line-chart]"),
-  );
+  const lineCharts = Array.from(document.querySelectorAll<HTMLElement>("[data-line-chart]"));
   if (lineCharts.length > 0) {
     if (typeof IntersectionObserver !== "undefined") {
       const io = new IntersectionObserver(

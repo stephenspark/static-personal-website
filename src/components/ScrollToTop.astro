@@ -6,24 +6,21 @@ import Icon from "./Icon.astro";
   id="scroll-top-sentinel"
   aria-hidden="true"
   class="pointer-events-none absolute top-0 left-0 h-[420px] w-px"
->
-</div>
+></div>
 
 <button
   id="scroll-to-top"
   type="button"
   aria-label="Scroll to top"
   title="Scroll to top"
-  class="scroll-to-top fixed right-5 bottom-5 sm:right-6 sm:bottom-6 z-30 inline-flex h-10 w-10 items-center justify-center rounded-full bg-base-200/85 text-base-content/75 ring-1 ring-base-content/15 shadow-lg backdrop-blur-md hover:bg-base-200 hover:text-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+  class="scroll-to-top fixed right-5 bottom-5 z-30 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-base-200/85 text-base-content/75 shadow-lg ring-1 ring-base-content/15 backdrop-blur-md hover:bg-base-200 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:right-6 sm:bottom-6"
 >
   <Icon name="arrow-up" size={16} />
 </button>
 
 <script>
   const sentinel = document.getElementById("scroll-top-sentinel");
-  const button = document.getElementById(
-    "scroll-to-top",
-  ) as HTMLButtonElement | null;
+  const button = document.getElementById("scroll-to-top") as HTMLButtonElement | null;
 
   if (sentinel && button) {
     const setVisible = (visible: boolean): void => {
@@ -59,9 +56,7 @@ import Icon from "./Icon.astro";
     }
 
     button.addEventListener("click", () => {
-      const reducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       window.scrollTo({
         top: 0,
         behavior: reducedMotion ? "auto" : "smooth",

@@ -6,25 +6,32 @@ Built with [Astro](https://astro.build), [Tailwind CSS v4](https://tailwindcss.c
 
 ## Stack
 
-| Layer | Technology |
-| :---- | :--------- |
-| Framework | Astro 7 + MDX + Sitemap |
-| Styling | Tailwind CSS v4 + DaisyUI v5 + `@tailwindcss/typography` |
-| Data Viz | Observable Plot + `us-atlas` / `topojson-client` |
-| Analytics | Vercel Analytics + Speed Insights |
-| Testing | Vitest |
-| Package Manager | pnpm 12.30.1 |
-| Node | ^26.15.1 |
+| Layer                | Technology                                                       |
+| :------------------- | :--------------------------------------------------------------- |
+| Framework            | Astro 7 + MDX + Sitemap                                          |
+| Styling              | Tailwind CSS v4 + DaisyUI v5 + `@tailwindcss/typography`         |
+| Data Viz             | Observable Plot + `us-atlas` / `topojson-client`                 |
+| Analytics            | Vercel Analytics + Speed Insights                                |
+| Testing              | Vitest                                                           |
+| Type-checking        | TypeScript 7.1 (`tsrs`) + `@astrojs/ts-content-mapper`           |
+| Linting & Formatting | Oxlint (`tsrs` type-aware) + Oxfmt (`.astro` + Tailwind sorting) |
+| Package Manager      | pnpm 12.30.1                                                     |
+| Node                 | ^26.15.1                                                         |
 
 ## Commands
 
-| Command          | Action                                      |
-| :--------------- | :------------------------------------------ |
-| `pnpm install`   | Install dependencies                        |
-| `pnpm dev`       | Start local dev server at `localhost:4321`  |
-| `pnpm build`     | Type-check with `astro check` and build     |
-| `pnpm preview`   | Preview production build locally            |
-| `pnpm test`      | Run Vitest unit tests and build validation  |
+| Command             | Action                                                       |
+| :------------------ | :----------------------------------------------------------- |
+| `pnpm install`      | Install dependencies                                         |
+| `pnpm dev`          | Start local dev server at `localhost:4321`                   |
+| `pnpm check`        | Run `astro sync` and `tsrs` (Rust TypeScript 7.1) type-check |
+| `pnpm lint`         | Run type-aware Oxlint checks (backed by `tsrs`)              |
+| `pnpm lint:fix`     | Auto-fix Oxlint issues                                       |
+| `pnpm format`       | Format files and sort Tailwind classes with Oxfmt            |
+| `pnpm format:check` | Verify formatting with Oxfmt                                 |
+| `pnpm build`        | Type-check with TypeScript 7.1 and build                     |
+| `pnpm preview`      | Preview production build locally                             |
+| `pnpm test`         | Run Vitest unit tests and build validation                   |
 
 ## Project Structure
 
@@ -72,8 +79,10 @@ tests/
 ├── vercel-config.test.ts       # Security headers and CSP verification
 └── weather.test.ts             # Open-Meteo client and WMO code mapping
 .github/workflows/
-├── ci.yml                      # Push/PR type-check, Vitest, and build verification
+├── ci.yml                      # Push/PR lint, format, type-check, Vitest, and build verification
 ├── codeql.yml                  # Weekly + push/PR CodeQL analysis
 └── rebuild-photos.yml          # Daily Vercel deploy hook for Glass photo sync
+.oxfmtrc.json                   # Oxfmt config (.astro + Tailwind v4 class sorting)
+.oxlintrc.json                  # Oxlint config (type-aware via tsrs)
 vercel.json                     # Security headers and enforced CSP
 ```
