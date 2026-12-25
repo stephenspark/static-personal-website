@@ -11,55 +11,74 @@ import {
 
 const rawPhotos = await getGlassPhotos();
 
-const photos = await Promise.all(
-  rawPhotos.map(async (photo) => {
-    const aspectRatio = photo.height / photo.width;
-    const thumbWidth = 900;
-    const thumbHeight = Math.round(thumbWidth * aspectRatio);
-    const fullWidth = 1800;
-    const fullHeight = Math.round(fullWidth * aspectRatio);
+const IMAGE_BATCH_SIZE = 6;
 
-    const [thumb, full] = await Promise.all([
-      getImage({
-        src: photo.imageUrl,
-        width: thumbWidth,
-        height: thumbHeight,
-        format: "webp",
-        quality: 84,
-      }),
-      getImage({
-        src: photo.imageUrl,
-        width: fullWidth,
-        height: fullHeight,
-        format: "webp",
-        quality: 90,
-      }),
-    ]);
+async function optimizePhoto(photo: (typeof rawPhotos)[number]) {
+  const aspectRatio = photo.height / photo.width;
+  const thumbSmallWidth = 480;
+  const thumbSmallHeight = Math.round(thumbSmallWidth * aspectRatio);
+  const thumbWidth = 900;
+  const thumbHeight = Math.round(thumbWidth * aspectRatio);
+  const fullWidth = 1800;
+  const fullHeight = Math.round(fullWidth * aspectRatio);
 
-    const shortLens = formatLensName(photo.exif.lens);
-    const takenDate = formatTakenDate(photo.exif.dateTaken);
-    const exifParts = formatExifParts(photo.exif);
-    const cardMeta = [shortLens, photo.exif.aperture, takenDate]
-      .filter(Boolean)
-      .join(" · ");
+  const [thumbSmall, thumb, full] = await Promise.all([
+    getImage({
+      src: photo.imageUrl,
+      width: thumbSmallWidth,
+      height: thumbSmallHeight,
+      format: "webp",
+      quality: 80,
+    }),
+    getImage({
+      src: photo.imageUrl,
+      width: thumbWidth,
+      height: thumbHeight,
+      format: "webp",
+      quality: 80,
+    }),
+    getImage({
+      src: photo.imageUrl,
+      width: fullWidth,
+      height: fullHeight,
+      format: "webp",
+      quality: 84,
+    }),
+  ]);
 
-    return {
-      ...photo,
-      lens: shortLens,
-      thumbSrc: thumb.src,
-      thumbWidth,
-      thumbHeight,
-      fullSrc: full.src,
-      fullWidth,
-      fullHeight,
-      cardMeta,
-      exifParts,
-      altText:
-        photo.description ||
-        `Photograph taken with ${photo.exif.camera || "Fujifilm X-S20"}`,
-    };
-  }),
-);
+  const shortLens = formatLensName(photo.exif.lens);
+  const takenDate = formatTakenDate(photo.exif.dateTaken);
+  const exifParts = formatExifParts(photo.exif);
+  const cardMeta = [shortLens, photo.exif.aperture, takenDate]
+    .filter(Boolean)
+    .join(" · ");
+
+  return {
+    ...photo,
+    lens: shortLens,
+    thumbSmallSrc: thumbSmall.src,
+    thumbSrc: thumb.src,
+    thumbWidth,
+    thumbHeight,
+    fullSrc: full.src,
+    fullWidth,
+    fullHeight,
+    cardMeta,
+    exifParts,
+    altText:
+      photo.description ||
+      `Photograph taken with ${photo.exif.camera || "Fujifilm X-S20"}`,
+  };
+}
+
+const photos: Awaited<ReturnType<typeof optimizePhoto>>[] = [];
+for (let i = 0; i < rawPhotos.length; i += IMAGE_BATCH_SIZE) {
+  const batch = rawPhotos.slice(i, i + IMAGE_BATCH_SIZE);
+  photos.push(...(await Promise.all(batch.map(optimizePhoto))));
+}
+
+const THUMB_SIZES =
+  "(min-width: 1024px) 315px, (min-width: 640px) calc((100vw - 4rem) / 2), calc(100vw - 3rem)";
 
 const cameraCounts = new Map<string, number>();
 const lensCounts = new Map<string, number>();
@@ -98,6 +117,7 @@ const lightboxPayload = photos.map((p, index) => ({
   isPinned: p.isPinned,
   title: p.description || `Photo ${index + 1}`,
   alt: p.altText,
+  thumbSrc: p.thumbSrc,
   fullSrc: p.fullSrc,
   width: p.fullWidth,
   height: p.fullHeight,
@@ -285,6 +305,8 @@ const lightboxPayload = photos.map((p, index) => ({
                 >
                   <img
                     src={photo.thumbSrc}
+                    srcset={`${photo.thumbSmallSrc} 480w, ${photo.thumbSrc} 900w`}
+                    sizes={THUMB_SIZES}
                     alt={photo.altText}
                     width={photo.thumbWidth}
                     height={photo.thumbHeight}
@@ -514,6 +536,7 @@ const lightboxPayload = photos.map((p, index) => ({
       isPinned: boolean;
       title: string;
       alt: string;
+      thumbSrc: string;
       fullSrc: string;
       width: number;
       height: number;
@@ -562,6 +585,17 @@ const lightboxPayload = photos.map((p, index) => ({
       glassLinkEl
     ) {
       const photos = JSON.parse(dataEl.textContent || "[]") as LightboxPhoto[];
+      const loadedFullSrcs = new Set<string>();
+      const cardImgsByIndex = new Map<number, HTMLImageElement>();
+      for (const trigger of document.querySelectorAll<HTMLButtonElement>(
+        "button[data-photo-index]",
+      )) {
+        const idx = Number(trigger.dataset.photoIndex ?? "-1");
+        const cardImg = trigger.querySelector("img");
+        if (idx >= 0 && cardImg instanceof HTMLImageElement) {
+          cardImgsByIndex.set(idx, cardImg);
+        }
+      }
       let activeLens = "all";
       let visiblePhotos: LightboxPhoto[] = photos;
       let activeVisibleIndex = 0;
@@ -657,8 +691,11 @@ const lightboxPayload = photos.map((p, index) => ({
       function preloadPhoto(visibleIndex: number): void {
         if (visiblePhotos.length <= 1) return;
         const target = visiblePhotos[normalizeVisibleIndex(visibleIndex)];
-        if (!target) return;
+        if (!target || loadedFullSrcs.has(target.fullSrc)) return;
         const preloader = new Image();
+        preloader.onload = () => {
+          loadedFullSrcs.add(target.fullSrc);
+        };
         preloader.src = target.fullSrc;
       }
 
@@ -678,10 +715,38 @@ const lightboxPayload = photos.map((p, index) => ({
         if (!photo) return;
 
         imgEl.style.backgroundColor = photo.prominentColor;
-        imgEl.src = photo.fullSrc;
         imgEl.alt = photo.alt;
         imgEl.width = photo.width;
         imgEl.height = photo.height;
+
+        if (loadedFullSrcs.has(photo.fullSrc)) {
+          imgEl.src = photo.fullSrc;
+        } else {
+          const cardImg = cardImgsByIndex.get(photo.index);
+          const previewSrc =
+            cardImg?.complete && cardImg.currentSrc
+              ? cardImg.currentSrc
+              : photo.thumbSrc;
+          imgEl.src = previewSrc;
+
+          const hiRes = new Image();
+          hiRes.src = photo.fullSrc;
+          const swapToFull = () => {
+            loadedFullSrcs.add(photo.fullSrc);
+            if (visiblePhotos[activeVisibleIndex]?.fullSrc === photo.fullSrc) {
+              imgEl.src = photo.fullSrc;
+            }
+          };
+
+          if (typeof hiRes.decode === "function") {
+            hiRes.decode().then(swapToFull, () => {
+              // Fall back cleanly if decode rejects while still loading
+              hiRes.onload = swapToFull;
+            });
+          } else {
+            hiRes.onload = swapToFull;
+          }
+        }
 
         titleEl.textContent = photo.title;
         counterEl.textContent = `${activeVisibleIndex + 1} / ${visiblePhotos.length}`;

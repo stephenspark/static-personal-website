@@ -56,7 +56,6 @@ interface GlassNextData {
 }
 
 export const GLASS_PROFILE_URL = "https://glass.photo/stephen-park";
-export const DEFAULT_LATEST_PHOTO_COUNT = 12;
 
 function parseTimestamp(value?: string): number | null {
   if (!value) return null;
@@ -95,14 +94,18 @@ function normalizePost(post: RawGlassPost): GlassPhoto | null {
 
 /**
  * Normalizes and selects gallery photos from raw Glass posts:
- * all pinned photos first (`isPinned: true`), followed by up to `latestCount`
- * most recent non-pinned photos (`isPinned: false`), deduplicated by `id`.
+ * all pinned photos first (`isPinned: true`), followed by non-pinned photos
+ * (`isPinned: false`) ordered newest-first by `created_at` (optionally capped
+ * by `latestCount`), deduplicated by `id`.
  */
 export function selectGalleryPhotos(
   posts: readonly RawGlassPost[],
-  latestCount: number = DEFAULT_LATEST_PHOTO_COUNT,
+  latestCount?: number,
 ): GlassPhoto[] {
-  const maxLatest = Math.max(0, Math.floor(latestCount));
+  const maxLatest =
+    latestCount === undefined
+      ? Number.POSITIVE_INFINITY
+      : Math.max(0, Math.floor(latestCount));
   const seenIds = new Set<string>();
   const pinned: GlassPhoto[] = [];
 
@@ -143,7 +146,7 @@ export function selectGalleryPhotos(
 
 export function parseGalleryPhotosFromHtml(
   html: string,
-  latestCount: number = DEFAULT_LATEST_PHOTO_COUNT,
+  latestCount?: number,
 ): GlassPhoto[] {
   const match = html.match(
     /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/,
@@ -162,12 +165,13 @@ export function parseGalleryPhotosFromHtml(
 }
 
 /**
- * Fetches pinned favorites plus the latest non-pinned photos from Glass at
- * build time, returning an empty list if Glass is unreachable or its page
- * payload changes so the UI can render a clean link to the Glass profile.
+ * Fetches pinned favorites plus all remaining recent non-pinned photos from
+ * Glass's profile payload at build time (optionally capped by `latestCount`),
+ * returning an empty list if Glass is unreachable or its payload changes so
+ * the UI can render a clean link to the Glass profile.
  */
 export async function getGlassPhotos(
-  latestCount: number = DEFAULT_LATEST_PHOTO_COUNT,
+  latestCount?: number,
 ): Promise<GlassPhoto[]> {
   try {
     const response = await fetch(GLASS_PROFILE_URL, {

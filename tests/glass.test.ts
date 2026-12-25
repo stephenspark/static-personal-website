@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  DEFAULT_LATEST_PHOTO_COUNT,
   formatExifParts,
   formatLensName,
   formatTakenDate,
@@ -79,36 +78,23 @@ describe("selectGalleryPhotos", () => {
     expect(result.map((p) => p.isPinned)).toEqual([true, true, false, false]);
   });
 
-  it("uses DEFAULT_LATEST_PHOTO_COUNT (12) when latestCount is omitted", () => {
+  it("includes all pinned and all non-pinned posts up to Glass's payload cap when latestCount is omitted", () => {
     const posts: RawGlassPost[] = [
       ...Array.from({ length: 9 }, (_, i) =>
         makePost(`p-${i + 1}`, { is_pinned: true }),
       ),
-      ...Array.from({ length: 16 }, (_, i) =>
+      ...Array.from({ length: 41 }, (_, i) =>
         makePost(`l-${i + 1}`, { is_pinned: false }),
       ),
     ];
 
     const result = selectGalleryPhotos(posts);
 
-    expect(DEFAULT_LATEST_PHOTO_COUNT).toBe(12);
-    expect(result).toHaveLength(21);
+    expect(result).toHaveLength(50);
     expect(result.slice(0, 9).every((p) => p.isPinned)).toBe(true);
     expect(result.slice(9).every((p) => !p.isPinned)).toBe(true);
-    expect(result.slice(9).map((p) => p.id)).toEqual([
-      "l-1",
-      "l-2",
-      "l-3",
-      "l-4",
-      "l-5",
-      "l-6",
-      "l-7",
-      "l-8",
-      "l-9",
-      "l-10",
-      "l-11",
-      "l-12",
-    ]);
+    expect(result[9]?.id).toBe("l-1");
+    expect(result[49]?.id).toBe("l-41");
   });
 
   it("orders non-pinned photos newest-first by created_at when timestamps are present", () => {
