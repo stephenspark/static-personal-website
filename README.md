@@ -36,15 +36,22 @@ src/
 │   ├── PhotoLightbox.astro     # Native <dialog> lightbox with progressive loading
 │   ├── PhotosUnavailable.astro # Glass sync unavailable fallback state
 │   └── ScrollToTop.astro       # Floating back-to-top button for long pages
+├── content/
+│   └── journal/                # Markdown journal entries (.md)
 ├── layouts/
 │   └── Layout.astro            # Root layout: theme toggle, meta, analytics
 ├── lib/
 │   ├── glass.ts                # Build-time Glass profile photo loader
+│   ├── journal.ts              # Journal sorting, date, and reading-time helpers
 │   └── weather.ts              # Client-side Open-Meteo weather helper
 ├── pages/
+│   ├── journal/
+│   │   ├── index.astro         # Journal index page
+│   │   └── [slug].astro        # Journal entry page
 │   ├── 404.astro               # Custom 404 page
 │   ├── index.astro             # Homepage
 │   └── photos.astro            # Photography gallery
+├── content.config.ts           # Astro Content Collections schema
 └── styles/
     └── global.css              # Tailwind + DaisyUI config, animations
 public/

@@ -20,6 +20,8 @@ const pageTitle = title === "Stephen Park" ? title : `${title} | Stephen Park`;
 const pathname = Astro.url.pathname;
 const isHome = pathname === "/";
 const isPhotos = pathname === "/photos" || pathname === "/photos/";
+const isJournalIndex = pathname === "/journal" || pathname === "/journal/";
+const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
 ---
 
 <!doctype html>
@@ -89,6 +91,18 @@ const isPhotos = pathname === "/photos" || pathname === "/photos/";
             ]}
           >
             Photos
+          </a>
+          <a
+            href="/journal"
+            aria-current={isJournalIndex ? "page" : undefined}
+            class:list={[
+              "px-3 py-1.5 rounded-lg text-sm transition-colors",
+              isJournalSection
+                ? "text-base-content font-medium bg-base-content/8"
+                : "text-base-content/60 hover:text-base-content hover:bg-base-content/5",
+            ]}
+          >
+            Journal
           </a>
         </nav>
 

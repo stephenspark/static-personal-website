@@ -25,6 +25,7 @@ Fully static Astro 7 site deployed to Vercel (no SSR):
 
 - **`/` (`src/pages/index.astro`)**: Editorial home page with headshot, bio, resume/social links, and `<LocationStatus />` (live local clock + Open-Meteo weather with clickable `°F`/`°C` toggle).
 - **`/photos` (`src/pages/photos.astro`)**: Row-first masonry photography gallery displaying pinned favorites and recent posts synced at build time from Glass (`https://glass.photo/stephen-park`), composed from `PhotoGallery.astro`, `PhotoLightbox.astro`, and `PhotosUnavailable.astro`.
+- **`/journal` & `/journal/[slug]` (`src/pages/journal/`)**: Static Markdown journal powered by Astro Content Collections (`src/content.config.ts`, entries in `src/content/journal/*.md`) with topic filtering, UTC date formatting, reading-time estimates, and `@tailwindcss/typography` prose styling.
 - **`/404` (`src/pages/404.astro`)**: Custom branded 404 page linking back to `/` and `/photos`.
 - **Shared Components (`src/components/`)**: `Icon.astro`, `LocationStatus.astro`, `PhotoGallery.astro`, `PhotoLightbox.astro`, `PhotosUnavailable.astro`, and `ScrollToTop.astro`.
 - **Shared Layout (`src/layouts/Layout.astro`)**: Sticky header navigation, theme toggle, font preloads, Open Graph metadata, analytics, and footer.
