@@ -6,6 +6,7 @@ import {
   formatLensName,
   formatTakenDate,
   getGlassPhotos,
+  GLASS_PROFILE_URL,
 } from "../lib/glass";
 
 const rawPhotos = await getGlassPhotos();
@@ -82,10 +83,14 @@ const lensFilters = Array.from(lensCounts.entries())
   .sort((a, b) => b[1] - a[1])
   .map(([name, count]) => ({ name, count }));
 
-const gearItems = [
-  ...(cameras.length > 0 ? cameras : ["Fujifilm X-S20"]),
-  ...lensFilters.map((lens) => lens.name),
-];
+const hasPhotos = photos.length > 0;
+
+const gearItems = hasPhotos
+  ? [
+      ...(cameras.length > 0 ? cameras : ["Fujifilm X-S20"]),
+      ...lensFilters.map((lens) => lens.name),
+    ]
+  : [];
 
 const lightboxPayload = photos.map((p, index) => ({
   index,
@@ -139,77 +144,130 @@ const lightboxPayload = photos.map((p, index) => ({
           }
         </div>
 
-        <a
-          href="https://glass.photo/stephen-park"
-          target="_blank"
-          rel="noreferrer"
-          class="btn btn-ghost btn-sm self-start sm:self-auto gap-1.5 text-base-content/75 hover:text-base-content"
-        >
-          View all on Glass
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M7 7h10v10"></path>
-            <path d="M7 17 17 7"></path>
-          </svg>
-        </a>
+        {
+          hasPhotos && (
+            <a
+              href={GLASS_PROFILE_URL}
+              target="_blank"
+              rel="noreferrer"
+              class="btn btn-ghost btn-sm self-start sm:self-auto gap-1.5 text-base-content/75 hover:text-base-content"
+            >
+              View all on Glass
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path>
+              </svg>
+            </a>
+          )
+        }
       </div>
 
       {
-        lensFilters.length > 1 && (
-          <div class="mb-7">
-            <div
-              role="group"
-              aria-label="Filter photos by lens"
-              class="flex flex-wrap items-center gap-1.5"
-            >
-              <button
-                type="button"
-                data-lens-filter="all"
-                aria-pressed="true"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        !hasPhotos ? (
+          <section
+            aria-label="Gallery temporarily unavailable"
+            class="rounded-2xl border border-base-content/10 bg-base-200/45 p-8 sm:p-10 max-w-xl"
+          >
+            <p class="font-mono text-xs font-medium tracking-widest text-primary mb-3">
+              GLASS SYNC UNAVAILABLE
+            </p>
+            <h2 class="text-xl sm:text-2xl font-bold tracking-tight">
+              Photos couldn't be loaded right now
+            </h2>
+            <p class="text-[15px] sm:text-base text-base-content/75 leading-relaxed mt-3 mb-7">
+              Glass couldn't be reached during the last build. You can browse
+              all of my pinned favorites and latest shots directly on my Glass
+              profile.
+            </p>
+            <div class="flex flex-wrap items-center gap-2">
+              <a
+                href={GLASS_PROFILE_URL}
+                target="_blank"
+                rel="noreferrer"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-primary/14 text-primary hover:bg-primary/22 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               >
-                <span>All</span>
-                <span class="text-[11px] opacity-60 tabular-nums">
-                  {photos.length}
-                </span>
-              </button>
-              {lensFilters.map((lens) => (
-                <button
-                  type="button"
-                  data-lens-filter={lens.name}
-                  aria-pressed="false"
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                Visit my Glass profile
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
                 >
-                  <span>{lens.name}</span>
-                  <span class="text-[11px] opacity-60 tabular-nums">
-                    {lens.count}
-                  </span>
-                </button>
-              ))}
+                  <path d="M7 7h10v10"></path>
+                  <path d="M7 17 17 7"></path>
+                </svg>
+              </a>
+              <a
+                href="/"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-base-content/70 hover:text-base-content hover:bg-base-content/6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              >
+                Back to Home
+              </a>
             </div>
-            <p
-              id="gallery-filter-status"
-              aria-live="polite"
-              class="sr-only"
-            />
-          </div>
-        )
-      }
+          </section>
+        ) : (
+          <>
+            {lensFilters.length > 1 && (
+              <div class="mb-7">
+                <div
+                  role="group"
+                  aria-label="Filter photos by lens"
+                  class="flex flex-wrap items-center gap-1.5"
+                >
+                  <button
+                    type="button"
+                    data-lens-filter="all"
+                    aria-pressed="true"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <span>All</span>
+                    <span class="text-[11px] opacity-60 tabular-nums">
+                      {photos.length}
+                    </span>
+                  </button>
+                  {lensFilters.map((lens) => (
+                    <button
+                      type="button"
+                      data-lens-filter={lens.name}
+                      aria-pressed="false"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <span>{lens.name}</span>
+                      <span class="text-[11px] opacity-60 tabular-nums">
+                        {lens.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p
+                  id="gallery-filter-status"
+                  aria-live="polite"
+                  class="sr-only"
+                />
+              </div>
+            )}
 
-      <section
-        aria-label="Photography gallery"
-        class="columns-1 sm:columns-2 lg:columns-3 gap-4"
-      >
+            <section
+              aria-label="Photography gallery"
+              class="columns-1 sm:columns-2 lg:columns-3 gap-4"
+            >
         {
           photos.map((photo, index) => {
             const isLcpCandidate = index < 2;
@@ -280,11 +338,17 @@ const lightboxPayload = photos.map((p, index) => ({
             );
           })
         }
-      </section>
+            </section>
+          </>
+        )
+      }
     </div>
   </main>
 
-  <dialog
+  {
+    hasPhotos && (
+      <>
+        <dialog
     id="photo-lightbox"
     closedby="any"
     aria-labelledby="lightbox-title"
@@ -439,11 +503,14 @@ const lightboxPayload = photos.map((p, index) => ({
     </div>
   </dialog>
 
-  <script
-    id="photos-data"
-    type="application/json"
-    set:html={JSON.stringify(lightboxPayload)}
-  />
+        <script
+          id="photos-data"
+          type="application/json"
+          set:html={JSON.stringify(lightboxPayload)}
+        />
+      </>
+    )
+  }
 
   <script>
     interface LightboxPhoto {

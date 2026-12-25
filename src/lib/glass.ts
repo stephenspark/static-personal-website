@@ -1,5 +1,3 @@
-import fallbackPhotos from "../data/pinned-photos-fallback.json";
-
 export interface GlassPhotoExif {
   camera: string;
   lens: string;
@@ -57,7 +55,7 @@ interface GlassNextData {
   };
 }
 
-const GLASS_PROFILE_URL = "https://glass.photo/stephen-park";
+export const GLASS_PROFILE_URL = "https://glass.photo/stephen-park";
 export const DEFAULT_LATEST_PHOTO_COUNT = 6;
 
 function parseTimestamp(value?: string): number | null {
@@ -163,22 +161,10 @@ export function parseGalleryPhotosFromHtml(
   return selectGalleryPhotos(posts, latestCount);
 }
 
-function getFallbackGlassPhotos(
-  latestCount: number = DEFAULT_LATEST_PHOTO_COUNT,
-): GlassPhoto[] {
-  const maxLatest = Math.max(0, Math.floor(latestCount));
-  const snapshot: readonly GlassPhoto[] = fallbackPhotos;
-  const pinned = snapshot.filter((photo) => photo.isPinned);
-  const latest = snapshot
-    .filter((photo) => !photo.isPinned)
-    .slice(0, maxLatest);
-  return [...pinned, ...latest];
-}
-
 /**
  * Fetches pinned favorites plus the latest non-pinned photos from Glass at
- * build time, falling back to a checked-in snapshot if Glass is unreachable
- * or its page payload changes.
+ * build time, returning an empty list if Glass is unreachable or its page
+ * payload changes so the UI can render a clean link to the Glass profile.
  */
 export async function getGlassPhotos(
   latestCount: number = DEFAULT_LATEST_PHOTO_COUNT,
@@ -206,15 +192,15 @@ export async function getGlassPhotos(
     return photos;
   } catch (error) {
     console.warn(
-      `[glass] Live fetch failed (${error instanceof Error ? error.message : String(error)}); using cached photos snapshot.`,
+      `[glass] Live fetch failed (${error instanceof Error ? error.message : String(error)}); rendering unavailable state.`,
     );
-    return getFallbackGlassPhotos(latestCount);
+    return [];
   }
 }
 
 /**
- * Fetches only pinned photos from Glass at build time, falling back to the
- * checked-in snapshot if Glass is unreachable.
+ * Fetches only pinned photos from Glass at build time, returning an empty list
+ * if Glass is unreachable.
  */
 export async function getPinnedGlassPhotos(): Promise<GlassPhoto[]> {
   return getGlassPhotos(0);

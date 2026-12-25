@@ -241,7 +241,7 @@ describe("getGlassPhotos and fallback behavior", () => {
     expect(pinnedOnly.every((p) => p.isPinned)).toBe(true);
   });
 
-  it("falls back to checked-in snapshot on network error", async () => {
+  it("returns an empty array on network error instead of a stale fixture", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubGlobal(
       "fetch",
@@ -251,12 +251,10 @@ describe("getGlassPhotos and fallback behavior", () => {
     const photos = await getGlassPhotos();
 
     expect(warnSpy).toHaveBeenCalledOnce();
-    expect(photos.length).toBeGreaterThan(0);
-    expect(photos.every((p) => typeof p.isPinned === "boolean")).toBe(true);
-    expect(photos.every((p) => p.isPinned)).toBe(true);
+    expect(photos).toEqual([]);
   });
 
-  it("falls back to checked-in snapshot on non-OK HTTP status or empty payload", async () => {
+  it("returns an empty array on non-OK HTTP status or empty payload", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubGlobal(
       "fetch",
@@ -269,7 +267,7 @@ describe("getGlassPhotos and fallback behavior", () => {
 
     const photos = await getGlassPhotos();
     expect(warnSpy).toHaveBeenCalledOnce();
-    expect(photos.length).toBeGreaterThan(0);
+    expect(photos).toEqual([]);
 
     vi.stubGlobal(
       "fetch",
@@ -282,7 +280,7 @@ describe("getGlassPhotos and fallback behavior", () => {
 
     const emptyFallback = await getGlassPhotos();
     expect(warnSpy).toHaveBeenCalledTimes(2);
-    expect(emptyFallback.length).toBeGreaterThan(0);
+    expect(emptyFallback).toEqual([]);
   });
 });
 
