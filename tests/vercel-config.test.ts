@@ -99,10 +99,10 @@ describe("vercel.json security headers", () => {
       "wss://ws-us3.pusher.com",
     ]);
     expect(directives.get("frame-src")).toEqual(["https://vercel.live"]);
-    expect(directives.get("frame-ancestors")).toEqual(["'none'"]);
     expect(directives.get("base-uri")).toEqual(["'self'"]);
     expect(directives.get("object-src")).toEqual(["'none'"]);
     expect(directives.get("form-action")).toEqual(["'self'"]);
-    expect(directives.has("upgrade-insecure-requests")).toBe(true);
+    expect(directives.has("frame-ancestors")).toBe(false);
+    expect(directives.has("upgrade-insecure-requests")).toBe(false);
   });
 });
