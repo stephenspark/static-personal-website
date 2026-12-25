@@ -44,6 +44,7 @@ const photos = await Promise.all(
 
     return {
       ...photo,
+      lens: shortLens,
       thumbSrc: thumb.src,
       thumbWidth,
       thumbHeight,
@@ -59,8 +60,19 @@ const photos = await Promise.all(
   }),
 );
 
+const lensCounts = new Map<string, number>();
+for (const photo of photos) {
+  if (!photo.lens) continue;
+  lensCounts.set(photo.lens, (lensCounts.get(photo.lens) ?? 0) + 1);
+}
+
+const lensFilters = Array.from(lensCounts.entries())
+  .sort((a, b) => b[1] - a[1])
+  .map(([name, count]) => ({ name, count }));
+
 const lightboxPayload = photos.map((p, index) => ({
   index,
+  lens: p.lens,
   title: p.description || `Photo ${index + 1}`,
   alt: p.altText,
   fullSrc: p.fullSrc,
@@ -79,7 +91,10 @@ const lightboxPayload = photos.map((p, index) => ({
   <main class="flex-1 w-full max-w-5xl mx-auto px-6 py-12 sm:py-16">
     <div class="animate-fade-up">
       <div
-        class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10"
+        class:list={[
+          "flex flex-col sm:flex-row sm:items-end justify-between gap-4",
+          lensFilters.length > 1 ? "mb-6" : "mb-10",
+        ]}
       >
         <div>
           <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
@@ -124,6 +139,48 @@ const lightboxPayload = photos.map((p, index) => ({
         </a>
       </div>
 
+      {
+        lensFilters.length > 1 && (
+          <div class="mb-7">
+            <div
+              role="group"
+              aria-label="Filter photos by lens"
+              class="flex flex-wrap items-center gap-1.5"
+            >
+              <button
+                type="button"
+                data-lens-filter="all"
+                aria-pressed="true"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <span>All</span>
+                <span class="text-[11px] opacity-60 tabular-nums">
+                  {photos.length}
+                </span>
+              </button>
+              {lensFilters.map((lens) => (
+                <button
+                  type="button"
+                  data-lens-filter={lens.name}
+                  aria-pressed="false"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span>{lens.name}</span>
+                  <span class="text-[11px] opacity-60 tabular-nums">
+                    {lens.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p
+              id="gallery-filter-status"
+              aria-live="polite"
+              class="sr-only"
+            />
+          </div>
+        )
+      }
+
       <section
         aria-label="Pinned photographs"
         class="columns-1 sm:columns-2 lg:columns-3 gap-4"
@@ -132,7 +189,10 @@ const lightboxPayload = photos.map((p, index) => ({
           photos.map((photo, index) => {
             const isLcpCandidate = index < 2;
             return (
-              <figure class="break-inside-avoid mb-4">
+              <figure
+                data-photo-lens={photo.lens}
+                class="break-inside-avoid mb-4"
+              >
                 <button
                   type="button"
                   data-photo-index={index}
@@ -243,7 +303,8 @@ const lightboxPayload = photos.map((p, index) => ({
     </div>
 
     <div
-      class="relative flex items-center justify-center min-h-0 flex-1 select-none"
+      id="lightbox-stage"
+      class="relative flex items-center justify-center min-h-0 flex-1 select-none [touch-action:pan-y_pinch-zoom]"
     >
       <button
         id="lightbox-prev"
@@ -313,6 +374,7 @@ const lightboxPayload = photos.map((p, index) => ({
   <script>
     interface LightboxPhoto {
       index: number;
+      lens: string;
       title: string;
       alt: string;
       fullSrc: string;
@@ -327,6 +389,7 @@ const lightboxPayload = photos.map((p, index) => ({
     const dialog = document.getElementById(
       "photo-lightbox",
     ) as HTMLDialogElement | null;
+    const stageEl = document.getElementById("lightbox-stage");
     const imgEl = document.getElementById(
       "lightbox-image",
     ) as HTMLImageElement | null;
@@ -337,8 +400,19 @@ const lightboxPayload = photos.map((p, index) => ({
       "lightbox-glass-link",
     ) as HTMLAnchorElement | null;
     const closeBtn = document.getElementById("lightbox-close");
-    const prevBtn = document.getElementById("lightbox-prev");
-    const nextBtn = document.getElementById("lightbox-next");
+    const prevBtn = document.getElementById(
+      "lightbox-prev",
+    ) as HTMLButtonElement | null;
+    const nextBtn = document.getElementById(
+      "lightbox-next",
+    ) as HTMLButtonElement | null;
+    const filterStatusEl = document.getElementById("gallery-filter-status");
+    const filterButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>("button[data-lens-filter]"),
+    );
+    const photoCards = Array.from(
+      document.querySelectorAll<HTMLElement>("figure[data-photo-lens]"),
+    );
 
     if (
       dataEl &&
@@ -350,7 +424,46 @@ const lightboxPayload = photos.map((p, index) => ({
       glassLinkEl
     ) {
       const photos = JSON.parse(dataEl.textContent || "[]") as LightboxPhoto[];
-      let activeIndex = 0;
+      let activeLens = "all";
+      let visiblePhotos: LightboxPhoto[] = photos;
+      let activeVisibleIndex = 0;
+
+      function applyLensFilter(lens: string): void {
+        activeLens = lens;
+        visiblePhotos =
+          lens === "all"
+            ? photos
+            : photos.filter((photo) => photo.lens === lens);
+        activeVisibleIndex = 0;
+
+        for (const btn of filterButtons) {
+          const isSelected = (btn.dataset.lensFilter ?? "all") === lens;
+          btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
+        }
+
+        for (const card of photoCards) {
+          const matches =
+            lens === "all" || (card.dataset.photoLens ?? "") === lens;
+          card.hidden = !matches;
+        }
+
+        if (filterStatusEl) {
+          const count = visiblePhotos.length;
+          const noun = count === 1 ? "photo" : "photos";
+          filterStatusEl.textContent =
+            lens === "all"
+              ? `Showing all ${count} ${noun}.`
+              : `Showing ${count} ${noun} taken with ${lens}.`;
+        }
+      }
+
+      for (const btn of filterButtons) {
+        btn.addEventListener("click", () => {
+          const targetLens = btn.dataset.lensFilter ?? "all";
+          if (targetLens === activeLens) return;
+          applyLensFilter(targetLens);
+        });
+      }
 
       let supportsDisplayTransition: boolean | undefined;
       function canTransitionDisplay(): boolean {
@@ -398,21 +511,32 @@ const lightboxPayload = photos.map((p, index) => ({
         dialog.close();
       }
 
-      function preloadPhoto(index: number): void {
-        if (photos.length === 0) return;
-        const normalized = (index + photos.length) % photos.length;
-        const target = photos[normalized];
+      function normalizeVisibleIndex(index: number): number {
+        const len = visiblePhotos.length;
+        return ((index % len) + len) % len;
+      }
+
+      function preloadPhoto(visibleIndex: number): void {
+        if (visiblePhotos.length <= 1) return;
+        const target = visiblePhotos[normalizeVisibleIndex(visibleIndex)];
         if (!target) return;
         const preloader = new Image();
         preloader.src = target.fullSrc;
       }
 
-      function renderPhoto(index: number): void {
-        if (photos.length === 0 || !imgEl || !titleEl || !counterEl || !exifEl || !glassLinkEl) {
+      function renderPhoto(visibleIndex: number): void {
+        if (
+          visiblePhotos.length === 0 ||
+          !imgEl ||
+          !titleEl ||
+          !counterEl ||
+          !exifEl ||
+          !glassLinkEl
+        ) {
           return;
         }
-        activeIndex = (index + photos.length) % photos.length;
-        const photo = photos[activeIndex];
+        activeVisibleIndex = normalizeVisibleIndex(visibleIndex);
+        const photo = visiblePhotos[activeVisibleIndex];
         if (!photo) return;
 
         imgEl.style.backgroundColor = photo.prominentColor;
@@ -422,8 +546,12 @@ const lightboxPayload = photos.map((p, index) => ({
         imgEl.height = photo.height;
 
         titleEl.textContent = photo.title;
-        counterEl.textContent = `${activeIndex + 1} / ${photos.length}`;
+        counterEl.textContent = `${activeVisibleIndex + 1} / ${visiblePhotos.length}`;
         glassLinkEl.href = photo.shareUrl;
+
+        const hasMultiple = visiblePhotos.length > 1;
+        if (prevBtn) prevBtn.hidden = !hasMultiple;
+        if (nextBtn) nextBtn.hidden = !hasMultiple;
 
         exifEl.replaceChildren();
         photo.exifParts.forEach((part, idx) => {
@@ -439,16 +567,25 @@ const lightboxPayload = photos.map((p, index) => ({
           exifEl.appendChild(span);
         });
 
-        preloadPhoto(activeIndex + 1);
-        preloadPhoto(activeIndex - 1);
+        preloadPhoto(activeVisibleIndex + 1);
+        preloadPhoto(activeVisibleIndex - 1);
+      }
+
+      function stepPhoto(delta: number): void {
+        if (visiblePhotos.length <= 1) return;
+        renderPhoto(activeVisibleIndex + delta);
       }
 
       for (const trigger of document.querySelectorAll<HTMLButtonElement>(
         "button[data-photo-index]",
       )) {
         trigger.addEventListener("click", () => {
-          const idx = Number(trigger.dataset.photoIndex ?? "0");
-          renderPhoto(idx);
+          const photoIndex = Number(trigger.dataset.photoIndex ?? "0");
+          const visibleIdx = visiblePhotos.findIndex(
+            (photo) => photo.index === photoIndex,
+          );
+          if (visibleIdx === -1) return;
+          renderPhoto(visibleIdx);
           dialog.removeAttribute("data-closing");
           dialog.showModal();
         });
@@ -459,11 +596,11 @@ const lightboxPayload = photos.map((p, index) => ({
       });
 
       prevBtn?.addEventListener("click", () => {
-        renderPhoto(activeIndex - 1);
+        stepPhoto(-1);
       });
 
       nextBtn?.addEventListener("click", () => {
-        renderPhoto(activeIndex + 1);
+        stepPhoto(1);
       });
 
       // Route native close requests (Esc, closedby light dismiss) through animated close
@@ -505,12 +642,78 @@ const lightboxPayload = photos.map((p, index) => ({
       dialog.addEventListener("keydown", (event) => {
         if (event.key === "ArrowLeft") {
           event.preventDefault();
-          renderPhoto(activeIndex - 1);
+          stepPhoto(-1);
         } else if (event.key === "ArrowRight") {
           event.preventDefault();
-          renderPhoto(activeIndex + 1);
+          stepPhoto(1);
         }
       });
+
+      // Mobile touch swipe navigation on the lightbox image stage
+      if (stageEl) {
+        const SWIPE_MIN_X = 48;
+        const SWIPE_HORIZONTAL_RATIO = 1.2;
+        let touchStartX: number | null = null;
+        let touchStartY: number | null = null;
+
+        const resetSwipe = (): void => {
+          touchStartX = null;
+          touchStartY = null;
+        };
+
+        stageEl.addEventListener(
+          "touchstart",
+          (event) => {
+            if (
+              event.touches.length !== 1 ||
+              (window.visualViewport?.scale ?? 1) > 1.05 ||
+              (event.target as Element | null)?.closest("button, a")
+            ) {
+              resetSwipe();
+              return;
+            }
+            const touch = event.touches[0];
+            if (!touch) return;
+            touchStartX = touch.clientX;
+            touchStartY = touch.clientY;
+          },
+          { passive: true },
+        );
+
+        stageEl.addEventListener(
+          "touchmove",
+          (event) => {
+            if (event.touches.length > 1) {
+              resetSwipe();
+            }
+          },
+          { passive: true },
+        );
+
+        stageEl.addEventListener("touchcancel", resetSwipe, { passive: true });
+
+        stageEl.addEventListener(
+          "touchend",
+          (event) => {
+            if (touchStartX === null || touchStartY === null) return;
+            const touch = event.changedTouches[0];
+            const startX = touchStartX;
+            const startY = touchStartY;
+            resetSwipe();
+            if (!touch) return;
+
+            const dx = touch.clientX - startX;
+            const dy = touch.clientY - startY;
+            if (
+              Math.abs(dx) >= SWIPE_MIN_X &&
+              Math.abs(dx) > Math.abs(dy) * SWIPE_HORIZONTAL_RATIO
+            ) {
+              stepPhoto(dx < 0 ? 1 : -1);
+            }
+          },
+          { passive: true },
+        );
+      }
     }
   </script>
 </Layout>

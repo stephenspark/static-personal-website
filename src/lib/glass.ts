@@ -145,7 +145,7 @@ export function formatLensName(lens: string): string {
     .replace(/\s+DC DN$/i, "")
     .replace(/\s+R LM OIS$/i, "")
     .replace(/^Fujifilm\s+/i, "")
-    .replace(/F(\d+(?:\.\d+)?)/g, "f/$1")
+    .replace(/(mm|\s)F(\d+(?:\.\d+)?)/g, "$1f/$2")
     .replace(/mmf\//g, "mm f/")
     .trim();
 }
