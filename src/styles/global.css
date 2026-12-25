@@ -210,6 +210,44 @@ html {
   }
 }
 
+/* Floating scroll-to-top button */
+.scroll-to-top {
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 12px;
+  pointer-events: none;
+  transition:
+    opacity 0.22s ease,
+    translate 0.22s ease,
+    visibility 0.22s,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.scroll-to-top[data-visible="true"] {
+  visibility: visible;
+  opacity: 1;
+  translate: 0 0;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-to-top {
+    translate: 0 0;
+    transition:
+      opacity 0.12s ease,
+      visibility 0.12s,
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+}
+
+@media (forced-colors: active) {
+  .scroll-to-top {
+    border: 1px solid ButtonText;
+  }
+}
+
 /* Row-first masonry gallery: preserves left-to-right chronological order */
 .photo-masonry {
   display: flex;
