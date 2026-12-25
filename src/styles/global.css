@@ -56,6 +56,121 @@
   --noise: 0;
 }
 
+/* Pure neutral obsidian / zinc dark with warm amber accent */
+[data-theme="zinc-warm"] {
+  color-scheme: dark;
+  --color-base-100: oklch(15.5% 0 0);
+  --color-base-200: oklch(19.5% 0 0);
+  --color-base-300: oklch(25.5% 0 0);
+  --color-base-content: oklch(94% 0 0);
+  --color-primary: oklch(74% 0.12 68);
+  --color-primary-content: oklch(16% 0.02 60);
+  --color-secondary: oklch(68% 0.08 45);
+  --color-secondary-content: oklch(16% 0.02 60);
+  --color-accent: oklch(75% 0.11 175);
+  --color-accent-content: oklch(16% 0.02 175);
+  --color-neutral: oklch(12% 0 0);
+  --color-neutral-content: oklch(92% 0 0);
+  --radius-selector: 0.625rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Pure neutral obsidian / zinc dark (Vercel / Linear vibe) */
+[data-theme="zinc-dark"] {
+  color-scheme: dark;
+  --color-base-100: oklch(15.5% 0 0);
+  --color-base-200: oklch(19.5% 0 0);
+  --color-base-300: oklch(25.5% 0 0);
+  --color-base-content: oklch(94% 0 0);
+  --color-primary: oklch(78% 0.11 230);
+  --color-primary-content: oklch(16% 0.02 230);
+  --color-secondary: oklch(72% 0.06 250);
+  --color-secondary-content: oklch(16% 0.02 250);
+  --color-accent: oklch(76% 0.11 175);
+  --color-accent-content: oklch(16% 0.02 175);
+  --color-neutral: oklch(12% 0 0);
+  --color-neutral-content: oklch(92% 0 0);
+  --radius-selector: 0.625rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Cool midnight slate dark */
+[data-theme="slate-dark"] {
+  color-scheme: dark;
+  --color-base-100: oklch(18% 0.018 258);
+  --color-base-200: oklch(22% 0.02 258);
+  --color-base-300: oklch(28% 0.022 258);
+  --color-base-content: oklch(93.5% 0.01 250);
+  --color-primary: oklch(74% 0.13 235);
+  --color-primary-content: oklch(18% 0.025 245);
+  --color-secondary: oklch(72% 0.1 275);
+  --color-secondary-content: oklch(18% 0.025 275);
+  --color-accent: oklch(75% 0.11 180);
+  --color-accent-content: oklch(18% 0.025 180);
+  --color-neutral: oklch(14% 0.015 258);
+  --color-neutral-content: oklch(91% 0.01 250);
+  --radius-selector: 0.625rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Soft arctic Nord-inspired cool dark */
+[data-theme="nord-dark"] {
+  color-scheme: dark;
+  --color-base-100: oklch(24% 0.02 252);
+  --color-base-200: oklch(28% 0.022 252);
+  --color-base-300: oklch(34% 0.024 252);
+  --color-base-content: oklch(93% 0.012 245);
+  --color-primary: oklch(78% 0.08 210);
+  --color-primary-content: oklch(22% 0.02 245);
+  --color-secondary: oklch(74% 0.09 240);
+  --color-secondary-content: oklch(22% 0.02 245);
+  --color-accent: oklch(77% 0.08 165);
+  --color-accent-content: oklch(22% 0.02 165);
+  --color-neutral: oklch(20% 0.018 252);
+  --color-neutral-content: oklch(91% 0.012 245);
+  --radius-selector: 0.625rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Crisp cool gallery light */
+[data-theme="cool-light"] {
+  color-scheme: light;
+  --color-base-100: oklch(98.5% 0.003 250);
+  --color-base-200: oklch(95.5% 0.006 250);
+  --color-base-300: oklch(91% 0.01 250);
+  --color-base-content: oklch(21% 0.015 258);
+  --color-primary: oklch(52% 0.16 250);
+  --color-primary-content: oklch(98% 0.003 250);
+  --color-secondary: oklch(50% 0.11 275);
+  --color-secondary-content: oklch(98% 0.003 250);
+  --color-accent: oklch(52% 0.11 180);
+  --color-accent-content: oklch(98% 0.003 250);
+  --color-neutral: oklch(21% 0.015 258);
+  --color-neutral-content: oklch(97% 0.003 250);
+  --radius-selector: 0.625rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
 html {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
