@@ -53,7 +53,7 @@ const chartPayload = {
 
 <figure
   data-bar-chart
-  class="not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
+  class="journal-wide not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
 >
   <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
     <p class="text-sm font-semibold text-base-content">{title}</p>
@@ -175,8 +175,9 @@ const chartPayload = {
       lastWidth = width;
 
       const isCompact = width < 440;
+      const isWide = width >= 720;
       const marginLeft = Math.min(
-        isCompact ? 124 : 176,
+        isCompact ? 124 : isWide ? 196 : 176,
         Math.max(54, Math.round(maxLabelLen * 6.9 + 14)),
       );
       const marginRight = Math.max(46, Math.round(maxValueLen * 7.2 + 16));
@@ -202,7 +203,7 @@ const chartPayload = {
         x: {
           domain: [0, xDomainMax],
           label: null,
-          ticks: isCompact ? 3 : 4,
+          ticks: isCompact ? 3 : isWide ? 5 : 4,
           tickFormat: (d: number) => `${prefix}${d}${suffix}`,
         },
         y: {
@@ -212,7 +213,7 @@ const chartPayload = {
         },
         marks: [
           Plot.gridX({
-            ticks: isCompact ? 3 : 4,
+            ticks: isCompact ? 3 : isWide ? 5 : 4,
             stroke: "var(--color-base-content)",
             strokeOpacity: 0.12,
             strokeDasharray: "3,4",
