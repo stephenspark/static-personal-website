@@ -2,6 +2,12 @@
 @plugin "@tailwindcss/typography";
 @plugin "daisyui";
 
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
 @keyframes fade-up {
   from {
     opacity: 0;
@@ -15,4 +21,66 @@
 
 @utility animate-fade-up {
   animation: fade-up 0.5s ease-out both;
+}
+
+/* Native modal lightbox: scroll containment + smooth top-layer entry/exit */
+dialog.photo-lightbox:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.photo-lightbox::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(0 0 0 / 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.photo-lightbox {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(0.96);
+  }
+}
+
+dialog.photo-lightbox[open]:where(:not([data-closing])) {
+  display: flex;
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: scale(1);
+
+    @starting-style {
+      transform: scale(0.96);
+    }
+  }
+
+  &::backdrop {
+    background-color: rgb(0 0 0 / 0.88);
+    backdrop-filter: blur(6px);
+
+    @starting-style {
+      background-color: rgb(0 0 0 / 0);
+      backdrop-filter: blur(0px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.photo-lightbox,
+  dialog.photo-lightbox::backdrop {
+    transition-duration: 0.08s;
+  }
 }
