@@ -26,7 +26,7 @@ const tagFilters = Array.from(tagCounts.entries())
   title="Journal"
   description="Notes on bouldering, travel, and hobbies by Stephen Park."
 >
-  <main class="flex-1 w-full max-w-2xl mx-auto px-6 py-12 sm:py-16">
+  <main class="flex-1 w-full max-w-5xl mx-auto px-6 py-12 sm:py-16">
     <div class="animate-fade-up">
       <div class:list={[tagFilters.length > 1 ? "mb-6" : "mb-10"]}>
         <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Journal</h1>
@@ -122,7 +122,7 @@ const tagFilters = Array.from(tagCounts.entries())
                       />
                     </h2>
 
-                    <p class="mt-1.5 text-sm sm:text-[15px] text-base-content/70 leading-relaxed">
+                    <p class="mt-1.5 max-w-2xl text-sm sm:text-[15px] text-base-content/70 leading-relaxed">
                       {entry.data.description}
                     </p>
                   </a>
