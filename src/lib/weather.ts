@@ -12,34 +12,52 @@ export type WeatherIconName =
   | "snow"
   | "storm";
 
-export interface SeattleWeather {
+export interface WeatherLocation {
+  latitude: number;
+  longitude: number;
+  timeZone: string;
+}
+
+export interface WeatherSnapshot {
   tempF: number;
   weatherCode: number;
   isDay: boolean;
   fetchedAt: number;
 }
 
+export type SeattleWeather = WeatherSnapshot;
+
 export interface WeatherCondition {
   label: string;
   icon: WeatherIconName;
 }
 
-const CACHE_KEY = "seattle-weather-v1";
+export const SEATTLE_LOCATION: WeatherLocation = {
+  latitude: 47.6062,
+  longitude: -122.3321,
+  timeZone: "America/Los_Angeles",
+};
+
+const CACHE_KEY_PREFIX = "location-weather-v1:";
 const UNIT_KEY = "weather-unit";
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 5_000;
 
-const SEATTLE_WEATHER_URL = (() => {
+function getCacheKey(location: WeatherLocation): string {
+  return `${CACHE_KEY_PREFIX}${location.latitude.toFixed(4)},${location.longitude.toFixed(4)}`;
+}
+
+function buildWeatherUrl(location: WeatherLocation): string {
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.search = new URLSearchParams({
-    latitude: "47.6062",
-    longitude: "-122.3321",
+    latitude: String(location.latitude),
+    longitude: String(location.longitude),
     current: "temperature_2m,weather_code,is_day",
     temperature_unit: "fahrenheit",
-    timezone: "America/Los_Angeles",
+    timezone: location.timeZone,
   }).toString();
   return url.toString();
-})();
+}
 
 export function describeWeatherCode(
   code: number,
@@ -119,7 +137,7 @@ export function writeStoredUnit(unit: TemperatureUnit): void {
   }
 }
 
-function isValidWeather(value: unknown): value is SeattleWeather {
+function isValidWeather(value: unknown): value is WeatherSnapshot {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Record<string, unknown>;
   return (
@@ -133,11 +151,12 @@ function isValidWeather(value: unknown): value is SeattleWeather {
   );
 }
 
-export function readCachedSeattleWeather(
+export function readCachedLocationWeather(
+  location: WeatherLocation,
   now = Date.now(),
-): SeattleWeather | null {
+): WeatherSnapshot | null {
   try {
-    const raw = sessionStorage.getItem(CACHE_KEY);
+    const raw = sessionStorage.getItem(getCacheKey(location));
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!isValidWeather(parsed)) return null;
@@ -148,9 +167,18 @@ export function readCachedSeattleWeather(
   }
 }
 
-function writeCachedSeattleWeather(weather: SeattleWeather): void {
+export function readCachedSeattleWeather(
+  now = Date.now(),
+): WeatherSnapshot | null {
+  return readCachedLocationWeather(SEATTLE_LOCATION, now);
+}
+
+function writeCachedLocationWeather(
+  location: WeatherLocation,
+  weather: WeatherSnapshot,
+): void {
   try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify(weather));
+    sessionStorage.setItem(getCacheKey(location), JSON.stringify(weather));
   } catch {
     // Ignore storage quota / privacy mode errors
   }
@@ -164,11 +192,12 @@ interface OpenMeteoResponse {
   };
 }
 
-export async function fetchSeattleWeather(
+export async function fetchLocationWeather(
+  location: WeatherLocation,
   options: { bypassCache?: boolean } = {},
-): Promise<SeattleWeather | null> {
+): Promise<WeatherSnapshot | null> {
   if (!options.bypassCache) {
-    const cached = readCachedSeattleWeather();
+    const cached = readCachedLocationWeather(location);
     if (cached) return cached;
   }
 
@@ -177,7 +206,7 @@ export async function fetchSeattleWeather(
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       priority: "low",
     };
-    const response = await fetch(SEATTLE_WEATHER_URL, requestInit);
+    const response = await fetch(buildWeatherUrl(location), requestInit);
     if (!response.ok) return null;
 
     const data = (await response.json()) as OpenMeteoResponse;
@@ -194,18 +223,24 @@ export async function fetchSeattleWeather(
       return null;
     }
 
-    const weather: SeattleWeather = {
+    const weather: WeatherSnapshot = {
       tempF,
       weatherCode,
       isDay: isDayRaw !== 0,
       fetchedAt: Date.now(),
     };
 
-    writeCachedSeattleWeather(weather);
+    writeCachedLocationWeather(location, weather);
     return weather;
   } catch {
     return null;
   }
+}
+
+export async function fetchSeattleWeather(
+  options: { bypassCache?: boolean } = {},
+): Promise<WeatherSnapshot | null> {
+  return fetchLocationWeather(SEATTLE_LOCATION, options);
 }
 
 const SVG_NS = "http://www.w3.org/2000/svg";

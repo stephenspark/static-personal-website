@@ -1,6 +1,9 @@
 ---
 import { Image } from "astro:assets";
+import Icon from "../components/Icon.astro";
+import LocationStatus from "../components/LocationStatus.astro";
 import Layout from "../layouts/Layout.astro";
+import { SEATTLE_LOCATION } from "../lib/weather";
 ---
 
 <Layout>
@@ -32,27 +35,13 @@ import Layout from "../layouts/Layout.astro";
           <p class="text-sm text-base-content/60 mt-1">
             Senior Software Engineer
           </p>
-          <p
-            class="font-mono text-xs text-base-content/55 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"
-          >
-            <span>Seattle, WA</span>
-            <span id="seattle-time-wrap" class="hidden items-center gap-2">
-              <span aria-hidden="true" class="text-base-content/25"
-                >&middot;</span
-              >
-              <time id="seattle-time" class="text-base-content/65"></time>
-            </span>
-            <span id="seattle-weather-wrap" class="hidden items-center gap-2">
-              <span aria-hidden="true" class="text-base-content/25"
-                >&middot;</span
-              >
-              <button
-                id="seattle-weather"
-                type="button"
-                class="inline-flex items-center gap-1.5 text-base-content/65 hover:text-base-content transition-colors cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-              ></button>
-            </span>
-          </p>
+          <LocationStatus
+            label="Seattle, WA"
+            timeZone={SEATTLE_LOCATION.timeZone}
+            latitude={SEATTLE_LOCATION.latitude}
+            longitude={SEATTLE_LOCATION.longitude}
+            class="mt-1.5"
+          />
         </div>
       </div>
 
@@ -90,21 +79,7 @@ import Layout from "../layouts/Layout.astro";
           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-primary/14 text-primary hover:bg-primary/22 transition-colors"
         >
           Photography
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M5 12h14"></path>
-            <path d="m12 5 7 7-7 7"></path>
-          </svg>
+          <Icon name="arrow-right" size={14} />
         </a>
 
         <a
@@ -114,22 +89,7 @@ import Layout from "../layouts/Layout.astro";
           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm text-base-content/70 hover:text-base-content hover:bg-base-content/6 transition-colors"
         >
           GitHub
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="opacity-55"
-            aria-hidden="true"
-          >
-            <path d="M7 7h10v10"></path>
-            <path d="M7 17 17 7"></path>
-          </svg>
+          <Icon name="arrow-up-right" size={12} class="opacity-55" />
         </a>
 
         <a
@@ -139,117 +99,9 @@ import Layout from "../layouts/Layout.astro";
           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm text-base-content/70 hover:text-base-content hover:bg-base-content/6 transition-colors"
         >
           LinkedIn
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="opacity-55"
-            aria-hidden="true"
-          >
-            <path d="M7 7h10v10"></path>
-            <path d="M7 17 17 7"></path>
-          </svg>
+          <Icon name="arrow-up-right" size={12} class="opacity-55" />
         </a>
       </div>
     </div>
   </main>
-
-  <script>
-    import {
-      createWeatherIcon,
-      describeWeatherCode,
-      fetchSeattleWeather,
-      formatTemperature,
-      readCachedSeattleWeather,
-      readStoredUnit,
-      writeStoredUnit,
-      type SeattleWeather,
-      type TemperatureUnit,
-    } from "../lib/weather";
-
-    const timeEl = document.getElementById("seattle-time");
-    const wrapEl = document.getElementById("seattle-time-wrap");
-
-    if (timeEl && wrapEl) {
-      const formatter = new Intl.DateTimeFormat("en-US", {
-        timeZone: "America/Los_Angeles",
-        hour: "numeric",
-        minute: "2-digit",
-        timeZoneName: "short",
-      });
-
-      const updateTime = () => {
-        const now = new Date();
-        timeEl.textContent = formatter.format(now);
-        timeEl.setAttribute("datetime", now.toISOString());
-      };
-
-      updateTime();
-      wrapEl.classList.remove("hidden");
-      wrapEl.classList.add("inline-flex");
-      window.setInterval(updateTime, 30_000);
-    }
-
-    const weatherBtn = document.getElementById("seattle-weather");
-    const weatherWrap = document.getElementById("seattle-weather-wrap");
-
-    if (weatherBtn && weatherWrap) {
-      let currentWeather: SeattleWeather | null = null;
-      let unit: TemperatureUnit = readStoredUnit();
-
-      const renderWeather = (weather: SeattleWeather) => {
-        currentWeather = weather;
-        const { label, icon } = describeWeatherCode(
-          weather.weatherCode,
-          weather.isDay,
-        );
-        const tempText = formatTemperature(weather.tempF, unit);
-        const nextUnit: TemperatureUnit = unit === "F" ? "C" : "F";
-        const nextUnitName = nextUnit === "C" ? "Celsius" : "Fahrenheit";
-
-        weatherBtn.replaceChildren(
-          createWeatherIcon(icon),
-          document.createTextNode(`${tempText} ${label}`),
-        );
-        weatherBtn.title = `Switch to °${nextUnit}`;
-        weatherBtn.setAttribute(
-          "aria-label",
-          `Current weather in Seattle: ${tempText}, ${label}. Switch to ${nextUnitName}.`,
-        );
-
-        weatherWrap.classList.remove("hidden");
-        weatherWrap.classList.add("inline-flex");
-      };
-
-      weatherBtn.addEventListener("click", () => {
-        if (!currentWeather) return;
-        unit = unit === "F" ? "C" : "F";
-        writeStoredUnit(unit);
-        renderWeather(currentWeather);
-      });
-
-      const cached = readCachedSeattleWeather();
-      if (cached) {
-        renderWeather(cached);
-      } else {
-        void fetchSeattleWeather().then((weather) => {
-          if (weather) renderWeather(weather);
-        });
-      }
-
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState !== "visible") return;
-        if (readCachedSeattleWeather()) return;
-        void fetchSeattleWeather().then((weather) => {
-          if (weather) renderWeather(weather);
-        });
-      });
-    }
-  </script>
 </Layout>

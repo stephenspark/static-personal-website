@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   describeWeatherCode,
+  fetchLocationWeather,
   fetchSeattleWeather,
   formatTemperature,
 } from "../src/lib/weather";
@@ -72,5 +73,35 @@ describe("weather helpers", () => {
       new Error("network offline"),
     );
     expect(await fetchSeattleWeather({ bypassCache: true })).toBeNull();
+  });
+
+  test("fetches weather for arbitrary coordinates and timezone", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          current: {
+            temperature_2m: 64.4,
+            weather_code: 0,
+            is_day: 1,
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const weather = await fetchLocationWeather(
+      { latitude: 35.6762, longitude: 139.6503, timeZone: "Asia/Tokyo" },
+      { bypassCache: true },
+    );
+
+    expect(weather).toMatchObject({
+      tempF: 64.4,
+      weatherCode: 0,
+      isDay: true,
+    });
+    const calledUrl = String(fetchSpy.mock.calls[0]?.[0] ?? "");
+    expect(calledUrl).toContain("latitude=35.6762");
+    expect(calledUrl).toContain("longitude=139.6503");
+    expect(calledUrl).toContain("timezone=Asia%2FTokyo");
   });
 });

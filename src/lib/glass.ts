@@ -20,6 +20,42 @@ export interface GlassPhoto {
   exif: GlassPhotoExif;
 }
 
+export interface GalleryPhoto extends GlassPhoto {
+  aspectRatio: number;
+  defaultRowSpan: number;
+  lens: string;
+  thumbSmallSrc: string;
+  thumbSrc: string;
+  thumbWidth: number;
+  thumbHeight: number;
+  fullSrc: string;
+  fullWidth: number;
+  fullHeight: number;
+  cardMeta: string;
+  exifParts: string[];
+  altText: string;
+}
+
+export interface LensFilter {
+  name: string;
+  count: number;
+}
+
+export interface LightboxPhoto {
+  index: number;
+  lens: string;
+  isPinned: boolean;
+  title: string;
+  alt: string;
+  thumbSrc: string;
+  fullSrc: string;
+  width: number;
+  height: number;
+  prominentColor: string;
+  shareUrl: string;
+  exifParts: string[];
+}
+
 export interface RawGlassPost {
   friendly_id?: string;
   description?: string;
