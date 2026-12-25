@@ -12,16 +12,20 @@ import Icon from "./Icon.astro";
 
 const places = travelsData as TravelPlace[];
 const initialStats = computeTravelStats(places);
+const hasLivedPlaces = places.some((place) => place.status === "lived");
 
-const continents: readonly TravelContinent[] = [
+const ALL_CONTINENTS: readonly TravelContinent[] = [
   "North America",
   "Europe",
   "Asia",
   "Oceania",
   "South America",
 ];
+const continents = ALL_CONTINENTS.filter((continent) =>
+  places.some((place) => place.continent === continent),
+);
 
-const tags: readonly TravelTag[] = [
+const ALL_TAGS: readonly TravelTag[] = [
   "photography",
   "food",
   "bouldering",
@@ -30,6 +34,7 @@ const tags: readonly TravelTag[] = [
   "language",
   "work",
 ];
+const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes(tag)));
 ---
 
 <dialog
@@ -46,14 +51,9 @@ const tags: readonly TravelTag[] = [
         <h2 id="travel-modal-title" class="text-base font-semibold tracking-tight sm:text-lg">
           Places Been
         </h2>
-        <span class="rounded-md bg-primary/14 px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary">
-          Sample data
-        </span>
       </div>
       <p class="mt-0.5 text-xs text-base-content/55">
-        Placeholder travel log &amp; multi-view dataviz playground — edit{" "}
-        <code class="font-mono text-[11px] text-base-content/75">src/data/travels.json</code> to
-        customize or trim.
+        Cities &amp; parks from my travel log — switch views or filter by region and theme.
       </p>
     </div>
 
@@ -174,7 +174,7 @@ const tags: readonly TravelTag[] = [
         <button
           id="travel-toggle-arcs"
           type="button"
-          aria-pressed="true"
+          aria-pressed="false"
           class="cursor-pointer rounded-lg border border-base-content/12 px-2.5 py-1 font-mono text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary/40 aria-pressed:bg-primary/12 aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content"
         >
           Flight arcs
@@ -237,10 +237,12 @@ const tags: readonly TravelTag[] = [
             <span class="inline-block h-2.5 w-2.5 rounded-full bg-accent"></span>
             Home
           </span>
-          <span class="inline-flex items-center gap-1.5">
-            <span class="inline-block h-2.5 w-2.5 rounded-full bg-secondary"></span>
-            Lived
-          </span>
+          {hasLivedPlaces && (
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-block h-2.5 w-2.5 rounded-full bg-secondary"></span>
+              Lived
+            </span>
+          )}
           <span class="inline-flex items-center gap-1.5">
             <span class="inline-block h-2.5 w-2.5 rounded-full bg-primary"></span>
             Visited

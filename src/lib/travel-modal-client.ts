@@ -134,15 +134,15 @@ function formatTooltip(place: TravelPlace, home: TravelPlace | undefined): strin
 }
 
 function getDotRadius(place: TravelPlace, mode: DotSizeMode, compact: boolean): number {
-  const base = compact ? 3.4 : 4.4;
+  const base = compact ? 2.6 : 3.4;
   if (mode === "uniform") {
     return place.status === "home" ? base + 1.4 : place.favorite ? base + 0.6 : base;
   }
   if (mode === "visits") {
-    return Math.min(11, base - 0.8 + Math.sqrt(place.visits) * (compact ? 2.1 : 2.6));
+    return Math.min(9.5, base - 0.6 + Math.sqrt(place.visits) * (compact ? 1.8 : 2.2));
   }
-  // Log scale for days so home/lived stops don't dwarf week-long trips
-  return Math.min(12.5, base - 1 + Math.log2(Math.max(2, place.days)) * (compact ? 0.85 : 1.05));
+  // Log scale for days so long stays don't dwarf weekend stops
+  return Math.min(11, base - 0.8 + Math.log2(Math.max(2, place.days)) * (compact ? 0.75 : 0.95));
 }
 
 function getDotColor(place: TravelPlace): string {
@@ -175,7 +175,7 @@ function initTravelModal(): void {
   let deps: MapDeps | null = null;
 
   let activeView: ViewMode = "world";
-  let showArcs = true;
+  let showArcs = false;
   let dotSizeMode: DotSizeMode = "visits";
   let globeRotate: [number, number] = [125, -28];
   const filters: TravelFilters = {
@@ -381,8 +381,8 @@ function initTravelModal(): void {
                 x2: "toLon",
                 y2: "toLat",
                 stroke: "var(--color-primary)",
-                strokeOpacity: 0.34,
-                strokeWidth: 1.15,
+                strokeOpacity: 0.22,
+                strokeWidth: 1,
                 strokeDasharray: "3,3",
               }),
             ]
@@ -546,8 +546,8 @@ function initTravelModal(): void {
                 x2: "toLon",
                 y2: "toLat",
                 stroke: "var(--color-primary)",
-                strokeOpacity: 0.45,
-                strokeWidth: 1.35,
+                strokeOpacity: 0.24,
+                strokeWidth: 1.1,
                 strokeDasharray: "4,4",
               }),
             ]
@@ -569,17 +569,22 @@ function initTravelModal(): void {
           stroke: "var(--color-base-100)",
           strokeWidth: 1.4,
         }),
-        Plot.text(usPlaces, {
-          x: "lon",
-          y: "lat",
-          text: (d: TravelPlace) => d.city,
-          dy: -12,
-          fill: "var(--color-base-content)",
-          fontSize: compact ? 10 : 11,
-          fontWeight: 500,
-          stroke: "var(--color-base-100)",
-          strokeWidth: 3,
-        }),
+        Plot.text(
+          usPlaces.length <= 12
+            ? usPlaces
+            : usPlaces.filter((d) => d.status === "home" || d.favorite),
+          {
+            x: "lon",
+            y: "lat",
+            text: (d: TravelPlace) => d.city,
+            dy: -11,
+            fill: "var(--color-base-content)",
+            fontSize: compact ? 10 : 11,
+            fontWeight: 500,
+            stroke: "var(--color-base-100)",
+            strokeWidth: 3,
+          },
+        ),
         Plot.tip(
           usPlaces,
           Plot.pointer({
