@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "astro": true,
+  "sortTailwindcss": {
+    "stylesheet": "./src/styles/global.css",
+    "attributes": ["class:list"]
+  },
+  "ignorePatterns": ["dist/**", ".astro/**", "pnpm-lock.yaml", "src/data/us-climbing-gyms.json"]
+}

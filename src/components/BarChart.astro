@@ -65,9 +65,8 @@ const chartPayload = {
   <div
     data-chart-mount
     aria-hidden="true"
-    class="w-full min-h-[180px] text-base-content [&_svg]:block [&_svg]:w-full [&_svg]:h-auto [&_svg]:overflow-visible"
-  >
-  </div>
+    class="min-h-[180px] w-full text-base-content [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:overflow-visible"
+  ></div>
 
   <table class="sr-only">
     <caption>{title}</caption>
@@ -79,42 +78,36 @@ const chartPayload = {
       </tr>
     </thead>
     <tbody>
-      {
-        data.map((item) => (
-          <tr>
-            <td>{item.label}</td>
-            <td>
-              {item.valueLabel ?? `${valuePrefix}${item.value}${valueSuffix}`}
-            </td>
-            <td>{item.note ?? ""}</td>
-          </tr>
-        ))
-      }
+      {data.map((item) => (
+        <tr>
+          <td>{item.label}</td>
+          <td>{item.valueLabel ?? `${valuePrefix}${item.value}${valueSuffix}`}</td>
+          <td>{item.note ?? ""}</td>
+        </tr>
+      ))}
     </tbody>
   </table>
 
-  {
-    (caption || (sourceLabel && sourceUrl)) && (
-      <figcaption class="mt-3 font-mono text-[11px] text-base-content/50 leading-relaxed">
-        {caption && <span>{caption}</span>}
-        {caption && sourceLabel && sourceUrl && <span> </span>}
-        {sourceLabel && sourceUrl && (
-          <span>
-            Source:{" "}
-            <a
-              href={sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              class="underline underline-offset-3 decoration-base-content/30 hover:text-base-content hover:decoration-primary transition-colors"
-            >
-              {sourceLabel}
-            </a>
-            .
-          </span>
-        )}
-      </figcaption>
-    )
-  }
+  {(caption || (sourceLabel && sourceUrl)) && (
+    <figcaption class="mt-3 font-mono text-[11px] leading-relaxed text-base-content/50">
+      {caption && <span>{caption}</span>}
+      {caption && sourceLabel && sourceUrl && <span> </span>}
+      {sourceLabel && sourceUrl && (
+        <span>
+          Source:{" "}
+          <a
+            href={sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            class="underline decoration-base-content/30 underline-offset-3 transition-colors hover:text-base-content hover:decoration-primary"
+          >
+            {sourceLabel}
+          </a>
+          .
+        </span>
+      )}
+    </figcaption>
+  )}
 
   <script
     type="application/json"
@@ -127,8 +120,7 @@ const chartPayload = {
   type PlotModule = typeof import("@observablehq/plot");
 
   let plotPromise: Promise<PlotModule> | undefined;
-  const loadPlot = (): Promise<PlotModule> =>
-    (plotPromise ??= import("@observablehq/plot"));
+  const loadPlot = (): Promise<PlotModule> => (plotPromise ??= import("@observablehq/plot"));
 
   interface BarItem {
     label: string;
@@ -153,9 +145,7 @@ const chartPayload = {
 
   async function mountBarChart(figure: HTMLElement): Promise<void> {
     const mount = figure.querySelector<HTMLElement>("[data-chart-mount]");
-    const configEl = figure.querySelector<HTMLScriptElement>(
-      "script[data-chart-config]",
-    );
+    const configEl = figure.querySelector<HTMLScriptElement>("script[data-chart-config]");
     if (!mount || !configEl) return;
 
     const config = JSON.parse(configEl.textContent || "{}") as BarChartConfig;
@@ -189,10 +179,7 @@ const chartPayload = {
         Math.max(54, Math.round(maxLabelLen * 6.9 + 14)),
       );
       const marginRight = Math.max(46, Math.round(maxValueLen * 7.2 + 16));
-      const height = Math.max(
-        150,
-        data.length * 38 + (config.referenceLine ? 56 : 36),
-      );
+      const height = Math.max(150, data.length * 38 + (config.referenceLine ? 56 : 36));
 
       const svg = Plot.plot({
         width,
@@ -253,11 +240,8 @@ const chartPayload = {
             y: "label",
             rx: 4,
             fill: (d: BarItem) =>
-              !hasHighlights || d.highlight
-                ? "var(--color-primary)"
-                : "var(--color-base-content)",
-            fillOpacity: (d: BarItem) =>
-              !hasHighlights ? 0.8 : d.highlight ? 0.85 : 0.25,
+              !hasHighlights || d.highlight ? "var(--color-primary)" : "var(--color-base-content)",
+            fillOpacity: (d: BarItem) => (!hasHighlights ? 0.8 : d.highlight ? 0.85 : 0.25),
           }),
           Plot.text(data, {
             x: "value",
@@ -266,9 +250,7 @@ const chartPayload = {
             dx: 8,
             textAnchor: "start",
             fill: (d: BarItem) =>
-              hasHighlights && d.highlight
-                ? "var(--color-primary)"
-                : "var(--color-base-content)",
+              hasHighlights && d.highlight ? "var(--color-primary)" : "var(--color-base-content)",
             fontWeight: 500,
             fontSize: 11,
           }),
@@ -280,8 +262,7 @@ const chartPayload = {
               fill: "var(--color-base-100)",
               stroke: "var(--color-primary)",
               strokeWidth: 1.25,
-              title: (d: BarItem) =>
-                `${d.label}: ${formatValue(d)}${d.note ? `\n${d.note}` : ""}`,
+              title: (d: BarItem) => `${d.label}: ${formatValue(d)}${d.note ? `\n${d.note}` : ""}`,
             }),
           ),
         ],
@@ -302,9 +283,7 @@ const chartPayload = {
     }
   }
 
-  const barCharts = Array.from(
-    document.querySelectorAll<HTMLElement>("[data-bar-chart]"),
-  );
+  const barCharts = Array.from(document.querySelectorAll<HTMLElement>("[data-bar-chart]"));
   if (barCharts.length > 0) {
     if (typeof IntersectionObserver !== "undefined") {
       const io = new IntersectionObserver(

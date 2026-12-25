@@ -11,8 +11,5 @@ const HTML_ESCAPE_MAP: Record<string, string> = {
  * by escaping `<`, `>`, `&`, and line/paragraph separators so content cannot break out of the tag.
  */
 export function serializeJsonForScript(value: unknown): string {
-  return JSON.stringify(value).replace(
-    /[<>&\u2028\u2029]/g,
-    (ch) => HTML_ESCAPE_MAP[ch] ?? ch,
-  );
+  return JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, (ch) => HTML_ESCAPE_MAP[ch] ?? ch);
 }

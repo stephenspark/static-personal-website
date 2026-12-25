@@ -42,9 +42,7 @@ describe("journal helpers", () => {
   });
 
   it("formats dates in UTC so YYYY-MM-DD frontmatter dates do not shift a day", () => {
-    expect(formatJournalDate(new Date("2026-12-25T00:00:00Z"))).toBe(
-      "Dec 25, 2026",
-    );
+    expect(formatJournalDate(new Date("2026-12-25T00:00:00Z"))).toBe("Dec 25, 2026");
     expect(formatJournalDate(new Date("invalid"))).toBe("");
   });
 

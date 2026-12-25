@@ -50,9 +50,7 @@ describe("vercel.json security headers", () => {
 
     expect(headerMap.size).toBe(headers.length);
     expect(headerMap.get("X-Content-Type-Options")).toBe("nosniff");
-    expect(headerMap.get("Referrer-Policy")).toBe(
-      "strict-origin-when-cross-origin",
-    );
+    expect(headerMap.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(headerMap.get("X-Frame-Options")).toBe("DENY");
     expect(headerMap.get("Permissions-Policy")).toBe(
       "camera=(), microphone=(), geolocation=(), browsing-topics=()",
@@ -62,9 +60,7 @@ describe("vercel.json security headers", () => {
   it("enforces a CSP covering site origins and Vercel Toolbar", () => {
     const config = loadVercelConfig();
     const globalRule = config.headers?.find((rule) => rule.source === "/(.*)");
-    const csp = globalRule?.headers.find(
-      (h) => h.key === "Content-Security-Policy",
-    )?.value;
+    const csp = globalRule?.headers.find((h) => h.key === "Content-Security-Policy")?.value;
 
     expect(csp).toBeDefined();
     const directives = parseCspDirectives(csp ?? "");

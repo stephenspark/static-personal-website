@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
+  "options": {
+    "typeAware": true
+  },
+  "overrides": [
+    {
+      "files": ["tests/**/*.ts"],
+      "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "vitest"]
+    }
+  ],
+  "ignorePatterns": ["dist/**", ".astro/**", "node_modules/**"]
+}

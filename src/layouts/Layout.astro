@@ -55,10 +55,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
           document.documentElement.setAttribute("data-theme", savedTheme);
           const themeMeta = document.querySelector('meta[name="theme-color"]');
           if (themeMeta) {
-            themeMeta.setAttribute(
-              "content",
-              savedTheme === "silk" ? "#f9f6f2" : "#0c0c0c",
-            );
+            themeMeta.setAttribute("content", savedTheme === "silk" ? "#f9f6f2" : "#0c0c0c");
           }
         }
         const savedContrast = localStorage.getItem("contrast");
@@ -68,22 +65,18 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
       } catch {}
     </script>
   </head>
-  <body class="relative min-h-screen flex flex-col bg-base-100 text-base-content">
-    <header
-      class="sticky top-0 z-40 bg-base-100/80 backdrop-blur-md border-b border-base-content/6"
-    >
-      <div
-        class="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between"
-      >
+  <body class="relative flex min-h-screen flex-col bg-base-100 text-base-content">
+    <header class="sticky top-0 z-40 border-b border-base-content/6 bg-base-100/80 backdrop-blur-md">
+      <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
         <nav aria-label="Primary" class="flex items-center gap-1">
           <a
             href="/"
             aria-current={isHome ? "page" : undefined}
             class:list={[
-              "px-3 py-1.5 rounded-lg text-sm transition-colors",
+              "rounded-lg px-3 py-1.5 text-sm transition-colors",
               isHome
-                ? "text-base-content font-medium bg-base-content/8"
-                : "text-base-content/60 hover:text-base-content hover:bg-base-content/5",
+                ? "bg-base-content/8 font-medium text-base-content"
+                : "text-base-content/60 hover:bg-base-content/5 hover:text-base-content",
             ]}
           >
             Home
@@ -92,10 +85,10 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
             href="/photos"
             aria-current={isPhotos ? "page" : undefined}
             class:list={[
-              "px-3 py-1.5 rounded-lg text-sm transition-colors",
+              "rounded-lg px-3 py-1.5 text-sm transition-colors",
               isPhotos
-                ? "text-base-content font-medium bg-base-content/8"
-                : "text-base-content/60 hover:text-base-content hover:bg-base-content/5",
+                ? "bg-base-content/8 font-medium text-base-content"
+                : "text-base-content/60 hover:bg-base-content/5 hover:text-base-content",
             ]}
           >
             Photos
@@ -104,10 +97,10 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
             href="/journal"
             aria-current={isJournalIndex ? "page" : undefined}
             class:list={[
-              "px-3 py-1.5 rounded-lg text-sm transition-colors",
+              "rounded-lg px-3 py-1.5 text-sm transition-colors",
               isJournalSection
-                ? "text-base-content font-medium bg-base-content/8"
-                : "text-base-content/60 hover:text-base-content hover:bg-base-content/5",
+                ? "bg-base-content/8 font-medium text-base-content"
+                : "text-base-content/60 hover:bg-base-content/5 hover:text-base-content",
             ]}
           >
             Journal
@@ -120,14 +113,14 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
             type="button"
             aria-pressed="false"
             title="Enable high contrast"
-            class="btn btn-ghost btn-circle btn-sm text-base-content/75 hover:text-base-content aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:hover:bg-primary/22"
+            class="btn btn-circle btn-ghost text-base-content/75 btn-sm hover:text-base-content aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:hover:bg-primary/22"
           >
             <span class="sr-only">Toggle high contrast</span>
             <Icon name="contrast" size={17} />
           </button>
 
           <label
-            class="swap swap-rotate btn btn-ghost btn-circle btn-sm"
+            class="btn swap btn-circle swap-rotate btn-ghost btn-sm"
             for="theme-toggle"
             title="Toggle color theme"
           >
@@ -143,41 +136,34 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
     </header>
     <slot />
     <ScrollToTop />
-    <footer
-      class="footer footer-center mt-auto py-4 bg-base-100/80 border-t border-base-content/6"
-    >
+    <footer class="mt-auto footer footer-center border-t border-base-content/6 bg-base-100/80 py-4">
       <aside>
         <p class="font-mono text-[11px] text-base-content/45">
-          Built with <a
-            href="https://astro.build/"
-            target="_blank"
-            rel="noreferrer"
-            class="link link-hover">{Astro.generator}</a
-          > &middot; Hosted on <a
+          Built with{" "}
+          <a href="https://astro.build/" target="_blank" rel="noreferrer" class="link link-hover">
+            {Astro.generator}
+          </a>{" "}
+          &middot; Hosted on{" "}
+          <a
             href="https://vercel.com/home"
             target="_blank"
             rel="noreferrer"
-            class="link link-hover">Vercel</a
+            class="link link-hover"
           >
+            Vercel
+          </a>
         </p>
       </aside>
     </footer>
     <script>
       const root = document.documentElement;
-      const themeMeta = document.querySelector<HTMLMetaElement>(
-        'meta[name="theme-color"]',
-      );
+      const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
       const syncThemeColor = (theme: string): void => {
         if (themeMeta) {
-          themeMeta.setAttribute(
-            "content",
-            theme === "silk" ? "#f9f6f2" : "#0c0c0c",
-          );
+          themeMeta.setAttribute("content", theme === "silk" ? "#f9f6f2" : "#0c0c0c");
         }
       };
-      const toggle = document.getElementById(
-        "theme-toggle",
-      ) as HTMLInputElement | null;
+      const toggle = document.getElementById("theme-toggle") as HTMLInputElement | null;
       if (toggle) {
         toggle.checked = root.getAttribute("data-theme") === "silk";
 
@@ -191,9 +177,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
         });
       }
 
-      const contrastToggle = document.getElementById(
-        "contrast-toggle",
-      ) as HTMLButtonElement | null;
+      const contrastToggle = document.getElementById("contrast-toggle") as HTMLButtonElement | null;
       const contrastMedia = window.matchMedia("(prefers-contrast: more)");
 
       const isHighContrastActive = (): boolean => {
@@ -207,9 +191,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
         if (!contrastToggle) return;
         const active = isHighContrastActive();
         contrastToggle.setAttribute("aria-pressed", active ? "true" : "false");
-        contrastToggle.title = active
-          ? "Disable high contrast"
-          : "Enable high contrast";
+        contrastToggle.title = active ? "Disable high contrast" : "Enable high contrast";
       };
 
       syncContrastButton();
@@ -265,9 +247,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
           }
           event.preventDefault();
           if (window.scrollY > 0) {
-            const reducedMotion = window.matchMedia(
-              "(prefers-reduced-motion: reduce)",
-            ).matches;
+            const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             window.scrollTo({
               top: 0,
               behavior: reducedMotion ? "auto" : "smooth",
