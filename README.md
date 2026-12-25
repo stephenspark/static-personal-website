@@ -37,9 +37,12 @@ src/
 │   ├── PhotoGallery.astro      # Lens filters and row-first masonry gallery
 │   ├── PhotoLightbox.astro     # Native <dialog> lightbox with progressive loading
 │   ├── PhotosUnavailable.astro # Glass sync unavailable fallback state
-│   └── ScrollToTop.astro       # Floating back-to-top button for long pages
+│   ├── ScrollToTop.astro       # Floating back-to-top button for long pages
+│   └── UsDotMap.astro          # Reusable Observable Plot U.S. Albers dot map
 ├── content/
 │   └── journal/                # Markdown/MDX journal entries (.md, .mdx)
+├── data/
+│   └── us-climbing-gyms.json   # Deduplicated OpenStreetMap U.S. climbing gyms
 ├── layouts/
 │   └── Layout.astro            # Root layout: theme toggle, meta, analytics
 ├── lib/

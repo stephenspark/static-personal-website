@@ -8,6 +8,8 @@ tags:
 
 import BarChart from "../../components/BarChart.astro";
 import LineChart from "../../components/LineChart.astro";
+import UsDotMap from "../../components/UsDotMap.astro";
+import usClimbingGyms from "../../data/us-climbing-gyms.json";
 
 I’ve always been a heavy gatekeeper of what qualifies as a sport and have scoffed (and continue to scoff) at sports like pickleball and whatever random thing they add to the Olympics. I played basketball for most of my life, but had to put the hobby down after a few bad concussions.
 
@@ -93,6 +95,16 @@ A few things poured gasoline on this:
     { label: "Touchstone", value: 18, valueLabel: "18+", note: "California heavyweight (Bay Area, LA, San Diego)" },
     { label: "Bouldering Project", value: 13, highlight: true, note: "Started in Seattle; expanded nationwide (incl. Oso & former BKB gyms)" },
   ]}
+/>
+
+<UsDotMap
+  title="Where the Plastic Rocks Are (Mapped U.S. Climbing Gyms)"
+  badge={`${usClimbingGyms.length} mapped`}
+  caption="Hover or tap any cluster to inspect gyms. Notice the dense hubs in the Pacific Northwest, California, Colorado’s Front Range, Salt Lake City, Texas metros, and the Northeast corridor."
+  sourceLabel="OpenStreetMap contributors"
+  sourceUrl="https://www.openstreetmap.org/copyright"
+  summary="U.S. Albers map plotting 526 indoor climbing gyms from OpenStreetMap, clustered heavily around Seattle, California, Colorado, Salt Lake City, Texas metros, and the Northeast."
+  points={usClimbingGyms}
 />
 
 ## The “Equinox With Plastic” Era
