@@ -279,7 +279,7 @@ const lightboxPayload = photos.map((p, index) => ({
                 <button
                   type="button"
                   data-photo-index={index}
-                  aria-label={`Open photo: ${photo.altText}`}
+                  aria-label={`Open ${photo.isPinned ? "pinned " : ""}photo: ${photo.altText}`}
                   class="group relative block w-full overflow-hidden rounded-xl bg-base-200 ring-1 ring-base-content/10 text-left cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   style={`aspect-ratio: ${photo.width} / ${photo.height}; background-color: ${photo.prominentColor};`}
                 >
@@ -294,42 +294,37 @@ const lightboxPayload = photos.map((p, index) => ({
                     class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
                   />
 
+                  {photo.isPinned && (
+                    <span
+                      aria-hidden="true"
+                      class="pointer-events-none absolute top-2.5 right-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/30 text-white/65 ring-1 ring-white/12 backdrop-blur-sm opacity-65 transition-all duration-300 group-hover:opacity-100 group-hover:bg-black/50 group-hover:text-amber-300 group-hover:ring-amber-300/25 group-focus-visible:opacity-100 group-focus-visible:bg-black/50 group-focus-visible:text-amber-300 group-focus-visible:ring-amber-300/25"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="11"
+                        height="11"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M12 17v5" />
+                        <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+                      </svg>
+                    </span>
+                  )}
+
                   <div class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-3.5 pt-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
                     {photo.description && (
                       <p class="text-xs font-medium text-white line-clamp-2 leading-snug">
                         {photo.description}
                       </p>
                     )}
-                    {(photo.cardMeta || photo.isPinned) && (
-                      <p class="font-mono text-[11px] text-white/70 mt-1 flex items-center gap-1.5 min-w-0">
-                        {photo.isPinned && (
-                          <span class="inline-flex items-center gap-1 text-amber-300/90 shrink-0">
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="10"
-                              height="10"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="2"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d="M12 17v5" />
-                              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
-                            </svg>
-                            <span>Pinned</span>
-                          </span>
-                        )}
-                        {photo.isPinned && photo.cardMeta && (
-                          <span aria-hidden="true" class="text-white/35 shrink-0">
-                            &middot;
-                          </span>
-                        )}
-                        {photo.cardMeta && (
-                          <span class="truncate">{photo.cardMeta}</span>
-                        )}
+                    {photo.cardMeta && (
+                      <p class="font-mono text-[11px] text-white/70 mt-1 truncate">
+                        {photo.cardMeta}
                       </p>
                     )}
                   </div>
