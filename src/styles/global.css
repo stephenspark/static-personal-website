@@ -2,6 +2,72 @@
 @plugin "@tailwindcss/typography";
 @plugin "daisyui";
 
+@theme inline {
+  --font-sans: var(--font-sans-face), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-face), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Warm editorial palettes (obsidian charcoal & alabaster paper) */
+:root {
+  color-scheme: light dark;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-base-100: oklch(17.5% 0.005 60);
+  --color-base-200: oklch(21% 0.006 60);
+  --color-base-300: oklch(26.5% 0.007 60);
+  --color-base-content: oklch(93.5% 0.009 75);
+  --color-primary: oklch(74% 0.12 68);
+  --color-primary-content: oklch(18% 0.02 60);
+  --color-secondary: oklch(68% 0.08 45);
+  --color-secondary-content: oklch(18% 0.02 60);
+  --color-accent: oklch(72% 0.11 165);
+  --color-accent-content: oklch(18% 0.02 165);
+  --color-neutral: oklch(14% 0.004 60);
+  --color-neutral-content: oklch(90% 0.008 75);
+  --radius-selector: 0.625rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+[data-theme="silk"] {
+  color-scheme: light;
+  --color-base-100: oklch(97.4% 0.006 80);
+  --color-base-200: oklch(94.6% 0.009 78);
+  --color-base-300: oklch(90.4% 0.011 76);
+  --color-base-content: oklch(22% 0.009 60);
+  --color-primary: oklch(54% 0.13 56);
+  --color-primary-content: oklch(98% 0.006 80);
+  --color-secondary: oklch(48% 0.08 42);
+  --color-secondary-content: oklch(98% 0.006 80);
+  --color-accent: oklch(48% 0.1 165);
+  --color-accent-content: oklch(98% 0.006 80);
+  --color-neutral: oklch(22% 0.008 60);
+  --color-neutral-content: oklch(96% 0.006 80);
+  --radius-selector: 0.625rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.875rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+html {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  accent-color: var(--color-primary);
+}
+
+::selection {
+  background-color: color-mix(in oklab, var(--color-primary) 26%, transparent);
+  color: var(--color-base-content);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
     navigation: auto;
@@ -11,7 +77,7 @@
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -20,7 +86,13 @@
 }
 
 @utility animate-fade-up {
-  animation: fade-up 0.5s ease-out both;
+  animation: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none;
+  }
 }
 
 /* Native modal lightbox: scroll containment + smooth top-layer entry/exit */
