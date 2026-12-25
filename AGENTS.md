@@ -40,4 +40,4 @@ Fully static two-page Astro 7 site deployed to Vercel (no SSR):
 
 - **Analytics**: `@vercel/analytics` and `@vercel/speed-insights` Astro components are rendered in `src/layouts/Layout.astro`.
 - **Tests**: `tests/build.test.ts` runs a single Vitest integration test that spawns `pnpm run build` (60s build timeout / 65s test timeout) and verifies exit code `0`. There are no unit tests.
-- **CI**: `.github/workflows/codeql.yml` runs GitHub CodeQL (`javascript-typescript`, `build-mode: none`) on pushes/PRs to `master` and weekly on schedule. No separate lint or test CI workflow exists.
+- **CI**: `.github/workflows/codeql.yml` runs GitHub CodeQL (`javascript-typescript`, `build-mode: none`) on pushes/PRs to `main` and weekly on schedule. No separate lint or test CI workflow exists.
