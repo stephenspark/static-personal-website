@@ -347,18 +347,18 @@ const lightboxPayload = photos.map((p, index) => ({
     id="photo-lightbox"
     closedby="any"
     aria-labelledby="lightbox-title"
-    class="photo-lightbox m-auto max-w-[min(94vw,72rem)] max-h-[94dvh] w-fit flex-col gap-3 rounded-2xl bg-neutral-950/95 text-neutral-100 p-3 sm:p-4 ring-1 ring-white/15 shadow-2xl overflow-hidden"
+    class="photo-lightbox m-auto max-w-[min(94vw,72rem)] max-h-[94dvh] w-fit flex-col gap-3 rounded-2xl bg-base-100/95 text-base-content p-3 sm:p-4 ring-1 ring-base-content/12 shadow-2xl overflow-hidden"
   >
     <div class="flex items-center justify-between gap-4 px-1">
       <div class="flex items-center gap-2.5 min-w-0">
         <span
           id="lightbox-counter"
-          class="font-mono text-xs text-white/55 shrink-0"
+          class="font-mono text-xs text-base-content/55 shrink-0"
         ></span>
         <span
           id="lightbox-pinned"
           hidden
-          class="inline-flex items-center gap-1 rounded-md bg-amber-400/12 px-1.5 py-0.5 font-mono text-[11px] text-amber-300/90 shrink-0"
+          class="inline-flex items-center gap-1 rounded-md bg-primary/14 px-1.5 py-0.5 font-mono text-[11px] text-primary shrink-0"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -379,7 +379,7 @@ const lightboxPayload = photos.map((p, index) => ({
         </span>
         <h1
           id="lightbox-title"
-          class="text-sm font-medium text-white truncate"
+          class="text-sm font-medium text-base-content truncate"
         >
         </h1>
       </div>
@@ -390,7 +390,7 @@ const lightboxPayload = photos.map((p, index) => ({
           href="https://glass.photo/stephen-park"
           target="_blank"
           rel="noreferrer"
-          class="btn btn-ghost btn-xs text-white/70 hover:text-white hover:bg-white/10 gap-1"
+          class="btn btn-ghost btn-xs text-base-content/70 hover:text-base-content hover:bg-base-content/10 gap-1"
         >
           Glass
           <svg
@@ -414,7 +414,7 @@ const lightboxPayload = photos.map((p, index) => ({
           type="button"
           autofocus
           aria-label="Close lightbox"
-          class="btn btn-ghost btn-circle btn-xs text-white/75 hover:text-white hover:bg-white/10"
+          class="btn btn-ghost btn-circle btn-xs text-base-content/75 hover:text-base-content hover:bg-base-content/10"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -493,7 +493,7 @@ const lightboxPayload = photos.map((p, index) => ({
 
     <div
       id="lightbox-exif"
-      class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 pt-0.5 font-mono text-xs text-white/60"
+      class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 pt-0.5 font-mono text-xs text-base-content/60"
     >
     </div>
   </dialog>
@@ -698,7 +698,7 @@ const lightboxPayload = photos.map((p, index) => ({
             const sep = document.createElement("span");
             sep.textContent = "·";
             sep.setAttribute("aria-hidden", "true");
-            sep.className = "text-white/30";
+            sep.className = "text-base-content/30";
             exifEl.appendChild(sep);
           }
           const span = document.createElement("span");
