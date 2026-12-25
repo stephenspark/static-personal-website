@@ -30,13 +30,22 @@ Built with [Astro](https://astro.build), [Tailwind CSS v4](https://tailwindcss.c
 ```
 src/
 ├── components/
-│   └── Prose.astro       # Prose styling wrapper
+│   ├── Icon.astro              # Shared inline SVG UI icons
+│   ├── LocationStatus.astro    # Location label, live clock, and weather toggle
+│   ├── PhotoGallery.astro      # Lens filters and row-first masonry gallery
+│   ├── PhotoLightbox.astro     # Native <dialog> lightbox with progressive loading
+│   └── PhotosUnavailable.astro # Glass sync unavailable fallback state
 ├── layouts/
-│   └── Layout.astro      # Root layout: theme toggle, meta, analytics
+│   └── Layout.astro            # Root layout: theme toggle, meta, analytics
+├── lib/
+│   ├── glass.ts                # Build-time Glass profile photo loader
+│   └── weather.ts              # Client-side Open-Meteo weather helper
 ├── pages/
-│   └── index.astro       # Homepage
+│   ├── 404.astro               # Custom 404 page
+│   ├── index.astro             # Homepage
+│   └── photos.astro            # Photography gallery
 └── styles/
-    └── global.css        # Tailwind + DaisyUI config, animations
+    └── global.css              # Tailwind + DaisyUI config, animations
 public/
 └── favicon.svg
 ```

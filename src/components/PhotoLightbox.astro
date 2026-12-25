@@ -1,0 +1,432 @@
+---
+import type { LightboxPhoto } from "../lib/glass";
+import Icon from "./Icon.astro";
+
+interface Props {
+  photos: readonly LightboxPhoto[];
+  profileUrl: string;
+}
+
+const { photos, profileUrl } = Astro.props;
+---
+
+<dialog
+  id="photo-lightbox"
+  closedby="any"
+  aria-labelledby="lightbox-title"
+  class="photo-lightbox m-auto max-w-[min(94vw,72rem)] max-h-[94dvh] w-fit flex-col gap-3 rounded-2xl bg-base-100/95 text-base-content p-3 sm:p-4 ring-1 ring-base-content/12 shadow-2xl overflow-hidden"
+>
+  <div class="flex items-center justify-between gap-4 px-1">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span
+        id="lightbox-counter"
+        class="font-mono text-xs text-base-content/55 shrink-0"
+      ></span>
+      <span
+        id="lightbox-pinned"
+        hidden
+        class="inline-flex items-center gap-1 rounded-md bg-primary/14 px-1.5 py-0.5 font-mono text-[11px] text-primary shrink-0"
+      >
+        <Icon name="pin" size={10} />
+        Pinned
+      </span>
+      <h1
+        id="lightbox-title"
+        class="text-sm font-medium text-base-content truncate"
+      >
+      </h1>
+    </div>
+
+    <div class="flex items-center gap-1 shrink-0">
+      <a
+        id="lightbox-glass-link"
+        href={profileUrl}
+        target="_blank"
+        rel="noreferrer"
+        class="btn btn-ghost btn-xs text-base-content/70 hover:text-base-content hover:bg-base-content/10 gap-1"
+      >
+        Glass
+        <Icon name="arrow-up-right" size={12} />
+      </a>
+      <button
+        id="lightbox-close"
+        type="button"
+        autofocus
+        aria-label="Close lightbox"
+        class="btn btn-ghost btn-circle btn-xs text-base-content/75 hover:text-base-content hover:bg-base-content/10"
+      >
+        <Icon name="close" size={16} />
+      </button>
+    </div>
+  </div>
+
+  <div
+    id="lightbox-stage"
+    class="relative flex items-center justify-center min-h-0 flex-1 select-none [touch-action:pan-y_pinch-zoom]"
+  >
+    <button
+      id="lightbox-prev"
+      type="button"
+      aria-label="Previous photo"
+      class="btn btn-circle btn-sm bg-black/50 hover:bg-black/75 border-white/15 text-white absolute left-2 z-10 backdrop-blur-xs"
+    >
+      <Icon name="chevron-left" size={16} />
+    </button>
+
+    <img
+      id="lightbox-image"
+      src=""
+      alt=""
+      class="max-h-[75dvh] max-w-[min(88vw,68rem)] w-auto h-auto object-contain rounded-lg"
+    />
+
+    <button
+      id="lightbox-next"
+      type="button"
+      aria-label="Next photo"
+      class="btn btn-circle btn-sm bg-black/50 hover:bg-black/75 border-white/15 text-white absolute right-2 z-10 backdrop-blur-xs"
+    >
+      <Icon name="chevron-right" size={16} />
+    </button>
+  </div>
+
+  <div
+    id="lightbox-exif"
+    class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 pt-0.5 font-mono text-xs text-base-content/60"
+  >
+  </div>
+</dialog>
+
+<script
+  id="photos-data"
+  type="application/json"
+  set:html={JSON.stringify(photos)}
+/>
+
+<script>
+  import type { LightboxPhoto } from "../lib/glass";
+
+  const dataEl = document.getElementById("photos-data");
+  const dialog = document.getElementById(
+    "photo-lightbox",
+  ) as HTMLDialogElement | null;
+  const stageEl = document.getElementById("lightbox-stage");
+  const imgEl = document.getElementById(
+    "lightbox-image",
+  ) as HTMLImageElement | null;
+  const titleEl = document.getElementById("lightbox-title");
+  const counterEl = document.getElementById("lightbox-counter");
+  const pinnedBadgeEl = document.getElementById("lightbox-pinned");
+  const exifEl = document.getElementById("lightbox-exif");
+  const glassLinkEl = document.getElementById(
+    "lightbox-glass-link",
+  ) as HTMLAnchorElement | null;
+  const closeBtn = document.getElementById("lightbox-close");
+  const prevBtn = document.getElementById(
+    "lightbox-prev",
+  ) as HTMLButtonElement | null;
+  const nextBtn = document.getElementById(
+    "lightbox-next",
+  ) as HTMLButtonElement | null;
+
+  if (
+    dataEl &&
+    dialog &&
+    imgEl &&
+    titleEl &&
+    counterEl &&
+    exifEl &&
+    glassLinkEl
+  ) {
+    const photos = JSON.parse(dataEl.textContent || "[]") as LightboxPhoto[];
+    const loadedFullSrcs = new Set<string>();
+    const previewSrcByIndex = new Map<number, string>();
+    let visiblePhotos: LightboxPhoto[] = photos;
+    let activeVisibleIndex = 0;
+
+    let supportsDisplayTransition: boolean | undefined;
+    function canTransitionDisplay(): boolean {
+      if (supportsDisplayTransition !== undefined) {
+        return supportsDisplayTransition;
+      }
+      if (
+        !window.CSS?.supports?.("transition-behavior", "allow-discrete") ||
+        !document.body
+      ) {
+        return false;
+      }
+      const probe = document.createElement("div");
+      probe.style.cssText =
+        "transition: display 1s allow-discrete !important; display: block;";
+      document.body.appendChild(probe);
+      getComputedStyle(probe).display;
+      probe.style.display = "none";
+      supportsDisplayTransition = getComputedStyle(probe).display === "block";
+      probe.remove();
+      return supportsDisplayTransition;
+    }
+
+    function supportsTopLayerExit(): boolean {
+      return (
+        Boolean(window.CSS?.supports?.("overlay", "auto")) &&
+        canTransitionDisplay()
+      );
+    }
+
+    async function closeLightbox(): Promise<void> {
+      if (!dialog || !dialog.open) return;
+      if (!supportsTopLayerExit()) {
+        dialog.setAttribute("data-closing", "");
+        const animations = dialog.getAnimations({ subtree: true });
+        if (animations.length > 0) {
+          await Promise.race([
+            Promise.allSettled(animations.map((a) => a.finished)),
+            new Promise((r) => setTimeout(r, 400)),
+          ]);
+        }
+        if (!dialog.hasAttribute("data-closing")) return;
+        dialog.removeAttribute("data-closing");
+      }
+      dialog.close();
+    }
+
+    function normalizeVisibleIndex(index: number): number {
+      const len = visiblePhotos.length;
+      return ((index % len) + len) % len;
+    }
+
+    function preloadPhoto(visibleIndex: number): void {
+      if (visiblePhotos.length <= 1) return;
+      const target = visiblePhotos[normalizeVisibleIndex(visibleIndex)];
+      if (!target || loadedFullSrcs.has(target.fullSrc)) return;
+      const preloader = new Image();
+      preloader.onload = () => {
+        loadedFullSrcs.add(target.fullSrc);
+      };
+      preloader.src = target.fullSrc;
+    }
+
+    function renderPhoto(visibleIndex: number): void {
+      if (
+        visiblePhotos.length === 0 ||
+        !imgEl ||
+        !titleEl ||
+        !counterEl ||
+        !exifEl ||
+        !glassLinkEl
+      ) {
+        return;
+      }
+      activeVisibleIndex = normalizeVisibleIndex(visibleIndex);
+      const photo = visiblePhotos[activeVisibleIndex];
+      if (!photo) return;
+
+      imgEl.style.backgroundColor = photo.prominentColor;
+      imgEl.alt = photo.alt;
+      imgEl.width = photo.width;
+      imgEl.height = photo.height;
+
+      if (loadedFullSrcs.has(photo.fullSrc)) {
+        imgEl.src = photo.fullSrc;
+      } else {
+        const previewSrc =
+          previewSrcByIndex.get(photo.index) || photo.thumbSrc;
+        imgEl.src = previewSrc;
+
+        const hiRes = new Image();
+        hiRes.src = photo.fullSrc;
+        const swapToFull = () => {
+          loadedFullSrcs.add(photo.fullSrc);
+          if (visiblePhotos[activeVisibleIndex]?.fullSrc === photo.fullSrc) {
+            imgEl.src = photo.fullSrc;
+          }
+        };
+
+        if (typeof hiRes.decode === "function") {
+          hiRes.decode().then(swapToFull, () => {
+            hiRes.onload = swapToFull;
+          });
+        } else {
+          hiRes.onload = swapToFull;
+        }
+      }
+
+      titleEl.textContent = photo.title;
+      counterEl.textContent = `${activeVisibleIndex + 1} / ${visiblePhotos.length}`;
+      if (pinnedBadgeEl) pinnedBadgeEl.hidden = !photo.isPinned;
+      glassLinkEl.href = photo.shareUrl;
+
+      const hasMultiple = visiblePhotos.length > 1;
+      if (prevBtn) prevBtn.hidden = !hasMultiple;
+      if (nextBtn) nextBtn.hidden = !hasMultiple;
+
+      exifEl.replaceChildren();
+      photo.exifParts.forEach((part, idx) => {
+        if (idx > 0) {
+          const sep = document.createElement("span");
+          sep.textContent = "·";
+          sep.setAttribute("aria-hidden", "true");
+          sep.className = "text-base-content/30";
+          exifEl.appendChild(sep);
+        }
+        const span = document.createElement("span");
+        span.textContent = part;
+        exifEl.appendChild(span);
+      });
+
+      preloadPhoto(activeVisibleIndex + 1);
+      preloadPhoto(activeVisibleIndex - 1);
+    }
+
+    function stepPhoto(delta: number): void {
+      if (visiblePhotos.length <= 1) return;
+      renderPhoto(activeVisibleIndex + delta);
+    }
+
+    document.addEventListener("gallery:filter-change", (event) => {
+      const lens = (event as CustomEvent<{ lens?: string }>).detail?.lens ?? "all";
+      visiblePhotos =
+        lens === "all"
+          ? photos
+          : photos.filter((photo) => photo.lens === lens);
+      activeVisibleIndex = 0;
+    });
+
+    document.addEventListener("gallery:open-photo", (event) => {
+      const detail = (
+        event as CustomEvent<{ photoIndex?: number; previewSrc?: string }>
+      ).detail;
+      if (typeof detail?.photoIndex !== "number") return;
+      if (detail.previewSrc) {
+        previewSrcByIndex.set(detail.photoIndex, detail.previewSrc);
+      }
+      const visibleIdx = visiblePhotos.findIndex(
+        (photo) => photo.index === detail.photoIndex,
+      );
+      if (visibleIdx === -1) return;
+      renderPhoto(visibleIdx);
+      dialog.removeAttribute("data-closing");
+      dialog.showModal();
+    });
+
+    closeBtn?.addEventListener("click", () => {
+      void closeLightbox();
+    });
+
+    prevBtn?.addEventListener("click", () => {
+      stepPhoto(-1);
+    });
+
+    nextBtn?.addEventListener("click", () => {
+      stepPhoto(1);
+    });
+
+    dialog.addEventListener("cancel", (event) => {
+      if (!supportsTopLayerExit()) {
+        event.preventDefault();
+        void closeLightbox();
+      }
+    });
+
+    dialog.addEventListener("close", () => {
+      dialog.returnValue = "";
+    });
+
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const isOutside = (e: PointerEvent): boolean => {
+        const r = dialog.getBoundingClientRect();
+        return (
+          e.clientX < r.left ||
+          e.clientX > r.right ||
+          e.clientY < r.top ||
+          e.clientY > r.bottom
+        );
+      };
+      let pressedOutside = false;
+      dialog.addEventListener("pointerdown", (e) => {
+        pressedOutside = isOutside(e);
+      });
+      dialog.addEventListener("pointerup", (e) => {
+        if (pressedOutside && isOutside(e)) {
+          void closeLightbox();
+        }
+        pressedOutside = false;
+      });
+    }
+
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        stepPhoto(-1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        stepPhoto(1);
+      }
+    });
+
+    if (stageEl) {
+      const SWIPE_MIN_X = 48;
+      const SWIPE_HORIZONTAL_RATIO = 1.2;
+      let touchStartX: number | null = null;
+      let touchStartY: number | null = null;
+
+      const resetSwipe = (): void => {
+        touchStartX = null;
+        touchStartY = null;
+      };
+
+      stageEl.addEventListener(
+        "touchstart",
+        (event) => {
+          if (
+            event.touches.length !== 1 ||
+            (window.visualViewport?.scale ?? 1) > 1.05 ||
+            (event.target as Element | null)?.closest("button, a")
+          ) {
+            resetSwipe();
+            return;
+          }
+          const touch = event.touches[0];
+          if (!touch) return;
+          touchStartX = touch.clientX;
+          touchStartY = touch.clientY;
+        },
+        { passive: true },
+      );
+
+      stageEl.addEventListener(
+        "touchmove",
+        (event) => {
+          if (event.touches.length > 1) {
+            resetSwipe();
+          }
+        },
+        { passive: true },
+      );
+
+      stageEl.addEventListener("touchcancel", resetSwipe, { passive: true });
+
+      stageEl.addEventListener(
+        "touchend",
+        (event) => {
+          if (touchStartX === null || touchStartY === null) return;
+          const touch = event.changedTouches[0];
+          const startX = touchStartX;
+          const startY = touchStartY;
+          resetSwipe();
+          if (!touch) return;
+
+          const dx = touch.clientX - startX;
+          const dy = touch.clientY - startY;
+          if (
+            Math.abs(dx) >= SWIPE_MIN_X &&
+            Math.abs(dx) > Math.abs(dy) * SWIPE_HORIZONTAL_RATIO
+          ) {
+            stepPhoto(dx < 0 ? 1 : -1);
+          }
+        },
+        { passive: true },
+      );
+    }
+  }
+</script>

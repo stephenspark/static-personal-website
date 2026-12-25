@@ -1,4 +1,5 @@
 ---
+import Icon from "../components/Icon.astro";
 import Layout from "../layouts/Layout.astro";
 ---
 
@@ -31,21 +32,7 @@ import Layout from "../layouts/Layout.astro";
           href="/"
           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-primary/14 text-primary hover:bg-primary/22 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m12 19-7-7 7-7"></path>
-            <path d="M19 12H5"></path>
-          </svg>
+          <Icon name="arrow-left" size={14} />
           Back to Home
         </a>
 
@@ -54,22 +41,7 @@ import Layout from "../layouts/Layout.astro";
           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-base-content/70 hover:text-base-content hover:bg-base-content/6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         >
           Photography
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="opacity-55"
-            aria-hidden="true"
-          >
-            <path d="M5 12h14"></path>
-            <path d="m12 5 7 7-7 7"></path>
-          </svg>
+          <Icon name="arrow-right" size={14} class="opacity-55" />
         </a>
       </div>
     </div>
