@@ -53,8 +53,12 @@ async function optimizePhoto(photo: (typeof rawPhotos)[number]) {
     .filter(Boolean)
     .join(" · ");
 
+  const defaultRowSpan = Math.ceil((314.67 * aspectRatio + 16) / 4);
+
   return {
     ...photo,
+    aspectRatio,
+    defaultRowSpan,
     lens: shortLens,
     thumbSmallSrc: thumbSmall.src,
     thumbSrc: thumb.src,
@@ -285,16 +289,18 @@ const lightboxPayload = photos.map((p, index) => ({
             )}
 
             <section
+              id="photo-gallery"
               aria-label="Photography gallery"
-              class="columns-1 sm:columns-2 lg:columns-3 gap-4"
+              class="photo-masonry"
             >
         {
           photos.map((photo, index) => {
-            const isLcpCandidate = index < 2;
+            const isLcpCandidate = index < 3;
             return (
               <figure
                 data-photo-lens={photo.lens}
-                class="break-inside-avoid mb-4"
+                data-photo-aspect={photo.aspectRatio}
+                style={`--row-span: ${photo.defaultRowSpan};`}
               >
                 <button
                   type="button"
@@ -571,9 +577,39 @@ const lightboxPayload = photos.map((p, index) => ({
     const filterButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>("button[data-lens-filter]"),
     );
+    const galleryEl = document.getElementById("photo-gallery");
     const photoCards = Array.from(
       document.querySelectorAll<HTMLElement>("figure[data-photo-lens]"),
     );
+
+    if (galleryEl && photoCards.length > 0) {
+      const updateMasonrySpans = (): void => {
+        const style = getComputedStyle(galleryEl);
+        if (style.display !== "grid") return;
+        const cols = style.gridTemplateColumns.split(" ").filter(Boolean).length;
+        if (cols <= 1) return;
+        const gap = parseFloat(style.columnGap) || 16;
+        const colWidth = (galleryEl.clientWidth - gap * (cols - 1)) / cols;
+        if (colWidth <= 0) return;
+
+        for (const card of photoCards) {
+          const aspect = Number(card.dataset.photoAspect);
+          if (!Number.isFinite(aspect) || aspect <= 0) continue;
+          const span = Math.ceil((colWidth * aspect + gap) / 4);
+          card.style.setProperty("--row-span", String(span));
+        }
+      };
+
+      updateMasonrySpans();
+      if (typeof ResizeObserver !== "undefined") {
+        let rafId = 0;
+        const observer = new ResizeObserver(() => {
+          if (rafId) cancelAnimationFrame(rafId);
+          rafId = requestAnimationFrame(updateMasonrySpans);
+        });
+        observer.observe(galleryEl);
+      }
+    }
 
     if (
       dataEl &&
