@@ -26,7 +26,7 @@ const {
 
 <figure
   data-us-dot-map
-  class="not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
+  class="journal-wide not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
 >
   <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
     <p class="text-sm font-semibold text-base-content">{title}</p>
@@ -36,7 +36,7 @@ const {
   <div
     data-map-mount
     aria-hidden="true"
-    class="w-full min-h-[220px] sm:min-h-[340px] text-base-content [&_svg]:block [&_svg]:w-full [&_svg]:h-auto [&_svg]:overflow-visible"
+    class="w-full aspect-[100/62] text-base-content [&_svg]:block [&_svg]:w-full [&_svg]:h-auto [&_svg]:overflow-visible"
   >
   </div>
 
@@ -137,6 +137,7 @@ const {
       lastWidth = width;
 
       const isCompact = width < 440;
+      const isWide = width >= 720;
       const height = Math.round(width * 0.62);
 
       const svg = Plot.plot({
@@ -168,7 +169,7 @@ const {
           Plot.dot(points, {
             x: "lon",
             y: "lat",
-            r: isCompact ? 3.4 : 4.6,
+            r: isCompact ? 3.4 : isWide ? 5.4 : 4.6,
             fill: "var(--color-primary)",
             fillOpacity: 0.18,
             stroke: "none",
@@ -177,7 +178,7 @@ const {
           Plot.dot(points, {
             x: "lon",
             y: "lat",
-            r: isCompact ? 1.8 : 2.3,
+            r: isCompact ? 1.8 : isWide ? 2.7 : 2.3,
             fill: "var(--color-primary)",
             fillOpacity: 0.88,
             stroke: "var(--color-base-100)",

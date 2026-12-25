@@ -31,9 +31,9 @@ const readMinutes = estimateReadingMinutes(entry.body);
   description={entry.data.description}
   ogType="article"
 >
-  <main class="flex-1 w-full max-w-2xl mx-auto px-6 py-12 sm:py-16">
+  <main class="flex-1 w-full max-w-5xl mx-auto px-6 py-12 sm:py-16">
     <article class="animate-fade-up">
-      <div class="mb-8">
+      <div class="max-w-2xl mx-auto mb-8">
         <a
           href="/journal"
           class="inline-flex items-center gap-1.5 font-mono text-xs text-base-content/55 hover:text-base-content transition-colors rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -43,7 +43,7 @@ const readMinutes = estimateReadingMinutes(entry.body);
         </a>
       </div>
 
-      <header class="pb-8 border-b border-base-content/10">
+      <header class="max-w-2xl mx-auto pb-8 border-b border-base-content/10">
         <div
           class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/55"
         >
@@ -83,7 +83,7 @@ const readMinutes = estimateReadingMinutes(entry.body);
         (newerEntry || olderEntry) && (
           <nav
             aria-label="Adjacent journal entries"
-            class="mt-12 pt-8 border-t border-base-content/10 grid grid-cols-1 sm:grid-cols-2 gap-4"
+            class="max-w-2xl mx-auto mt-12 pt-8 border-t border-base-content/10 grid grid-cols-1 sm:grid-cols-2 gap-4"
           >
             <div>
               {newerEntry && (

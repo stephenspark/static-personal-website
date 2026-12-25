@@ -54,7 +54,7 @@ const chartPayload = {
 
 <figure
   data-line-chart
-  class="not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
+  class="journal-wide not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
 >
   <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
     <p class="text-sm font-semibold text-base-content">{title}</p>
@@ -64,7 +64,7 @@ const chartPayload = {
   <div
     data-chart-mount
     aria-hidden="true"
-    class="w-full min-h-[260px] text-base-content [&_svg]:block [&_svg]:w-full [&_svg]:h-auto [&_svg]:overflow-visible"
+    class="w-full min-h-[240px] sm:min-h-[280px] lg:min-h-[340px] text-base-content [&_svg]:block [&_svg]:w-full [&_svg]:h-auto [&_svg]:overflow-visible"
   >
   </div>
 
@@ -174,7 +174,7 @@ const chartPayload = {
       lastWidth = width;
 
       const isCompact = width < 440;
-      const height = isCompact ? 240 : 280;
+      const height = isCompact ? 240 : width >= 720 ? 340 : 280;
 
       const svg = Plot.plot({
         width,

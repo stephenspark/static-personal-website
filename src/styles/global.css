@@ -254,6 +254,11 @@ html {
   --tw-prose-invert-th-borders: color-mix(in oklab, var(--color-base-content) 22%, transparent);
   --tw-prose-invert-td-borders: color-mix(in oklab, var(--color-base-content) 12%, transparent);
 
+  & > :not(.journal-wide) {
+    max-inline-size: 42rem;
+    margin-inline: auto;
+  }
+
   & a {
     text-decoration-color: color-mix(in oklab, var(--color-base-content) 30%, transparent);
     text-underline-offset: 4px;
