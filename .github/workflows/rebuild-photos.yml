@@ -1,0 +1,32 @@
+name: "Rebuild Photos"
+
+on:
+  schedule:
+    # Daily at 12:00 UTC to sync newly pinned or posted Glass photos
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: rebuild-photos
+  cancel-in-progress: false
+
+jobs:
+  trigger-deploy:
+    name: Trigger Vercel rebuild
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Vercel Deploy Hook
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "${VERCEL_DEPLOY_HOOK_URL}" ]; then
+            echo "::notice title=VERCEL_DEPLOY_HOOK_URL not configured::Skipping scheduled rebuild. Create a Vercel Deploy Hook (Project Settings -> Git -> Deploy Hooks for 'main') and add it as GitHub repository secret VERCEL_DEPLOY_HOOK_URL."
+            exit 0
+          fi
+
+          curl --fail --silent --show-error -X POST "${VERCEL_DEPLOY_HOOK_URL}"
+          echo ""
+          echo "Triggered Vercel rebuild via Deploy Hook."

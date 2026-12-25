@@ -5,10 +5,10 @@ import {
   formatExifParts,
   formatLensName,
   formatTakenDate,
-  getPinnedGlassPhotos,
+  getGlassPhotos,
 } from "../lib/glass";
 
-const rawPhotos = await getPinnedGlassPhotos();
+const rawPhotos = await getGlassPhotos();
 
 const photos = await Promise.all(
   rawPhotos.map(async (photo) => {
@@ -60,19 +60,37 @@ const photos = await Promise.all(
   }),
 );
 
+const cameraCounts = new Map<string, number>();
 const lensCounts = new Map<string, number>();
 for (const photo of photos) {
-  if (!photo.lens) continue;
-  lensCounts.set(photo.lens, (lensCounts.get(photo.lens) ?? 0) + 1);
+  if (photo.exif.camera) {
+    cameraCounts.set(
+      photo.exif.camera,
+      (cameraCounts.get(photo.exif.camera) ?? 0) + 1,
+    );
+  }
+  if (photo.lens) {
+    lensCounts.set(photo.lens, (lensCounts.get(photo.lens) ?? 0) + 1);
+  }
 }
+
+const cameras = Array.from(cameraCounts.entries())
+  .sort((a, b) => b[1] - a[1])
+  .map(([name]) => name);
 
 const lensFilters = Array.from(lensCounts.entries())
   .sort((a, b) => b[1] - a[1])
   .map(([name, count]) => ({ name, count }));
 
+const gearItems = [
+  ...(cameras.length > 0 ? cameras : ["Fujifilm X-S20"]),
+  ...lensFilters.map((lens) => lens.name),
+];
+
 const lightboxPayload = photos.map((p, index) => ({
   index,
   lens: p.lens,
+  isPinned: p.isPinned,
   title: p.description || `Photo ${index + 1}`,
   alt: p.altText,
   fullSrc: p.fullSrc,
@@ -86,7 +104,7 @@ const lightboxPayload = photos.map((p, index) => ({
 
 <Layout
   title="Photos"
-  description="Pinned photography favorites by Stephen Park on Glass, shot on Fujifilm X-S20."
+  description="Pinned favorites and latest photography by Stephen Park on Glass, shot on Fujifilm X-S20."
 >
   <main class="flex-1 w-full max-w-5xl mx-auto px-6 py-12 sm:py-16">
     <div class="animate-fade-up">
@@ -101,17 +119,24 @@ const lightboxPayload = photos.map((p, index) => ({
             Photography
           </h1>
           <p class="text-sm text-base-content/60 mt-1.5">
-            Pinned favorites from Glass
+            Pinned favorites &amp; latest from Glass
           </p>
-          <p
-            class="font-mono text-xs text-base-content/45 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1"
-          >
-            <span>Fujifilm X-S20</span>
-            <span aria-hidden="true" class="text-base-content/25">&middot;</span>
-            <span>Sigma 23mm f/1.4</span>
-            <span aria-hidden="true" class="text-base-content/25">&middot;</span>
-            <span>Sigma 56mm f/1.4</span>
-          </p>
+          {
+            gearItems.length > 0 && (
+              <p class="font-mono text-xs text-base-content/45 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                {gearItems.map((item, idx) => (
+                  <>
+                    {idx > 0 && (
+                      <span aria-hidden="true" class="text-base-content/25">
+                        &middot;
+                      </span>
+                    )}
+                    <span>{item}</span>
+                  </>
+                ))}
+              </p>
+            )
+          }
         </div>
 
         <a
@@ -182,7 +207,7 @@ const lightboxPayload = photos.map((p, index) => ({
       }
 
       <section
-        aria-label="Pinned photographs"
+        aria-label="Photography gallery"
         class="columns-1 sm:columns-2 lg:columns-3 gap-4"
       >
         {
@@ -217,9 +242,36 @@ const lightboxPayload = photos.map((p, index) => ({
                         {photo.description}
                       </p>
                     )}
-                    {photo.cardMeta && (
-                      <p class="font-mono text-[11px] text-white/70 mt-1 truncate">
-                        {photo.cardMeta}
+                    {(photo.cardMeta || photo.isPinned) && (
+                      <p class="font-mono text-[11px] text-white/70 mt-1 flex items-center gap-1.5 min-w-0">
+                        {photo.isPinned && (
+                          <span class="inline-flex items-center gap-1 text-amber-300/90 shrink-0">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="10"
+                              height="10"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M12 17v5" />
+                              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+                            </svg>
+                            <span>Pinned</span>
+                          </span>
+                        )}
+                        {photo.isPinned && photo.cardMeta && (
+                          <span aria-hidden="true" class="text-white/35 shrink-0">
+                            &middot;
+                          </span>
+                        )}
+                        {photo.cardMeta && (
+                          <span class="truncate">{photo.cardMeta}</span>
+                        )}
                       </p>
                     )}
                   </div>
@@ -239,11 +291,33 @@ const lightboxPayload = photos.map((p, index) => ({
     class="photo-lightbox m-auto max-w-[min(94vw,72rem)] max-h-[94dvh] w-fit flex-col gap-3 rounded-2xl bg-neutral-950/95 text-neutral-100 p-3 sm:p-4 ring-1 ring-white/15 shadow-2xl overflow-hidden"
   >
     <div class="flex items-center justify-between gap-4 px-1">
-      <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2.5 min-w-0">
         <span
           id="lightbox-counter"
           class="font-mono text-xs text-white/55 shrink-0"
         ></span>
+        <span
+          id="lightbox-pinned"
+          hidden
+          class="inline-flex items-center gap-1 rounded-md bg-amber-400/12 px-1.5 py-0.5 font-mono text-[11px] text-amber-300/90 shrink-0"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="10"
+            height="10"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 17v5"></path>
+            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+          </svg>
+          Pinned
+        </span>
         <h1
           id="lightbox-title"
           class="text-sm font-medium text-white truncate"
@@ -375,6 +449,7 @@ const lightboxPayload = photos.map((p, index) => ({
     interface LightboxPhoto {
       index: number;
       lens: string;
+      isPinned: boolean;
       title: string;
       alt: string;
       fullSrc: string;
@@ -395,6 +470,7 @@ const lightboxPayload = photos.map((p, index) => ({
     ) as HTMLImageElement | null;
     const titleEl = document.getElementById("lightbox-title");
     const counterEl = document.getElementById("lightbox-counter");
+    const pinnedBadgeEl = document.getElementById("lightbox-pinned");
     const exifEl = document.getElementById("lightbox-exif");
     const glassLinkEl = document.getElementById(
       "lightbox-glass-link",
@@ -547,6 +623,7 @@ const lightboxPayload = photos.map((p, index) => ({
 
         titleEl.textContent = photo.title;
         counterEl.textContent = `${activeVisibleIndex + 1} / ${visiblePhotos.length}`;
+        if (pinnedBadgeEl) pinnedBadgeEl.hidden = !photo.isPinned;
         glassLinkEl.href = photo.shareUrl;
 
         const hasMultiple = visiblePhotos.length > 1;
