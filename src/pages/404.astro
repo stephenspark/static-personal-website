@@ -1,0 +1,77 @@
+---
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout
+  title="Page Not Found"
+  description="The page you're looking for doesn't exist or may have moved."
+>
+  <main
+    class="flex-1 w-full max-w-xl mx-auto px-6 py-16 sm:py-20 flex flex-col justify-center"
+  >
+    <div class="animate-fade-up">
+      <p
+        class="font-mono text-xs font-medium tracking-widest text-primary mb-3"
+      >
+        404
+      </p>
+
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
+        Page not found
+      </h1>
+
+      <p
+        class="text-[15px] sm:text-base text-base-content/75 leading-relaxed mt-3 mb-8"
+      >
+        Sorry, the page you're looking for doesn't exist or may have moved.
+      </p>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          href="/"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-primary/14 text-primary hover:bg-primary/22 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m12 19-7-7 7-7"></path>
+            <path d="M19 12H5"></path>
+          </svg>
+          Back to Home
+        </a>
+
+        <a
+          href="/photos"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-base-content/70 hover:text-base-content hover:bg-base-content/6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        >
+          Photography
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="opacity-55"
+            aria-hidden="true"
+          >
+            <path d="M5 12h14"></path>
+            <path d="m12 5 7 7-7 7"></path>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </main>
+</Layout>
