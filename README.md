@@ -34,7 +34,8 @@ src/
 │   ├── LocationStatus.astro    # Location label, live clock, and weather toggle
 │   ├── PhotoGallery.astro      # Lens filters and row-first masonry gallery
 │   ├── PhotoLightbox.astro     # Native <dialog> lightbox with progressive loading
-│   └── PhotosUnavailable.astro # Glass sync unavailable fallback state
+│   ├── PhotosUnavailable.astro # Glass sync unavailable fallback state
+│   └── ScrollToTop.astro       # Floating back-to-top button for long pages
 ├── layouts/
 │   └── Layout.astro            # Root layout: theme toggle, meta, analytics
 ├── lib/

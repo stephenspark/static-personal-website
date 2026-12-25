@@ -2,6 +2,8 @@
 import { Font } from "astro:assets";
 import SpeedInsights from "@vercel/speed-insights/astro";
 import Analytics from "@vercel/analytics/astro";
+import Icon from "../components/Icon.astro";
+import ScrollToTop from "../components/ScrollToTop.astro";
 import "../styles/global.css";
 
 interface Props {
@@ -38,16 +40,25 @@ const isPhotos = pathname === "/photos" || pathname === "/photos/";
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
-    <!-- Restore theme before render to prevent flash -->
+    <!-- Restore theme & contrast before render to prevent flash -->
     <script is:inline>
-      const saved = localStorage.getItem("theme");
-      if (saved === "silk" || saved === "dark") {
-        document.documentElement.setAttribute("data-theme", saved);
-        document.documentElement.classList.toggle("dark", saved === "dark");
-      }
+      try {
+        const savedTheme = localStorage.getItem("theme");
+        if (savedTheme === "silk" || savedTheme === "dark") {
+          document.documentElement.setAttribute("data-theme", savedTheme);
+          document.documentElement.classList.toggle(
+            "dark",
+            savedTheme === "dark",
+          );
+        }
+        const savedContrast = localStorage.getItem("contrast");
+        if (savedContrast === "high" || savedContrast === "normal") {
+          document.documentElement.setAttribute("data-contrast", savedContrast);
+        }
+      } catch {}
     </script>
   </head>
-  <body class="min-h-screen flex flex-col bg-base-100 text-base-content">
+  <body class="relative min-h-screen flex flex-col bg-base-100 text-base-content">
     <header
       class="sticky top-0 z-40 bg-base-100/80 backdrop-blur-md border-b border-base-content/6"
     >
@@ -81,54 +92,35 @@ const isPhotos = pathname === "/photos" || pathname === "/photos/";
           </a>
         </nav>
 
-        <label
-          class="swap swap-rotate btn btn-ghost btn-circle btn-sm"
-          for="theme-toggle"
-        >
-          <span class="sr-only">Toggle theme</span>
-          <input type="checkbox" id="theme-toggle" />
-          <!-- sun: shown when unchecked (dark mode) -->
-          <svg
-            class="swap-off"
-            xmlns="http://www.w3.org/2000/svg"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+        <div class="flex items-center gap-1">
+          <button
+            id="contrast-toggle"
+            type="button"
+            aria-pressed="false"
+            title="Enable high contrast"
+            class="btn btn-ghost btn-circle btn-sm text-base-content/75 hover:text-base-content aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:hover:bg-primary/22"
           >
-            <circle cx="12" cy="12" r="5"></circle>
-            <line x1="12" y1="1" x2="12" y2="3"></line>
-            <line x1="12" y1="21" x2="12" y2="23"></line>
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-            <line x1="1" y1="12" x2="3" y2="12"></line>
-            <line x1="21" y1="12" x2="23" y2="12"></line>
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-          </svg>
-          <!-- moon: shown when checked (light mode) -->
-          <svg
-            class="swap-on"
-            xmlns="http://www.w3.org/2000/svg"
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
+            <span class="sr-only">Toggle high contrast</span>
+            <Icon name="contrast" size={17} />
+          </button>
+
+          <label
+            class="swap swap-rotate btn btn-ghost btn-circle btn-sm"
+            for="theme-toggle"
+            title="Toggle color theme"
           >
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-          </svg>
-        </label>
+            <span class="sr-only">Toggle theme</span>
+            <input type="checkbox" id="theme-toggle" />
+            <!-- sun: shown when unchecked (dark mode) -->
+            <Icon name="sun" size={18} class="swap-off" />
+            <!-- moon: shown when checked (light mode) -->
+            <Icon name="moon" size={18} class="swap-on" />
+          </label>
+        </div>
       </div>
     </header>
     <slot />
+    <ScrollToTop />
     <footer
       class="footer footer-center mt-auto py-4 bg-base-100/80 border-t border-base-content/6"
     >
@@ -149,16 +141,104 @@ const isPhotos = pathname === "/photos" || pathname === "/photos/";
       </aside>
     </footer>
     <script is:inline>
+      const root = document.documentElement;
       const toggle = document.getElementById("theme-toggle");
-      toggle.checked =
-        document.documentElement.getAttribute("data-theme") === "silk";
+      if (toggle) {
+        toggle.checked = root.getAttribute("data-theme") === "silk";
 
-      toggle.addEventListener("change", () => {
-        const next = toggle.checked ? "silk" : "dark";
-        document.documentElement.setAttribute("data-theme", next);
-        document.documentElement.classList.toggle("dark", next === "dark");
-        localStorage.setItem("theme", next);
+        toggle.addEventListener("change", () => {
+          const next = toggle.checked ? "silk" : "dark";
+          root.setAttribute("data-theme", next);
+          root.classList.toggle("dark", next === "dark");
+          try {
+            localStorage.setItem("theme", next);
+          } catch {}
+        });
+      }
+
+      const contrastToggle = document.getElementById("contrast-toggle");
+      const contrastMedia = window.matchMedia("(prefers-contrast: more)");
+
+      const isHighContrastActive = () => {
+        const attr = root.getAttribute("data-contrast");
+        if (attr === "high") return true;
+        if (attr === "normal") return false;
+        return contrastMedia.matches;
+      };
+
+      const syncContrastButton = () => {
+        if (!contrastToggle) return;
+        const active = isHighContrastActive();
+        contrastToggle.setAttribute("aria-pressed", active ? "true" : "false");
+        contrastToggle.title = active
+          ? "Disable high contrast"
+          : "Enable high contrast";
+      };
+
+      syncContrastButton();
+
+      contrastToggle?.addEventListener("click", () => {
+        const next = isHighContrastActive() ? "normal" : "high";
+        const matchesSystem =
+          (next === "high") === contrastMedia.matches;
+        if (matchesSystem) {
+          root.removeAttribute("data-contrast");
+          try {
+            localStorage.removeItem("contrast");
+          } catch {}
+        } else {
+          root.setAttribute("data-contrast", next);
+          try {
+            localStorage.setItem("contrast", next);
+          } catch {}
+        }
+        syncContrastButton();
       });
+
+      contrastMedia.addEventListener("change", syncContrastButton);
+
+      window.addEventListener("storage", (event) => {
+        if (event.key === "theme") {
+          const next = event.newValue === "silk" ? "silk" : "dark";
+          root.setAttribute("data-theme", next);
+          root.classList.toggle("dark", next === "dark");
+          if (toggle) toggle.checked = next === "silk";
+        } else if (event.key === "contrast") {
+          if (event.newValue === "high" || event.newValue === "normal") {
+            root.setAttribute("data-contrast", event.newValue);
+          } else {
+            root.removeAttribute("data-contrast");
+          }
+          syncContrastButton();
+        }
+      });
+
+      for (const link of document.querySelectorAll(
+        'nav[aria-label="Primary"] a[aria-current="page"]',
+      )) {
+        link.addEventListener("click", (event) => {
+          if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          ) {
+            return;
+          }
+          event.preventDefault();
+          if (window.scrollY > 0) {
+            const reducedMotion = window.matchMedia(
+              "(prefers-reduced-motion: reduce)",
+            ).matches;
+            window.scrollTo({
+              top: 0,
+              behavior: reducedMotion ? "auto" : "smooth",
+            });
+          }
+        });
+      }
     </script>
   </body>
 </html>

@@ -56,6 +56,121 @@
   --noise: 0;
 }
 
+/* High-contrast palette & surface reinforcement (manual toggle or OS prefers-contrast: more) */
+[data-theme="dark"][data-contrast="high"] {
+  --color-base-100: oklch(6% 0 0);
+  --color-base-200: oklch(14% 0 0);
+  --color-base-300: oklch(24% 0 0);
+  --color-base-content: oklch(99% 0 0);
+  --color-primary: oklch(84% 0.16 74);
+  --color-primary-content: oklch(8% 0 0);
+}
+
+[data-theme="silk"][data-contrast="high"] {
+  --color-base-100: oklch(100% 0 0);
+  --color-base-200: oklch(94% 0 0);
+  --color-base-300: oklch(86% 0 0);
+  --color-base-content: oklch(10% 0 0);
+  --color-primary: oklch(40% 0.14 50);
+  --color-primary-content: oklch(100% 0 0);
+}
+
+[data-contrast="high"] [class*="text-base-content/"]:not([aria-pressed="true"]) {
+  color: color-mix(in oklab, var(--color-base-content) 92%, transparent);
+}
+
+[data-contrast="high"] [aria-hidden="true"][class*="text-base-content/"] {
+  color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+}
+
+[data-contrast="high"] [class*="border-base-content/"] {
+  border-color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+}
+
+[data-contrast="high"] [class*="ring-base-content/"] {
+  --tw-ring-color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+}
+
+[data-contrast="high"] a.underline {
+  text-decoration-color: var(--color-primary);
+  text-decoration-thickness: 2px;
+}
+
+[data-contrast="high"] a[class*="bg-primary/"],
+[data-contrast="high"] button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-primary) 70%, transparent);
+}
+
+[data-contrast="high"] :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-contrast: more) {
+  [data-theme="dark"]:not([data-contrast="normal"]) {
+    --color-base-100: oklch(6% 0 0);
+    --color-base-200: oklch(14% 0 0);
+    --color-base-300: oklch(24% 0 0);
+    --color-base-content: oklch(99% 0 0);
+    --color-primary: oklch(84% 0.16 74);
+    --color-primary-content: oklch(8% 0 0);
+  }
+
+  [data-theme="silk"]:not([data-contrast="normal"]) {
+    --color-base-100: oklch(100% 0 0);
+    --color-base-200: oklch(94% 0 0);
+    --color-base-300: oklch(86% 0 0);
+    --color-base-content: oklch(10% 0 0);
+    --color-primary: oklch(40% 0.14 50);
+    --color-primary-content: oklch(100% 0 0);
+  }
+
+  :root:not([data-contrast="normal"])
+    [class*="text-base-content/"]:not([aria-pressed="true"]) {
+    color: color-mix(in oklab, var(--color-base-content) 92%, transparent);
+  }
+
+  :root:not([data-contrast="normal"])
+    [aria-hidden="true"][class*="text-base-content/"] {
+    color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+  }
+
+  :root:not([data-contrast="normal"]) [class*="border-base-content/"] {
+    border-color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  }
+
+  :root:not([data-contrast="normal"]) [class*="ring-base-content/"] {
+    --tw-ring-color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  }
+
+  :root:not([data-contrast="normal"]) a.underline {
+    text-decoration-color: var(--color-primary);
+    text-decoration-thickness: 2px;
+  }
+
+  :root:not([data-contrast="normal"]) a[class*="bg-primary/"],
+  :root:not([data-contrast="normal"]) button[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-primary) 70%, transparent);
+  }
+
+  :root:not([data-contrast="normal"]) :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+@media (forced-colors: active) {
+  a[aria-current="page"],
+  button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  dialog.photo-lightbox {
+    border: 1px solid CanvasText;
+  }
+}
+
 html {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -92,6 +207,44 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up {
     animation: none;
+  }
+}
+
+/* Floating scroll-to-top button */
+.scroll-to-top {
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 12px;
+  pointer-events: none;
+  transition:
+    opacity 0.22s ease,
+    translate 0.22s ease,
+    visibility 0.22s,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.scroll-to-top[data-visible="true"] {
+  visibility: visible;
+  opacity: 1;
+  translate: 0 0;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-to-top {
+    translate: 0 0;
+    transition:
+      opacity 0.12s ease,
+      visibility 0.12s,
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+}
+
+@media (forced-colors: active) {
+  .scroll-to-top {
+    border: 1px solid ButtonText;
   }
 }
 

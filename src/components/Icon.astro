@@ -2,11 +2,15 @@
 export type IconName =
   | "arrow-right"
   | "arrow-left"
+  | "arrow-up"
   | "arrow-up-right"
   | "chevron-left"
   | "chevron-right"
   | "close"
-  | "pin";
+  | "contrast"
+  | "moon"
+  | "pin"
+  | "sun";
 
 interface Props {
   name: IconName;
@@ -14,22 +18,66 @@ interface Props {
   class?: string;
 }
 
+type IconShape =
+  | { tag: "path"; d: string; fill?: string; stroke?: string }
+  | { tag: "circle"; cx: string; cy: string; r: string };
+
 const { name, size = 14, class: className } = Astro.props;
 
-const ICON_PATHS: Record<IconName, readonly string[]> = {
-  "arrow-right": ["M5 12h14", "m12 5 7 7-7 7"],
-  "arrow-left": ["m12 19-7-7 7-7", "M19 12H5"],
-  "arrow-up-right": ["M7 7h10v10", "M7 17 17 7"],
-  "chevron-left": ["m15 18-6-6 6-6"],
-  "chevron-right": ["m9 18 6-6-6-6"],
-  close: ["M18 6 6 18", "m6 6 12 12"],
+const ICON_SHAPES: Record<IconName, readonly IconShape[]> = {
+  "arrow-right": [
+    { tag: "path", d: "M5 12h14" },
+    { tag: "path", d: "m12 5 7 7-7 7" },
+  ],
+  "arrow-left": [
+    { tag: "path", d: "m12 19-7-7 7-7" },
+    { tag: "path", d: "M19 12H5" },
+  ],
+  "arrow-up": [
+    { tag: "path", d: "m5 12 7-7 7 7" },
+    { tag: "path", d: "M12 19V5" },
+  ],
+  "arrow-up-right": [
+    { tag: "path", d: "M7 7h10v10" },
+    { tag: "path", d: "M7 17 17 7" },
+  ],
+  "chevron-left": [{ tag: "path", d: "m15 18-6-6 6-6" }],
+  "chevron-right": [{ tag: "path", d: "m9 18 6-6-6-6" }],
+  close: [
+    { tag: "path", d: "M18 6 6 18" },
+    { tag: "path", d: "m6 6 12 12" },
+  ],
+  contrast: [
+    { tag: "circle", cx: "12", cy: "12", r: "9" },
+    {
+      tag: "path",
+      d: "M12 3a9 9 0 0 1 0 18Z",
+      fill: "currentColor",
+      stroke: "none",
+    },
+  ],
+  moon: [{ tag: "path", d: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" }],
   pin: [
-    "M12 17v5",
-    "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z",
+    { tag: "path", d: "M12 17v5" },
+    {
+      tag: "path",
+      d: "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z",
+    },
+  ],
+  sun: [
+    { tag: "circle", cx: "12", cy: "12", r: "5" },
+    { tag: "path", d: "M12 1v2" },
+    { tag: "path", d: "M12 21v2" },
+    { tag: "path", d: "m4.22 4.22 1.42 1.42" },
+    { tag: "path", d: "m18.36 18.36 1.42 1.42" },
+    { tag: "path", d: "M1 12h2" },
+    { tag: "path", d: "M21 12h2" },
+    { tag: "path", d: "m4.22 19.78 1.42-1.42" },
+    { tag: "path", d: "m18.36 5.64 1.42-1.42" },
   ],
 };
 
-const paths = ICON_PATHS[name];
+const shapes = ICON_SHAPES[name];
 ---
 
 <svg
@@ -45,5 +93,13 @@ const paths = ICON_PATHS[name];
   aria-hidden="true"
   class={className}
 >
-  {paths.map((d) => <path d={d} />)}
+  {
+    shapes.map((shape) =>
+      shape.tag === "circle" ? (
+        <circle cx={shape.cx} cy={shape.cy} r={shape.r} />
+      ) : (
+        <path d={shape.d} fill={shape.fill} stroke={shape.stroke} />
+      ),
+    )
+  }
 </svg>
