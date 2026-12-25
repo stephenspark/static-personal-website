@@ -13,7 +13,7 @@ test('astro build exits with code 0', () => {
     {
     encoding: 'utf-8',
     stdio: 'pipe',
-    timeout: 60000 // Set timeout to 60 seconds
+    timeout: 120000 // Allow headroom for cold remote Glass image builds
     }
   );
 
@@ -21,4 +21,4 @@ test('astro build exits with code 0', () => {
   if (result.stderr) process.stderr.write(result.stderr);
 
   expect(result.status).toBe(0);
-}, 65000);
+}, 125000);

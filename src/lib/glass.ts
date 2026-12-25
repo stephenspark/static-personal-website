@@ -1,5 +1,3 @@
-import fallbackPhotos from "../data/pinned-photos-fallback.json";
-
 export interface GlassPhotoExif {
   camera: string;
   lens: string;
@@ -18,10 +16,11 @@ export interface GlassPhoto {
   height: number;
   prominentColor: string;
   imageUrl: string;
+  isPinned: boolean;
   exif: GlassPhotoExif;
 }
 
-interface RawGlassPost {
+export interface RawGlassPost {
   friendly_id?: string;
   description?: string;
   share_url?: string;
@@ -29,6 +28,7 @@ interface RawGlassPost {
   height?: number;
   prominent_color?: string;
   is_pinned?: boolean;
+  created_at?: string;
   image2048x2048?: string;
   image1656x0?: string;
   image828x0?: string;
@@ -55,7 +55,13 @@ interface GlassNextData {
   };
 }
 
-const GLASS_PROFILE_URL = "https://glass.photo/stephen-park";
+export const GLASS_PROFILE_URL = "https://glass.photo/stephen-park";
+
+function parseTimestamp(value?: string): number | null {
+  if (!value) return null;
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? null : ms;
+}
 
 function normalizePost(post: RawGlassPost): GlassPhoto | null {
   const imageUrl = post.image2048x2048 || post.image1656x0 || post.image828x0;
@@ -73,6 +79,7 @@ function normalizePost(post: RawGlassPost): GlassPhoto | null {
       ? `#${post.prominent_color.replace(/^#/, "")}`
       : "#262626",
     imageUrl,
+    isPinned: Boolean(post.is_pinned),
     exif: {
       camera: post.exif?.camera ?? "",
       lens: post.exif?.lens ?? "",
@@ -85,7 +92,62 @@ function normalizePost(post: RawGlassPost): GlassPhoto | null {
   };
 }
 
-function parsePinnedPhotosFromHtml(html: string): GlassPhoto[] {
+/**
+ * Normalizes and selects gallery photos from raw Glass posts:
+ * all pinned photos first (`isPinned: true`), followed by non-pinned photos
+ * (`isPinned: false`) ordered newest-first by `created_at` (optionally capped
+ * by `latestCount`), deduplicated by `id`.
+ */
+export function selectGalleryPhotos(
+  posts: readonly RawGlassPost[],
+  latestCount?: number,
+): GlassPhoto[] {
+  const maxLatest =
+    latestCount === undefined
+      ? Number.POSITIVE_INFINITY
+      : Math.max(0, Math.floor(latestCount));
+  const seenIds = new Set<string>();
+  const pinned: GlassPhoto[] = [];
+
+  for (const post of posts) {
+    if (!post.is_pinned) continue;
+    const normalized = normalizePost(post);
+    if (!normalized || seenIds.has(normalized.id)) continue;
+    seenIds.add(normalized.id);
+    pinned.push(normalized);
+  }
+
+  if (maxLatest === 0) {
+    return pinned;
+  }
+
+  const nonPinnedCandidates = posts
+    .filter((post) => !post.is_pinned)
+    .sort((a, b) => {
+      const aTime = parseTimestamp(a.created_at);
+      const bTime = parseTimestamp(b.created_at);
+      if (aTime !== null && bTime !== null) {
+        return bTime - aTime;
+      }
+      return 0;
+    });
+
+  const latest: GlassPhoto[] = [];
+  for (const post of nonPinnedCandidates) {
+    if (latest.length >= maxLatest) break;
+    const normalized = normalizePost(post);
+    if (!normalized || seenIds.has(normalized.id)) continue;
+    seenIds.add(normalized.id);
+    latest.push(normalized);
+  }
+
+  return [...pinned, ...latest];
+}
+
+export function parseGalleryPhotosFromHtml(
+  html: string,
+  latestCount?: number,
+): GlassPhoto[] {
   const match = html.match(
     /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/,
   );
@@ -99,17 +161,18 @@ function parsePinnedPhotosFromHtml(html: string): GlassPhoto[] {
     throw new Error("Unexpected Glass profile payload shape");
   }
 
-  return posts
-    .filter((post) => post.is_pinned)
-    .map(normalizePost)
-    .filter((photo): photo is GlassPhoto => photo !== null);
+  return selectGalleryPhotos(posts, latestCount);
 }
 
 /**
- * Fetches pinned photos from Glass at build time, falling back to a checked-in
- * snapshot if Glass is unreachable or its page payload changes.
+ * Fetches pinned favorites plus all remaining recent non-pinned photos from
+ * Glass's profile payload at build time (optionally capped by `latestCount`),
+ * returning an empty list if Glass is unreachable or its payload changes so
+ * the UI can render a clean link to the Glass profile.
  */
-export async function getPinnedGlassPhotos(): Promise<GlassPhoto[]> {
+export async function getGlassPhotos(
+  latestCount?: number,
+): Promise<GlassPhoto[]> {
   try {
     const response = await fetch(GLASS_PROFILE_URL, {
       headers: {
@@ -124,19 +187,27 @@ export async function getPinnedGlassPhotos(): Promise<GlassPhoto[]> {
     }
 
     const html = await response.text();
-    const pinned = parsePinnedPhotosFromHtml(html);
+    const photos = parseGalleryPhotosFromHtml(html, latestCount);
 
-    if (pinned.length === 0) {
-      throw new Error("No pinned photos found in Glass profile response");
+    if (photos.length === 0) {
+      throw new Error("No photos found in Glass profile response");
     }
 
-    return pinned;
+    return photos;
   } catch (error) {
     console.warn(
-      `[glass] Live fetch failed (${error instanceof Error ? error.message : String(error)}); using cached pinned photos snapshot.`,
+      `[glass] Live fetch failed (${error instanceof Error ? error.message : String(error)}); rendering unavailable state.`,
     );
-    return fallbackPhotos;
+    return [];
   }
+}
+
+/**
+ * Fetches only pinned photos from Glass at build time, returning an empty list
+ * if Glass is unreachable.
+ */
+export async function getPinnedGlassPhotos(): Promise<GlassPhoto[]> {
+  return getGlassPhotos(0);
 }
 
 export function formatLensName(lens: string): string {

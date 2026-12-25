@@ -5,76 +5,123 @@ import {
   formatExifParts,
   formatLensName,
   formatTakenDate,
-  getPinnedGlassPhotos,
+  getGlassPhotos,
+  GLASS_PROFILE_URL,
 } from "../lib/glass";
 
-const rawPhotos = await getPinnedGlassPhotos();
+const rawPhotos = await getGlassPhotos();
 
-const photos = await Promise.all(
-  rawPhotos.map(async (photo) => {
-    const aspectRatio = photo.height / photo.width;
-    const thumbWidth = 900;
-    const thumbHeight = Math.round(thumbWidth * aspectRatio);
-    const fullWidth = 1800;
-    const fullHeight = Math.round(fullWidth * aspectRatio);
+const IMAGE_BATCH_SIZE = 6;
 
-    const [thumb, full] = await Promise.all([
-      getImage({
-        src: photo.imageUrl,
-        width: thumbWidth,
-        height: thumbHeight,
-        format: "webp",
-        quality: 84,
-      }),
-      getImage({
-        src: photo.imageUrl,
-        width: fullWidth,
-        height: fullHeight,
-        format: "webp",
-        quality: 90,
-      }),
-    ]);
+async function optimizePhoto(photo: (typeof rawPhotos)[number]) {
+  const aspectRatio = photo.height / photo.width;
+  const thumbSmallWidth = 480;
+  const thumbSmallHeight = Math.round(thumbSmallWidth * aspectRatio);
+  const thumbWidth = 900;
+  const thumbHeight = Math.round(thumbWidth * aspectRatio);
+  const fullWidth = 1800;
+  const fullHeight = Math.round(fullWidth * aspectRatio);
 
-    const shortLens = formatLensName(photo.exif.lens);
-    const takenDate = formatTakenDate(photo.exif.dateTaken);
-    const exifParts = formatExifParts(photo.exif);
-    const cardMeta = [shortLens, photo.exif.aperture, takenDate]
-      .filter(Boolean)
-      .join(" · ");
+  const [thumbSmall, thumb, full] = await Promise.all([
+    getImage({
+      src: photo.imageUrl,
+      width: thumbSmallWidth,
+      height: thumbSmallHeight,
+      format: "webp",
+      quality: 80,
+    }),
+    getImage({
+      src: photo.imageUrl,
+      width: thumbWidth,
+      height: thumbHeight,
+      format: "webp",
+      quality: 80,
+    }),
+    getImage({
+      src: photo.imageUrl,
+      width: fullWidth,
+      height: fullHeight,
+      format: "webp",
+      quality: 84,
+    }),
+  ]);
 
-    return {
-      ...photo,
-      lens: shortLens,
-      thumbSrc: thumb.src,
-      thumbWidth,
-      thumbHeight,
-      fullSrc: full.src,
-      fullWidth,
-      fullHeight,
-      cardMeta,
-      exifParts,
-      altText:
-        photo.description ||
-        `Photograph taken with ${photo.exif.camera || "Fujifilm X-S20"}`,
-    };
-  }),
-);
+  const shortLens = formatLensName(photo.exif.lens);
+  const takenDate = formatTakenDate(photo.exif.dateTaken);
+  const exifParts = formatExifParts(photo.exif);
+  const cardMeta = [shortLens, photo.exif.aperture, takenDate]
+    .filter(Boolean)
+    .join(" · ");
 
+  const defaultRowSpan = Math.ceil((314.67 * aspectRatio + 16) / 4);
+
+  return {
+    ...photo,
+    aspectRatio,
+    defaultRowSpan,
+    lens: shortLens,
+    thumbSmallSrc: thumbSmall.src,
+    thumbSrc: thumb.src,
+    thumbWidth,
+    thumbHeight,
+    fullSrc: full.src,
+    fullWidth,
+    fullHeight,
+    cardMeta,
+    exifParts,
+    altText:
+      photo.description ||
+      `Photograph taken with ${photo.exif.camera || "Fujifilm X-S20"}`,
+  };
+}
+
+const photos: Awaited<ReturnType<typeof optimizePhoto>>[] = [];
+for (let i = 0; i < rawPhotos.length; i += IMAGE_BATCH_SIZE) {
+  const batch = rawPhotos.slice(i, i + IMAGE_BATCH_SIZE);
+  photos.push(...(await Promise.all(batch.map(optimizePhoto))));
+}
+
+const THUMB_SIZES =
+  "(min-width: 1024px) 315px, (min-width: 640px) calc((100vw - 4rem) / 2), calc(100vw - 3rem)";
+
+const cameraCounts = new Map<string, number>();
 const lensCounts = new Map<string, number>();
 for (const photo of photos) {
-  if (!photo.lens) continue;
-  lensCounts.set(photo.lens, (lensCounts.get(photo.lens) ?? 0) + 1);
+  if (photo.exif.camera) {
+    cameraCounts.set(
+      photo.exif.camera,
+      (cameraCounts.get(photo.exif.camera) ?? 0) + 1,
+    );
+  }
+  if (photo.lens) {
+    lensCounts.set(photo.lens, (lensCounts.get(photo.lens) ?? 0) + 1);
+  }
 }
+
+const cameras = Array.from(cameraCounts.entries())
+  .sort((a, b) => b[1] - a[1])
+  .map(([name]) => name);
 
 const lensFilters = Array.from(lensCounts.entries())
   .sort((a, b) => b[1] - a[1])
   .map(([name, count]) => ({ name, count }));
 
+const hasPhotos = photos.length > 0;
+
+const gearItems = hasPhotos
+  ? [
+      ...(cameras.length > 0 ? cameras : ["Fujifilm X-S20"]),
+      ...lensFilters.map((lens) => lens.name),
+    ]
+  : [];
+
 const lightboxPayload = photos.map((p, index) => ({
   index,
   lens: p.lens,
+  isPinned: p.isPinned,
   title: p.description || `Photo ${index + 1}`,
   alt: p.altText,
+  thumbSrc: p.thumbSrc,
   fullSrc: p.fullSrc,
   width: p.fullWidth,
   height: p.fullHeight,
@@ -86,7 +133,7 @@ const lightboxPayload = photos.map((p, index) => ({
 
 <Layout
   title="Photos"
-  description="Pinned photography favorites by Stephen Park on Glass, shot on Fujifilm X-S20."
+  description="Pinned favorites and latest photography by Stephen Park on Glass, shot on Fujifilm X-S20."
 >
   <main class="flex-1 w-full max-w-5xl mx-auto px-6 py-12 sm:py-16">
     <div class="animate-fade-up">
@@ -101,107 +148,171 @@ const lightboxPayload = photos.map((p, index) => ({
             Photography
           </h1>
           <p class="text-sm text-base-content/60 mt-1.5">
-            Pinned favorites from Glass
+            Pinned favorites &amp; latest from Glass
           </p>
-          <p
-            class="font-mono text-xs text-base-content/45 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1"
-          >
-            <span>Fujifilm X-S20</span>
-            <span aria-hidden="true" class="text-base-content/25">&middot;</span>
-            <span>Sigma 23mm f/1.4</span>
-            <span aria-hidden="true" class="text-base-content/25">&middot;</span>
-            <span>Sigma 56mm f/1.4</span>
-          </p>
+          {
+            gearItems.length > 0 && (
+              <p class="font-mono text-xs text-base-content/45 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                {gearItems.map((item, idx) => (
+                  <>
+                    {idx > 0 && (
+                      <span aria-hidden="true" class="text-base-content/25">
+                        &middot;
+                      </span>
+                    )}
+                    <span>{item}</span>
+                  </>
+                ))}
+              </p>
+            )
+          }
         </div>
 
-        <a
-          href="https://glass.photo/stephen-park"
-          target="_blank"
-          rel="noreferrer"
-          class="btn btn-ghost btn-sm self-start sm:self-auto gap-1.5 text-base-content/75 hover:text-base-content"
-        >
-          View all on Glass
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M7 7h10v10"></path>
-            <path d="M7 17 17 7"></path>
-          </svg>
-        </a>
+        {
+          hasPhotos && (
+            <a
+              href={GLASS_PROFILE_URL}
+              target="_blank"
+              rel="noreferrer"
+              class="btn btn-ghost btn-sm self-start sm:self-auto gap-1.5 text-base-content/75 hover:text-base-content"
+            >
+              View all on Glass
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M7 7h10v10"></path>
+                <path d="M7 17 17 7"></path>
+              </svg>
+            </a>
+          )
+        }
       </div>
 
       {
-        lensFilters.length > 1 && (
-          <div class="mb-7">
-            <div
-              role="group"
-              aria-label="Filter photos by lens"
-              class="flex flex-wrap items-center gap-1.5"
-            >
-              <button
-                type="button"
-                data-lens-filter="all"
-                aria-pressed="true"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        !hasPhotos ? (
+          <section
+            aria-label="Gallery temporarily unavailable"
+            class="rounded-2xl border border-base-content/10 bg-base-200/45 p-8 sm:p-10 max-w-xl"
+          >
+            <p class="font-mono text-xs font-medium tracking-widest text-primary mb-3">
+              GLASS SYNC UNAVAILABLE
+            </p>
+            <h2 class="text-xl sm:text-2xl font-bold tracking-tight">
+              Photos couldn't be loaded right now
+            </h2>
+            <p class="text-[15px] sm:text-base text-base-content/75 leading-relaxed mt-3 mb-7">
+              Glass couldn't be reached during the last build. You can browse
+              all of my pinned favorites and latest shots directly on my Glass
+              profile.
+            </p>
+            <div class="flex flex-wrap items-center gap-2">
+              <a
+                href={GLASS_PROFILE_URL}
+                target="_blank"
+                rel="noreferrer"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-primary/14 text-primary hover:bg-primary/22 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               >
-                <span>All</span>
-                <span class="text-[11px] opacity-60 tabular-nums">
-                  {photos.length}
-                </span>
-              </button>
-              {lensFilters.map((lens) => (
-                <button
-                  type="button"
-                  data-lens-filter={lens.name}
-                  aria-pressed="false"
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                Visit my Glass profile
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
                 >
-                  <span>{lens.name}</span>
-                  <span class="text-[11px] opacity-60 tabular-nums">
-                    {lens.count}
-                  </span>
-                </button>
-              ))}
+                  <path d="M7 7h10v10"></path>
+                  <path d="M7 17 17 7"></path>
+                </svg>
+              </a>
+              <a
+                href="/"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-base-content/70 hover:text-base-content hover:bg-base-content/6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+              >
+                Back to Home
+              </a>
             </div>
-            <p
-              id="gallery-filter-status"
-              aria-live="polite"
-              class="sr-only"
-            />
-          </div>
-        )
-      }
+          </section>
+        ) : (
+          <>
+            {lensFilters.length > 1 && (
+              <div class="mb-7">
+                <div
+                  role="group"
+                  aria-label="Filter photos by lens"
+                  class="flex flex-wrap items-center gap-1.5"
+                >
+                  <button
+                    type="button"
+                    data-lens-filter="all"
+                    aria-pressed="true"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <span>All</span>
+                    <span class="text-[11px] opacity-60 tabular-nums">
+                      {photos.length}
+                    </span>
+                  </button>
+                  {lensFilters.map((lens) => (
+                    <button
+                      type="button"
+                      data-lens-filter={lens.name}
+                      aria-pressed="false"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <span>{lens.name}</span>
+                      <span class="text-[11px] opacity-60 tabular-nums">
+                        {lens.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p
+                  id="gallery-filter-status"
+                  aria-live="polite"
+                  class="sr-only"
+                />
+              </div>
+            )}
 
-      <section
-        aria-label="Pinned photographs"
-        class="columns-1 sm:columns-2 lg:columns-3 gap-4"
-      >
+            <section
+              id="photo-gallery"
+              aria-label="Photography gallery"
+              class="photo-masonry"
+            >
         {
           photos.map((photo, index) => {
-            const isLcpCandidate = index < 2;
+            const isLcpCandidate = index < 3;
             return (
               <figure
                 data-photo-lens={photo.lens}
-                class="break-inside-avoid mb-4"
+                data-photo-aspect={photo.aspectRatio}
+                style={`--row-span: ${photo.defaultRowSpan};`}
               >
                 <button
                   type="button"
                   data-photo-index={index}
-                  aria-label={`Open photo: ${photo.altText}`}
+                  aria-label={`Open ${photo.isPinned ? "pinned " : ""}photo: ${photo.altText}`}
                   class="group relative block w-full overflow-hidden rounded-xl bg-base-200 ring-1 ring-base-content/10 text-left cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   style={`aspect-ratio: ${photo.width} / ${photo.height}; background-color: ${photo.prominentColor};`}
                 >
                   <img
                     src={photo.thumbSrc}
+                    srcset={`${photo.thumbSmallSrc} 480w, ${photo.thumbSrc} 900w`}
+                    sizes={THUMB_SIZES}
                     alt={photo.altText}
                     width={photo.thumbWidth}
                     height={photo.thumbHeight}
@@ -210,6 +321,28 @@ const lightboxPayload = photos.map((p, index) => ({
                     decoding={isLcpCandidate ? "sync" : "async"}
                     class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
                   />
+
+                  {photo.isPinned && (
+                    <span
+                      aria-hidden="true"
+                      class="pointer-events-none absolute top-2.5 right-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/30 text-white/65 ring-1 ring-white/12 backdrop-blur-sm opacity-65 transition-all duration-300 group-hover:opacity-100 group-hover:bg-black/50 group-hover:text-amber-300 group-hover:ring-amber-300/25 group-focus-visible:opacity-100 group-focus-visible:bg-black/50 group-focus-visible:text-amber-300 group-focus-visible:ring-amber-300/25"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="11"
+                        height="11"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M12 17v5" />
+                        <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+                      </svg>
+                    </span>
+                  )}
 
                   <div class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-3.5 pt-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
                     {photo.description && (
@@ -228,25 +361,53 @@ const lightboxPayload = photos.map((p, index) => ({
             );
           })
         }
-      </section>
+            </section>
+          </>
+        )
+      }
     </div>
   </main>
 
-  <dialog
+  {
+    hasPhotos && (
+      <>
+        <dialog
     id="photo-lightbox"
     closedby="any"
     aria-labelledby="lightbox-title"
-    class="photo-lightbox m-auto max-w-[min(94vw,72rem)] max-h-[94dvh] w-fit flex-col gap-3 rounded-2xl bg-neutral-950/95 text-neutral-100 p-3 sm:p-4 ring-1 ring-white/15 shadow-2xl overflow-hidden"
+    class="photo-lightbox m-auto max-w-[min(94vw,72rem)] max-h-[94dvh] w-fit flex-col gap-3 rounded-2xl bg-base-100/95 text-base-content p-3 sm:p-4 ring-1 ring-base-content/12 shadow-2xl overflow-hidden"
   >
     <div class="flex items-center justify-between gap-4 px-1">
-      <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2.5 min-w-0">
         <span
           id="lightbox-counter"
-          class="font-mono text-xs text-white/55 shrink-0"
+          class="font-mono text-xs text-base-content/55 shrink-0"
         ></span>
+        <span
+          id="lightbox-pinned"
+          hidden
+          class="inline-flex items-center gap-1 rounded-md bg-primary/14 px-1.5 py-0.5 font-mono text-[11px] text-primary shrink-0"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="10"
+            height="10"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 17v5"></path>
+            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+          </svg>
+          Pinned
+        </span>
         <h1
           id="lightbox-title"
-          class="text-sm font-medium text-white truncate"
+          class="text-sm font-medium text-base-content truncate"
         >
         </h1>
       </div>
@@ -257,7 +418,7 @@ const lightboxPayload = photos.map((p, index) => ({
           href="https://glass.photo/stephen-park"
           target="_blank"
           rel="noreferrer"
-          class="btn btn-ghost btn-xs text-white/70 hover:text-white hover:bg-white/10 gap-1"
+          class="btn btn-ghost btn-xs text-base-content/70 hover:text-base-content hover:bg-base-content/10 gap-1"
         >
           Glass
           <svg
@@ -281,7 +442,7 @@ const lightboxPayload = photos.map((p, index) => ({
           type="button"
           autofocus
           aria-label="Close lightbox"
-          class="btn btn-ghost btn-circle btn-xs text-white/75 hover:text-white hover:bg-white/10"
+          class="btn btn-ghost btn-circle btn-xs text-base-content/75 hover:text-base-content hover:bg-base-content/10"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -360,23 +521,28 @@ const lightboxPayload = photos.map((p, index) => ({
 
     <div
       id="lightbox-exif"
-      class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 pt-0.5 font-mono text-xs text-white/60"
+      class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 pt-0.5 font-mono text-xs text-base-content/60"
     >
     </div>
   </dialog>
 
-  <script
-    id="photos-data"
-    type="application/json"
-    set:html={JSON.stringify(lightboxPayload)}
-  />
+        <script
+          id="photos-data"
+          type="application/json"
+          set:html={JSON.stringify(lightboxPayload)}
+        />
+      </>
+    )
+  }
 
   <script>
     interface LightboxPhoto {
       index: number;
       lens: string;
+      isPinned: boolean;
       title: string;
       alt: string;
+      thumbSrc: string;
       fullSrc: string;
       width: number;
       height: number;
@@ -395,6 +561,7 @@ const lightboxPayload = photos.map((p, index) => ({
     ) as HTMLImageElement | null;
     const titleEl = document.getElementById("lightbox-title");
     const counterEl = document.getElementById("lightbox-counter");
+    const pinnedBadgeEl = document.getElementById("lightbox-pinned");
     const exifEl = document.getElementById("lightbox-exif");
     const glassLinkEl = document.getElementById(
       "lightbox-glass-link",
@@ -410,9 +577,39 @@ const lightboxPayload = photos.map((p, index) => ({
     const filterButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>("button[data-lens-filter]"),
     );
+    const galleryEl = document.getElementById("photo-gallery");
     const photoCards = Array.from(
       document.querySelectorAll<HTMLElement>("figure[data-photo-lens]"),
     );
+
+    if (galleryEl && photoCards.length > 0) {
+      const updateMasonrySpans = (): void => {
+        const style = getComputedStyle(galleryEl);
+        if (style.display !== "grid") return;
+        const cols = style.gridTemplateColumns.split(" ").filter(Boolean).length;
+        if (cols <= 1) return;
+        const gap = parseFloat(style.columnGap) || 16;
+        const colWidth = (galleryEl.clientWidth - gap * (cols - 1)) / cols;
+        if (colWidth <= 0) return;
+
+        for (const card of photoCards) {
+          const aspect = Number(card.dataset.photoAspect);
+          if (!Number.isFinite(aspect) || aspect <= 0) continue;
+          const span = Math.ceil((colWidth * aspect + gap) / 4);
+          card.style.setProperty("--row-span", String(span));
+        }
+      };
+
+      updateMasonrySpans();
+      if (typeof ResizeObserver !== "undefined") {
+        let rafId = 0;
+        const observer = new ResizeObserver(() => {
+          if (rafId) cancelAnimationFrame(rafId);
+          rafId = requestAnimationFrame(updateMasonrySpans);
+        });
+        observer.observe(galleryEl);
+      }
+    }
 
     if (
       dataEl &&
@@ -424,6 +621,17 @@ const lightboxPayload = photos.map((p, index) => ({
       glassLinkEl
     ) {
       const photos = JSON.parse(dataEl.textContent || "[]") as LightboxPhoto[];
+      const loadedFullSrcs = new Set<string>();
+      const cardImgsByIndex = new Map<number, HTMLImageElement>();
+      for (const trigger of document.querySelectorAll<HTMLButtonElement>(
+        "button[data-photo-index]",
+      )) {
+        const idx = Number(trigger.dataset.photoIndex ?? "-1");
+        const cardImg = trigger.querySelector("img");
+        if (idx >= 0 && cardImg instanceof HTMLImageElement) {
+          cardImgsByIndex.set(idx, cardImg);
+        }
+      }
       let activeLens = "all";
       let visiblePhotos: LightboxPhoto[] = photos;
       let activeVisibleIndex = 0;
@@ -519,8 +727,11 @@ const lightboxPayload = photos.map((p, index) => ({
       function preloadPhoto(visibleIndex: number): void {
         if (visiblePhotos.length <= 1) return;
         const target = visiblePhotos[normalizeVisibleIndex(visibleIndex)];
-        if (!target) return;
+        if (!target || loadedFullSrcs.has(target.fullSrc)) return;
         const preloader = new Image();
+        preloader.onload = () => {
+          loadedFullSrcs.add(target.fullSrc);
+        };
         preloader.src = target.fullSrc;
       }
 
@@ -540,13 +751,42 @@ const lightboxPayload = photos.map((p, index) => ({
         if (!photo) return;
 
         imgEl.style.backgroundColor = photo.prominentColor;
-        imgEl.src = photo.fullSrc;
         imgEl.alt = photo.alt;
         imgEl.width = photo.width;
         imgEl.height = photo.height;
 
+        if (loadedFullSrcs.has(photo.fullSrc)) {
+          imgEl.src = photo.fullSrc;
+        } else {
+          const cardImg = cardImgsByIndex.get(photo.index);
+          const previewSrc =
+            cardImg?.complete && cardImg.currentSrc
+              ? cardImg.currentSrc
+              : photo.thumbSrc;
+          imgEl.src = previewSrc;
+
+          const hiRes = new Image();
+          hiRes.src = photo.fullSrc;
+          const swapToFull = () => {
+            loadedFullSrcs.add(photo.fullSrc);
+            if (visiblePhotos[activeVisibleIndex]?.fullSrc === photo.fullSrc) {
+              imgEl.src = photo.fullSrc;
+            }
+          };
+
+          if (typeof hiRes.decode === "function") {
+            hiRes.decode().then(swapToFull, () => {
+              // Fall back cleanly if decode rejects while still loading
+              hiRes.onload = swapToFull;
+            });
+          } else {
+            hiRes.onload = swapToFull;
+          }
+        }
+
         titleEl.textContent = photo.title;
         counterEl.textContent = `${activeVisibleIndex + 1} / ${visiblePhotos.length}`;
+        if (pinnedBadgeEl) pinnedBadgeEl.hidden = !photo.isPinned;
         glassLinkEl.href = photo.shareUrl;
 
         const hasMultiple = visiblePhotos.length > 1;
@@ -559,7 +799,7 @@ const lightboxPayload = photos.map((p, index) => ({
             const sep = document.createElement("span");
             sep.textContent = "·";
             sep.setAttribute("aria-hidden", "true");
-            sep.className = "text-white/30";
+            sep.className = "text-base-content/30";
             exifEl.appendChild(sep);
           }
           const span = document.createElement("span");
