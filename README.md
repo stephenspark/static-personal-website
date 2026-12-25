@@ -44,7 +44,7 @@ src/
 │   ├── LineChart.astro         # Reusable Observable Plot SVG line/area chart
 │   ├── LocationStatus.astro    # Location label, live clock, and weather toggle
 │   ├── PhotoGallery.astro      # Lens filters and row-first masonry gallery
-│   ├── PhotoLightbox.astro     # Native <dialog> lightbox with ambient prominentColor glow
+│   ├── PhotoLightbox.astro     # Native <dialog> lightbox with progressive loading
 │   ├── PhotosUnavailable.astro # Glass sync unavailable fallback state
 │   ├── ProseH2.astro           # MDX h2 component with clickable # anchor link
 │   ├── ProseH3.astro           # MDX h3 component with clickable # anchor link

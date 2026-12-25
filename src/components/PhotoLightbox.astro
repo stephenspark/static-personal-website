@@ -71,7 +71,7 @@ const { photos, profileUrl } = Astro.props;
       id="lightbox-image"
       src=""
       alt=""
-      class="relative z-[1] h-auto max-h-[75dvh] w-auto max-w-[min(88vw,68rem)] rounded-lg object-contain"
+      class="h-auto max-h-[75dvh] w-auto max-w-[min(88vw,68rem)] rounded-lg object-contain"
     />
 
     <button
@@ -173,7 +173,6 @@ const { photos, profileUrl } = Astro.props;
     function renderPhoto(visibleIndex: number): void {
       if (
         visiblePhotos.length === 0 ||
-        !dialog ||
         !imgEl ||
         !titleEl ||
         !counterEl ||
@@ -186,7 +185,6 @@ const { photos, profileUrl } = Astro.props;
       const photo = visiblePhotos[activeVisibleIndex];
       if (!photo) return;
 
-      dialog.style.setProperty("--lightbox-glow", photo.prominentColor);
       imgEl.style.backgroundColor = photo.prominentColor;
       imgEl.alt = photo.alt;
       imgEl.width = photo.width;
