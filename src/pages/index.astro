@@ -1,58 +1,15 @@
 ---
 import { Image } from "astro:assets";
 import Layout from "../layouts/Layout.astro";
-
-interface CurrentlyCard {
-  label: string;
-  title: string;
-  detail: string;
-  href?: string;
-}
-
-const currentlyItems: CurrentlyCard[] = [
-  {
-    label: "Stack",
-    title: "Astro, SvelteKit, Bun",
-    detail: "Also exploring Elysia & Drizzle",
-  },
-  {
-    label: "Camera Kit",
-    title: "Fujifilm X-S20",
-    detail: "Sigma 23mm & 56mm f/1.4",
-    href: "/photos",
-  },
-  {
-    label: "Languages",
-    title: "Japanese & Korean",
-    detail: "Learning 日本語 · Relearning 한국어",
-  },
-  {
-    label: "Climbing",
-    title: "Indoor Bouldering",
-    detail: "V4, working on V5",
-  },
-  {
-    label: "Travel",
-    title: "Up Next",
-    detail: "Italy & Japan",
-  },
-  {
-    label: "Basketball",
-    title: "Houston Rockets",
-    detail: "Catching games all season",
-  },
-];
 ---
 
 <Layout>
   <main
-    class="flex-1 w-full max-w-2xl mx-auto px-6 py-12 sm:py-16 flex flex-col justify-center"
+    class="flex-1 w-full max-w-xl mx-auto px-6 py-16 sm:py-20 flex flex-col justify-center"
   >
     <div class="animate-fade-up">
       <!-- Editorial Intro Header -->
-      <div
-        class="flex flex-col sm:flex-row sm:items-center gap-5 mb-8"
-      >
+      <div class="flex flex-col sm:flex-row sm:items-center gap-5 mb-8">
         <div class="avatar shrink-0">
           <div
             class="w-20 h-20 rounded-full ring-1 ring-base-content/15 bg-base-200"
@@ -78,11 +35,10 @@ const currentlyItems: CurrentlyCard[] = [
             <span>Senior Software Engineer</span>
             <span aria-hidden="true" class="text-base-content/25">&middot;</span>
             <span>Seattle, WA</span>
-            <span
-              id="seattle-time-wrap"
-              class="hidden items-center gap-2"
-            >
-              <span aria-hidden="true" class="text-base-content/25">&middot;</span>
+            <span id="seattle-time-wrap" class="hidden items-center gap-2">
+              <span aria-hidden="true" class="text-base-content/25"
+                >&middot;</span
+              >
               <time id="seattle-time" class="text-base-content/65"></time>
             </span>
           </p>
@@ -91,7 +47,7 @@ const currentlyItems: CurrentlyCard[] = [
 
       <!-- Bio -->
       <div
-        class="space-y-4 text-[15px] sm:text-base text-base-content/75 leading-relaxed mb-7"
+        class="space-y-4 text-[15px] sm:text-base text-base-content/75 leading-relaxed mb-8"
       >
         <p>
           Hello! I'm a remote software engineer at <a
@@ -117,7 +73,7 @@ const currentlyItems: CurrentlyCard[] = [
       </div>
 
       <!-- Primary Links -->
-      <div class="flex flex-wrap items-center gap-2 mb-12">
+      <div class="flex flex-wrap items-center gap-2">
         <a
           href="/photos"
           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-primary/14 text-primary hover:bg-primary/22 transition-colors"
@@ -215,73 +171,6 @@ const currentlyItems: CurrentlyCard[] = [
           </svg>
         </a>
       </div>
-
-      <!-- Currently Bento -->
-      <section aria-labelledby="currently-heading" class="pt-8 border-t border-base-content/8">
-        <h2
-          id="currently-heading"
-          class="font-mono text-[11px] uppercase tracking-[0.14em] text-base-content/45 mb-4"
-        >
-          Currently
-        </h2>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {
-            currentlyItems.map((item) =>
-              item.href ? (
-                <a
-                  href={item.href}
-                  class="group flex flex-col justify-between rounded-xl bg-base-200/75 border border-base-content/8 p-4 hover:border-primary/40 hover:bg-base-200 transition-colors"
-                >
-                  <div class="flex items-center justify-between gap-2 mb-2">
-                    <span class="font-mono text-[11px] uppercase tracking-wider text-base-content/45">
-                      {item.label}
-                    </span>
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      class="text-base-content/35 group-hover:text-primary group-hover:translate-x-0.5 transition-all"
-                      aria-hidden="true"
-                    >
-                      <path d="M5 12h14"></path>
-                      <path d="m12 5 7 7-7 7"></path>
-                    </svg>
-                  </div>
-                  <div>
-                    <p class="text-sm font-semibold text-base-content leading-snug">
-                      {item.title}
-                    </p>
-                    <p class="text-xs text-base-content/60 mt-1 leading-relaxed">
-                      {item.detail}
-                    </p>
-                  </div>
-                </a>
-              ) : (
-                <div class="flex flex-col justify-between rounded-xl bg-base-200/60 border border-base-content/8 p-4">
-                  <span class="font-mono text-[11px] uppercase tracking-wider text-base-content/45 mb-2">
-                    {item.label}
-                  </span>
-                  <div>
-                    <p class="text-sm font-semibold text-base-content leading-snug">
-                      {item.title}
-                    </p>
-                    <p class="text-xs text-base-content/60 mt-1 leading-relaxed">
-                      {item.detail}
-                    </p>
-                  </div>
-                </div>
-              ),
-            )
-          }
-        </div>
-      </section>
     </div>
   </main>
 
