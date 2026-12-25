@@ -187,6 +187,10 @@ overrides:
   domutils: ^4.1.2
   postcss-selector-parser: ^6.1.6
 
+patchedDependencies:
+  '@vercel/analytics@2.0.1': e06a9adbe88619871879094bde9f459aa59e34ed582c7c6b892199e92309b485
+  '@vercel/speed-insights@2.1.1': 3824e5813c05c5effccab41901d44807e593a634d77f37c727a588cc84b274bd
+
 importers:
 
   .:
@@ -208,10 +212,10 @@ importers:
         version: 0.6.19
       '@vercel/analytics':
         specifier: ^2.0.1
-        version: 2.0.1
+        version: 2.0.1(patch_hash=e06a9adbe88619871879094bde9f459aa59e34ed582c7c6b892199e92309b485)
       '@vercel/speed-insights':
         specifier: ^2.1.1
-        version: 2.1.1
+        version: 2.1.1(patch_hash=3824e5813c05c5effccab41901d44807e593a634d77f37c727a588cc84b274bd)
       astro:
         specifier: ^7.5.3
         version: 7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
@@ -3808,9 +3812,9 @@ snapshots:
 
   '@ungap/structured-clone@1.3.1': {}
 
-  '@vercel/analytics@2.0.1': {}
+  '@vercel/analytics@2.0.1(patch_hash=e06a9adbe88619871879094bde9f459aa59e34ed582c7c6b892199e92309b485)': {}
 
-  '@vercel/speed-insights@2.1.1': {}
+  '@vercel/speed-insights@2.1.1(patch_hash=3824e5813c05c5effccab41901d44807e593a634d77f37c727a588cc84b274bd)': {}
 
   '@vitest/mocker@5.1.2(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:

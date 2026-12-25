@@ -1,0 +1,7 @@
+diff --git a/dist/astro/component.ts b/dist/astro/component.ts
+index 05513b7a4c2dcb819e290ae8c8b6741d89914198..cdc287860f68afc28051a435836afe7f9f22fe06 100644
+--- a/dist/astro/component.ts
++++ b/dist/astro/component.ts
+@@ -1,2 +1 @@
+-// @ts-expect-error typescript doesn't handle ./index.astro properly, but it's needed to generate types
+ export { default } from './index.astro';
