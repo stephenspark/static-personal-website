@@ -6,6 +6,7 @@ tags:
   - bouldering
 ---
 
+import BarChart from "../../components/BarChart.astro";
 import LineChart from "../../components/LineChart.astro";
 
 I’ve always been a heavy gatekeeper of what qualifies as a sport and have scoffed (and continue to scoff) at sports like pickleball and whatever random thing they add to the Olympics. I played basketball for most of my life, but had to put the hobby down after a few bad concussions.
@@ -57,9 +58,65 @@ A few things poured gasoline on this:
 - **Mainstream hype.** Between _Free Solo_ winning an Oscar in 2018 (which coincided with a then-record 50 new gym openings) and sport climbing making its Olympic debut in Tokyo in 2021—followed by Paris 2024 and LA 2028 on deck—climbing stopped being a weird subculture and became a normal thing people try on a Friday night.
 - **Private equity discovered plastic rocks.** You can’t get exact PE dollar totals since the chains are private, but the global climbing gym market is now estimated around $3.6B–$3.9B and growing close to 9% a year. The old mom-and-pop caves are getting rolled up into mega-chains: **Movement** (the merger of Earth Treks, Planet Granite, and Movement) and **Bouldering Project** (which literally started here in Seattle and has since expanded nationwide, buying up places like Oso and former Brooklyn Boulders locations).
 
+<BarChart
+  title="Bouldering’s Share of New U.S. Climbing Gym Openings"
+  badge="73% record high"
+  categoryLabel="Year"
+  valueLabel="Bouldering Share"
+  valueSuffix="%"
+  xMax={100}
+  referenceLine={{ value: 50, label: "50% majority" }}
+  caption="Share of newly opened U.S. climbing gyms focused on bouldering. ~95% of all U.S. bouldering gyms opened in the last 15 years."
+  sourceLabel="Climbing Business Journal, Gyms & Trends"
+  sourceUrl="https://climbingbusinessjournal.com/gyms-and-trends-2025/"
+  data={[
+    { label: "2018", value: 48, valueLabel: "~48%", note: "Nearly half of 50 new openings" },
+    { label: "2020", value: 51, valueLabel: ">50%", note: "First year bouldering crossed half of new builds" },
+    { label: "2024", value: 73, valueLabel: "73%", highlight: true, note: "All-time calendar-year high" },
+    { label: "2025", value: 73, valueLabel: "73%", highlight: true, note: "Tied record high for bouldering builds" },
+  ]}
+/>
+
+<BarChart
+  title="Largest U.S. Climbing Gym Chains"
+  badge="Consolidation"
+  categoryLabel="Chain"
+  valueLabel="Locations"
+  valueSuffix=" gyms"
+  xMax={40}
+  caption="Approximate active U.S. locations across major multi-facility climbing networks (Seattle-born Bouldering Project highlighted)."
+  sourceLabel="Climbing Business Journal"
+  sourceUrl="https://climbingbusinessjournal.com/gyms-and-trends-2025/"
+  data={[
+    { label: "Movement", value: 34, note: "PE-backed roll-up (Earth Treks + Planet Granite + Movement + Summit)" },
+    { label: "Central Rock Gym", value: 29, valueLabel: "29+", note: "East Coast & South — mostly organic builds + Stone Summit" },
+    { label: "Touchstone", value: 18, valueLabel: "18+", note: "California heavyweight (Bay Area, LA, San Diego)" },
+    { label: "Bouldering Project", value: 13, highlight: true, note: "Started in Seattle; expanded nationwide (incl. Oso & former BKB gyms)" },
+  ]}
+/>
+
 ## The “Equinox With Plastic” Era
 
 The wild part is what a modern climbing gym actually looks like now. Half of these new builds aren’t even really _just_ climbing gyms anymore—they’re full-blown lifestyle clubs with saunas, coworking tables, legit weight rooms, yoga studios, and $100+ monthly memberships.
+
+<BarChart
+  title="Seattle Monthly Gym Memberships: Plastic Rocks vs. Regular Gyms"
+  badge="Climbing gyms highlighted"
+  categoryLabel="Gym"
+  valueLabel="Monthly Rate"
+  valuePrefix="$"
+  valueSuffix="/mo"
+  xMax={280}
+  caption="Standard single-adult recurring monthly rates in Seattle (excluding one-time sign-up/annual fees and tax)."
+  data={[
+    { label: "Planet Fitness", value: 15, note: "Classic single-club (+ $49/yr annual fee)" },
+    { label: "LA Fitness", value: 35, note: "Standard single-club (+ annual fee)" },
+    { label: "Edgeworks", value: 86, highlight: true, note: "All 4 Puget Sound gyms (ropes, bouldering, yoga)" },
+    { label: "Vertical World", value: 92, highlight: true, note: "America’s first climbing gym (all-access + yoga)" },
+    { label: "Bouldering Project", value: 105, highlight: true, note: "All Seattle SBP locations + saunas, yoga & fitness" },
+    { label: "Equinox (Rainier Sq)", value: 250, valueLabel: "~$250/mo", note: "Single-club luxury fitness downtown" },
+  ]}
+/>
 
 There’s definitely some friction that comes with all that money, though. Membership prices keep creeping up, gym staff have started unionizing across big chains like Movement and Touchstone, and CBJ’s 2025 survey showed that even as big operators keep building, **73% of gym owners** said operating costs and the economy made margins a lot tighter. The easy post-pandemic boom is basically over—now it’s a scale game.
 

@@ -30,6 +30,7 @@ Built with [Astro](https://astro.build), [Tailwind CSS v4](https://tailwindcss.c
 ```
 src/
 ├── components/
+│   ├── BarChart.astro          # Reusable Observable Plot SVG horizontal bar chart
 │   ├── Icon.astro              # Shared inline SVG UI icons
 │   ├── LineChart.astro         # Reusable Observable Plot SVG line/area chart
 │   ├── LocationStatus.astro    # Location label, live clock, and weather toggle
