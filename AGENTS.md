@@ -35,7 +35,7 @@ Fully static Astro 7 site deployed to Vercel (no SSR):
 ## Styling & Theming
 
 - **Tailwind CSS v4 + DaisyUI v5**: Integrated via `@tailwindcss/vite` in `astro.config.mjs`. `src/styles/global.css` uses CSS-first configuration (`@import "tailwindcss"`, `@plugin "@tailwindcss/typography"`, `@plugin "daisyui"`, `@theme inline`). Do not add a legacy `tailwind.config.mjs`.
-- **Palettes & Toggle**: Two custom OKLCH palettes in `src/styles/global.css` — Zinc Dark with Amber accent (`dark`, default) and Warm Light (`silk`). Active theme is applied via `data-theme` and `.dark` on `<html>`, persisted to `localStorage` under `theme`, restored inline in `<head>` to prevent FOUC, and switched via the sun/moon toggle in `src/layouts/Layout.astro`.
+- **Palettes & Toggles**: Two custom OKLCH palettes in `src/styles/global.css` — Zinc Dark with Amber accent (`dark`, default) and Warm Light (`silk`), plus high-contrast overrides for both themes (`data-contrast="high"` and `@media (prefers-contrast: more)`) and `@media (forced-colors: active)` support. Active theme (`theme`) and contrast override (`contrast`) are persisted to `localStorage`, restored inline in `<head>` to prevent FOUC, synced across tabs, and switched via adjacent icon toggles in `src/layouts/Layout.astro`.
 - **View Transitions & Lightbox**: Pure CSS cross-document view transitions (`@view-transition { navigation: auto; }`, respecting `prefers-reduced-motion`). The `/photos` lightbox uses a native `<dialog id="photo-lightbox" closedby="any">` with CSS top-layer entry/exit animations (`@starting-style` + `transition-behavior: allow-discrete`), Safari fallbacks, EXIF display, adjacent-photo preloading, and keyboard navigation (`ArrowLeft` / `ArrowRight` / `Esc`).
 
 ## Analytics, Testing & CI
