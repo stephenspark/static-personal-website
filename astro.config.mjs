@@ -1,4 +1,5 @@
 import { defineConfig, fontProviders } from "astro/config";
+import { napiImageService } from "@astrojs/image-napi";
 
 import tailwindcss from "@tailwindcss/vite";
 
@@ -21,6 +22,7 @@ export default defineConfig({
     },
   ],
   image: {
+    service: napiImageService(),
     domains: [
       "stephen-park-personal-website-public.s3.amazonaws.com",
       "cdn.glass.photo",
@@ -28,5 +30,11 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss()],
+    build: {
+      // Prevent Vite 8 / Rolldown from attempting to bundle @napi-rs/image's native .node binary
+      rolldownOptions: {
+        external: ["@napi-rs/image", /^@napi-rs\/image-/],
+      },
+    },
   },
 });

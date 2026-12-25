@@ -17,7 +17,7 @@ There is no separate lint script — `pnpm build` runs `astro check` for TypeScr
 ## Toolchain
 
 - **Runtime & Package Manager**: Node `^26.15.1` and pnpm `12.30.1`, pinned via `packageManager` and `devEngines` (`onFail: "download"`) in `package.json`.
-- **Workspace Config**: `pnpm-workspace.yaml` configures `allowBuilds` (`sharp: true`) and targeted `overrides` for transitive dependencies (`@emnapi/runtime` for `@astrojs/check` compatibility, plus security overrides for `css-select`, `css-what`, `domutils`, and `postcss-selector-parser`).
+- **Workspace Config**: `pnpm-workspace.yaml` configures targeted `overrides` for transitive dependencies (`@emnapi/runtime` for `@astrojs/check` compatibility, plus security overrides for `css-select`, `css-what`, `domutils`, and `postcss-selector-parser`).
 
 ## Architecture
 
@@ -27,7 +27,7 @@ Fully static two-page Astro 7 site deployed to Vercel (no SSR):
 - **`/photos` (`src/pages/photos.astro`)**: Masonry photography gallery displaying pinned favorites synced at build time from Glass (`https://glass.photo/stephen-park`).
 - **Shared Layout (`src/layouts/Layout.astro`)**: Sticky header navigation, theme toggle, font preloads, Open Graph metadata, analytics, and footer.
 - **Glass Build-Time Loader (`src/lib/glass.ts`)**: Parses `__NEXT_DATA__` from the Glass profile HTML at build time (`getPinnedGlassPhotos()`), normalizing EXIF metadata and falling back to the checked-in snapshot `src/data/pinned-photos-fallback.json` if Glass is unreachable or its payload changes.
-- **Images**: Astro's built-in image optimization (`<Image />` and `getImage()`) processes remote images from the domains allowlisted in `astro.config.mjs` (`stephen-park-personal-website-public.s3.amazonaws.com` and `cdn.glass.photo`). Gallery photos generate 900px WebP thumbnails and 1800px WebP lightbox assets at build time.
+- **Images**: Astro's image optimization (`<Image />` and `getImage()`), powered by the Rust-based `@astrojs/image-napi` service (`napiImageService()`), processes remote images from the domains allowlisted in `astro.config.mjs` (`stephen-park-personal-website-public.s3.amazonaws.com` and `cdn.glass.photo`). Gallery photos generate 900px WebP thumbnails and 1800px WebP lightbox assets at build time.
 - **Fonts**: Astro's built-in Fonts API in `astro.config.mjs` (`fontProviders.google()`) provides `Plus Jakarta Sans` (`--font-sans-face`) and `JetBrains Mono` (`--font-mono-face`), preloaded via `<Font />` in `src/layouts/Layout.astro` and mapped in `src/styles/global.css`.
 
 ## Styling & Theming
