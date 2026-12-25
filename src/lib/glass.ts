@@ -56,7 +56,7 @@ interface GlassNextData {
 }
 
 export const GLASS_PROFILE_URL = "https://glass.photo/stephen-park";
-export const DEFAULT_LATEST_PHOTO_COUNT = 6;
+export const DEFAULT_LATEST_PHOTO_COUNT = 12;
 
 function parseTimestamp(value?: string): number | null {
   if (!value) return null;

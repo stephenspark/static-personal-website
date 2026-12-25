@@ -79,20 +79,20 @@ describe("selectGalleryPhotos", () => {
     expect(result.map((p) => p.isPinned)).toEqual([true, true, false, false]);
   });
 
-  it("uses DEFAULT_LATEST_PHOTO_COUNT (6) when latestCount is omitted", () => {
+  it("uses DEFAULT_LATEST_PHOTO_COUNT (12) when latestCount is omitted", () => {
     const posts: RawGlassPost[] = [
       ...Array.from({ length: 9 }, (_, i) =>
         makePost(`p-${i + 1}`, { is_pinned: true }),
       ),
-      ...Array.from({ length: 10 }, (_, i) =>
+      ...Array.from({ length: 16 }, (_, i) =>
         makePost(`l-${i + 1}`, { is_pinned: false }),
       ),
     ];
 
     const result = selectGalleryPhotos(posts);
 
-    expect(DEFAULT_LATEST_PHOTO_COUNT).toBe(6);
-    expect(result).toHaveLength(15);
+    expect(DEFAULT_LATEST_PHOTO_COUNT).toBe(12);
+    expect(result).toHaveLength(21);
     expect(result.slice(0, 9).every((p) => p.isPinned)).toBe(true);
     expect(result.slice(9).every((p) => !p.isPinned)).toBe(true);
     expect(result.slice(9).map((p) => p.id)).toEqual([
@@ -102,6 +102,12 @@ describe("selectGalleryPhotos", () => {
       "l-4",
       "l-5",
       "l-6",
+      "l-7",
+      "l-8",
+      "l-9",
+      "l-10",
+      "l-11",
+      "l-12",
     ]);
   });
 
