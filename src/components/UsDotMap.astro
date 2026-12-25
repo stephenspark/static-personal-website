@@ -1,4 +1,6 @@
 ---
+import { serializeJsonForScript } from "../lib/json";
+
 export type UsMapPointTuple = readonly (string | number)[];
 
 interface Props {
@@ -71,15 +73,11 @@ const {
   <script
     type="application/json"
     data-map-points
-    set:html={JSON.stringify(points)}
+    set:html={serializeJsonForScript(points)}
   />
 </figure>
 
 <script>
-  import * as Plot from "@observablehq/plot";
-  import * as topojson from "topojson-client";
-  import usAtlas from "us-atlas/states-10m.json";
-
   type RawPoint = [number, number, string, string?];
 
   interface MapPoint {
@@ -89,16 +87,31 @@ const {
     place: string;
   }
 
-  type UsTopology = Parameters<typeof topojson.feature>[0];
-  type UsObject = Parameters<typeof topojson.feature>[1];
+  async function loadMapDeps() {
+    const [Plot, topojson, atlasModule] = await Promise.all([
+      import("@observablehq/plot"),
+      import("topojson-client"),
+      import("us-atlas/states-10m.json"),
+    ]);
 
-  const topology = usAtlas as unknown as UsTopology & {
-    objects: { states: UsObject; nation: UsObject };
-  };
-  const states = topojson.feature(topology, topology.objects.states);
-  const nation = topojson.feature(topology, topology.objects.nation);
+    type UsTopology = Parameters<typeof topojson.feature>[0];
+    type UsObject = Parameters<typeof topojson.feature>[1];
 
-  function mountUsDotMap(figure: HTMLElement): void {
+    const topology = atlasModule.default as unknown as UsTopology & {
+      objects: { states: UsObject; nation: UsObject };
+    };
+
+    return {
+      Plot,
+      states: topojson.feature(topology, topology.objects.states),
+      nation: topojson.feature(topology, topology.objects.nation),
+    };
+  }
+
+  let mapDepsPromise: ReturnType<typeof loadMapDeps> | undefined;
+  const getMapDeps = () => (mapDepsPromise ??= loadMapDeps());
+
+  async function mountUsDotMap(figure: HTMLElement): Promise<void> {
     const mount = figure.querySelector<HTMLElement>("[data-map-mount]");
     const dataEl = figure.querySelector<HTMLScriptElement>(
       "script[data-map-points]",
@@ -113,6 +126,8 @@ const {
       place,
     }));
     if (points.length === 0) return;
+
+    const { Plot, states, nation } = await getMapDeps();
 
     let lastWidth = 0;
 
@@ -214,9 +229,25 @@ const {
     }
   }
 
-  for (const figure of document.querySelectorAll<HTMLElement>(
-    "[data-us-dot-map]",
-  )) {
-    mountUsDotMap(figure);
+  const maps = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-us-dot-map]"),
+  );
+  if (maps.length > 0) {
+    if (typeof IntersectionObserver !== "undefined") {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const target = entry.target as HTMLElement;
+            io.unobserve(target);
+            void mountUsDotMap(target);
+          }
+        },
+        { rootMargin: "250px 0px" },
+      );
+      for (const figure of maps) io.observe(figure);
+    } else {
+      for (const figure of maps) void mountUsDotMap(figure);
+    }
   }
 </script>

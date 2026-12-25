@@ -1,5 +1,6 @@
 ---
 import type { LightboxPhoto } from "../lib/glass";
+import { serializeJsonForScript } from "../lib/json";
 import Icon from "./Icon.astro";
 
 interface Props {
@@ -30,11 +31,11 @@ const { photos, profileUrl } = Astro.props;
         <Icon name="pin" size={10} />
         Pinned
       </span>
-      <h1
+      <h2
         id="lightbox-title"
         class="text-sm font-medium text-base-content truncate"
       >
-      </h1>
+      </h2>
     </div>
 
     <div class="flex items-center gap-1 shrink-0">
@@ -100,7 +101,7 @@ const { photos, profileUrl } = Astro.props;
 <script
   id="photos-data"
   type="application/json"
-  set:html={JSON.stringify(photos)}
+  set:html={serializeJsonForScript(photos)}
 />
 
 <script>

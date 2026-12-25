@@ -1,4 +1,6 @@
 ---
+import { serializeJsonForScript } from "../lib/json";
+
 export interface LineChartPoint {
   x: number;
   y: number;
@@ -114,12 +116,16 @@ const chartPayload = {
   <script
     type="application/json"
     data-chart-config
-    set:html={JSON.stringify(chartPayload)}
+    set:html={serializeJsonForScript(chartPayload)}
   />
 </figure>
 
 <script>
-  import * as Plot from "@observablehq/plot";
+  type PlotModule = typeof import("@observablehq/plot");
+
+  let plotPromise: Promise<PlotModule> | undefined;
+  const loadPlot = (): Promise<PlotModule> =>
+    (plotPromise ??= import("@observablehq/plot"));
 
   interface Point {
     x: number;
@@ -141,7 +147,7 @@ const chartPayload = {
     markers?: Marker[];
   }
 
-  function mountLineChart(figure: HTMLElement): void {
+  async function mountLineChart(figure: HTMLElement): Promise<void> {
     const mount = figure.querySelector<HTMLElement>("[data-chart-mount]");
     const configEl = figure.querySelector<HTMLScriptElement>(
       "script[data-chart-config]",
@@ -151,6 +157,8 @@ const chartPayload = {
     const config = JSON.parse(configEl.textContent || "{}") as ChartConfig;
     const data = config.data ?? [];
     if (data.length === 0) return;
+
+    const Plot = await loadPlot();
 
     const markers = config.markers ?? [];
     const maxDataY = Math.max(...data.map((d) => d.y));
@@ -289,9 +297,25 @@ const chartPayload = {
     }
   }
 
-  for (const figure of document.querySelectorAll<HTMLElement>(
-    "[data-line-chart]",
-  )) {
-    mountLineChart(figure);
+  const lineCharts = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-line-chart]"),
+  );
+  if (lineCharts.length > 0) {
+    if (typeof IntersectionObserver !== "undefined") {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const target = entry.target as HTMLElement;
+            io.unobserve(target);
+            void mountLineChart(target);
+          }
+        },
+        { rootMargin: "250px 0px" },
+      );
+      for (const figure of lineCharts) io.observe(figure);
+    } else {
+      for (const figure of lineCharts) void mountLineChart(figure);
+    }
   }
 </script>

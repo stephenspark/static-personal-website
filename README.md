@@ -8,7 +8,7 @@ Built with [Astro](https://astro.build), [Tailwind CSS v4](https://tailwindcss.c
 
 | Layer | Technology |
 | :---- | :--------- |
-| Framework | Astro 7 + MDX |
+| Framework | Astro 7 + MDX + Sitemap |
 | Styling | Tailwind CSS v4 + DaisyUI v5 + `@tailwindcss/typography` |
 | Data Viz | Observable Plot + `us-atlas` / `topojson-client` |
 | Analytics | Vercel Analytics + Speed Insights |
@@ -49,6 +49,7 @@ src/
 ├── lib/
 │   ├── glass.ts                # Build-time Glass profile photo loader
 │   ├── journal.ts              # Journal sorting, date, and reading-time helpers
+│   ├── json.ts                 # Safe JSON serializer for embedded script tags
 │   └── weather.ts              # Client-side Open-Meteo weather helper
 ├── pages/
 │   ├── journal/
@@ -56,7 +57,8 @@ src/
 │   │   └── [slug].astro        # Journal entry page
 │   ├── 404.astro               # Custom 404 page
 │   ├── index.astro             # Homepage
-│   └── photos.astro            # Photography gallery
+│   ├── photos.astro            # Photography gallery
+│   └── robots.txt.ts           # Dynamic robots.txt referencing sitemap-index.xml
 ├── content.config.ts           # Astro Content Collections schema
 └── styles/
     └── global.css              # Tailwind + DaisyUI config, animations
@@ -66,9 +68,11 @@ tests/
 ├── build.test.ts               # End-to-end production build check
 ├── glass.test.ts               # Glass profile parser and EXIF helpers
 ├── journal.test.ts             # Journal filtering, UTC dates, reading time
+├── json.test.ts                # Safe JSON script serialization checks
 ├── vercel-config.test.ts       # Security headers and CSP verification
 └── weather.test.ts             # Open-Meteo client and WMO code mapping
 .github/workflows/
+├── ci.yml                      # Push/PR type-check, Vitest, and build verification
 ├── codeql.yml                  # Weekly + push/PR CodeQL analysis
 └── rebuild-photos.yml          # Daily Vercel deploy hook for Glass photo sync
 vercel.json                     # Security headers and enforced CSP

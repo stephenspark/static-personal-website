@@ -1,4 +1,6 @@
 ---
+import { serializeJsonForScript } from "../lib/json";
+
 export interface BarChartItem {
   label: string;
   value: number;
@@ -117,12 +119,16 @@ const chartPayload = {
   <script
     type="application/json"
     data-chart-config
-    set:html={JSON.stringify(chartPayload)}
+    set:html={serializeJsonForScript(chartPayload)}
   />
 </figure>
 
 <script>
-  import * as Plot from "@observablehq/plot";
+  type PlotModule = typeof import("@observablehq/plot");
+
+  let plotPromise: Promise<PlotModule> | undefined;
+  const loadPlot = (): Promise<PlotModule> =>
+    (plotPromise ??= import("@observablehq/plot"));
 
   interface BarItem {
     label: string;
@@ -145,7 +151,7 @@ const chartPayload = {
     data: BarItem[];
   }
 
-  function mountBarChart(figure: HTMLElement): void {
+  async function mountBarChart(figure: HTMLElement): Promise<void> {
     const mount = figure.querySelector<HTMLElement>("[data-chart-mount]");
     const configEl = figure.querySelector<HTMLScriptElement>(
       "script[data-chart-config]",
@@ -155,6 +161,8 @@ const chartPayload = {
     const config = JSON.parse(configEl.textContent || "{}") as BarChartConfig;
     const data = config.data ?? [];
     if (data.length === 0) return;
+
+    const Plot = await loadPlot();
 
     const prefix = config.valuePrefix ?? "";
     const suffix = config.valueSuffix ?? "";
@@ -293,9 +301,25 @@ const chartPayload = {
     }
   }
 
-  for (const figure of document.querySelectorAll<HTMLElement>(
-    "[data-bar-chart]",
-  )) {
-    mountBarChart(figure);
+  const barCharts = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-bar-chart]"),
+  );
+  if (barCharts.length > 0) {
+    if (typeof IntersectionObserver !== "undefined") {
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const target = entry.target as HTMLElement;
+            io.unobserve(target);
+            void mountBarChart(target);
+          }
+        },
+        { rootMargin: "250px 0px" },
+      );
+      for (const figure of barCharts) io.observe(figure);
+    } else {
+      for (const figure of barCharts) void mountBarChart(figure);
+    }
   }
 </script>
