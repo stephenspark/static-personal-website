@@ -9,14 +9,17 @@ import "../styles/global.css";
 interface Props {
   title?: string;
   description?: string;
+  ogType?: "website" | "article";
 }
 
 const {
   title = "Stephen Park",
   description = "Senior Software Engineer based in Seattle, WA. Personal website and photography portfolio.",
+  ogType = "website",
 } = Astro.props;
 
 const pageTitle = title === "Stephen Park" ? title : `${title} | Stephen Park`;
+const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
 const pathname = Astro.url.pathname;
 const isHome = pathname === "/";
 const isPhotos = pathname === "/photos" || pathname === "/photos/";
@@ -25,7 +28,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
 ---
 
 <!doctype html>
-<html data-theme="dark" lang="en" class="overflow-y-scroll dark">
+<html data-theme="dark" lang="en" class="overflow-y-scroll">
   <head>
     <meta charset="UTF-8" />
     <meta name="color-scheme" content="light dark" />
@@ -33,26 +36,23 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
     <meta name="description" content={description} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={canonicalURL} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="generator" content={Astro.generator} />
     <title>{pageTitle}</title>
     <Font cssVariable="--font-sans-face" preload />
     <Font cssVariable="--font-mono-face" preload />
-    <SpeedInsights />
-    <Analytics />
     <!-- Open Graph -->
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonicalURL} />
     <!-- Restore theme & contrast before render to prevent flash -->
     <script is:inline>
       try {
         const savedTheme = localStorage.getItem("theme");
         if (savedTheme === "silk" || savedTheme === "dark") {
           document.documentElement.setAttribute("data-theme", savedTheme);
-          document.documentElement.classList.toggle(
-            "dark",
-            savedTheme === "dark",
-          );
           const themeMeta = document.querySelector('meta[name="theme-color"]');
           if (themeMeta) {
             themeMeta.setAttribute(
@@ -162,10 +162,12 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
         </p>
       </aside>
     </footer>
-    <script is:inline>
+    <script>
       const root = document.documentElement;
-      const themeMeta = document.querySelector('meta[name="theme-color"]');
-      const syncThemeColor = (theme) => {
+      const themeMeta = document.querySelector<HTMLMetaElement>(
+        'meta[name="theme-color"]',
+      );
+      const syncThemeColor = (theme: string): void => {
         if (themeMeta) {
           themeMeta.setAttribute(
             "content",
@@ -173,14 +175,15 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
           );
         }
       };
-      const toggle = document.getElementById("theme-toggle");
+      const toggle = document.getElementById(
+        "theme-toggle",
+      ) as HTMLInputElement | null;
       if (toggle) {
         toggle.checked = root.getAttribute("data-theme") === "silk";
 
         toggle.addEventListener("change", () => {
           const next = toggle.checked ? "silk" : "dark";
           root.setAttribute("data-theme", next);
-          root.classList.toggle("dark", next === "dark");
           syncThemeColor(next);
           try {
             localStorage.setItem("theme", next);
@@ -188,17 +191,19 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
         });
       }
 
-      const contrastToggle = document.getElementById("contrast-toggle");
+      const contrastToggle = document.getElementById(
+        "contrast-toggle",
+      ) as HTMLButtonElement | null;
       const contrastMedia = window.matchMedia("(prefers-contrast: more)");
 
-      const isHighContrastActive = () => {
+      const isHighContrastActive = (): boolean => {
         const attr = root.getAttribute("data-contrast");
         if (attr === "high") return true;
         if (attr === "normal") return false;
         return contrastMedia.matches;
       };
 
-      const syncContrastButton = () => {
+      const syncContrastButton = (): void => {
         if (!contrastToggle) return;
         const active = isHighContrastActive();
         contrastToggle.setAttribute("aria-pressed", active ? "true" : "false");
@@ -211,8 +216,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
 
       contrastToggle?.addEventListener("click", () => {
         const next = isHighContrastActive() ? "normal" : "high";
-        const matchesSystem =
-          (next === "high") === contrastMedia.matches;
+        const matchesSystem = (next === "high") === contrastMedia.matches;
         if (matchesSystem) {
           root.removeAttribute("data-contrast");
           try {
@@ -233,7 +237,6 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
         if (event.key === "theme") {
           const next = event.newValue === "silk" ? "silk" : "dark";
           root.setAttribute("data-theme", next);
-          root.classList.toggle("dark", next === "dark");
           syncThemeColor(next);
           if (toggle) toggle.checked = next === "silk";
         } else if (event.key === "contrast") {
@@ -246,7 +249,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
         }
       });
 
-      for (const link of document.querySelectorAll(
+      for (const link of document.querySelectorAll<HTMLAnchorElement>(
         'nav[aria-label="Primary"] a[aria-current="page"]',
       )) {
         link.addEventListener("click", (event) => {
@@ -273,5 +276,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
         });
       }
     </script>
+    <SpeedInsights />
+    <Analytics />
   </body>
 </html>

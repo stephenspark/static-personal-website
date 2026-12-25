@@ -11,9 +11,10 @@ test('astro build exits with code 0', () => {
     isScript ? process.execPath : packageManager,
     isScript ? [packageManager, 'run', 'build'] : ['run', 'build'],
     {
-    encoding: 'utf-8',
-    stdio: 'pipe',
-    timeout: 120000 // Allow headroom for cold remote Glass image builds
+      encoding: 'utf-8',
+      stdio: 'pipe',
+      timeout: 120000, // Allow headroom for cold remote Glass image builds
+      env: { ...process.env, NODE_ENV: 'production' },
     }
   );
 
