@@ -35,6 +35,8 @@ export function formatJournalDate(date: Date): string {
 export function estimateReadingMinutes(body = ""): number {
   const words = body
     .replace(/```[\s\S]*?```/g, " ")
+    .replace(/<svg\b[\s\S]*?<\/svg>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
     .replace(/[#>*_`[\]()-]/g, " ")
     .trim()
     .split(/\s+/)
