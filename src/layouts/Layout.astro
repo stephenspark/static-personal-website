@@ -29,6 +29,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
   <head>
     <meta charset="UTF-8" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0c0c0c" />
     <meta name="description" content={description} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -52,6 +53,13 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
             "dark",
             savedTheme === "dark",
           );
+          const themeMeta = document.querySelector('meta[name="theme-color"]');
+          if (themeMeta) {
+            themeMeta.setAttribute(
+              "content",
+              savedTheme === "silk" ? "#f9f6f2" : "#0c0c0c",
+            );
+          }
         }
         const savedContrast = localStorage.getItem("contrast");
         if (savedContrast === "high" || savedContrast === "normal") {
@@ -156,6 +164,15 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
     </footer>
     <script is:inline>
       const root = document.documentElement;
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      const syncThemeColor = (theme) => {
+        if (themeMeta) {
+          themeMeta.setAttribute(
+            "content",
+            theme === "silk" ? "#f9f6f2" : "#0c0c0c",
+          );
+        }
+      };
       const toggle = document.getElementById("theme-toggle");
       if (toggle) {
         toggle.checked = root.getAttribute("data-theme") === "silk";
@@ -164,6 +181,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
           const next = toggle.checked ? "silk" : "dark";
           root.setAttribute("data-theme", next);
           root.classList.toggle("dark", next === "dark");
+          syncThemeColor(next);
           try {
             localStorage.setItem("theme", next);
           } catch {}
@@ -216,6 +234,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
           const next = event.newValue === "silk" ? "silk" : "dark";
           root.setAttribute("data-theme", next);
           root.classList.toggle("dark", next === "dark");
+          syncThemeColor(next);
           if (toggle) toggle.checked = next === "silk";
         } else if (event.key === "contrast") {
           if (event.newValue === "high" || event.newValue === "normal") {

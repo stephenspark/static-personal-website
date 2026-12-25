@@ -1,7 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="8" fill="#0f172a"/>
-  <text x="16" y="22" text-anchor="middle"
-        font-family="system-ui,-apple-system,sans-serif"
-        font-weight="700" font-size="14"
-        fill="white" letter-spacing="0.5">SP</text>
+  <style>
+    .tile { fill: #141414; stroke: #2c2a27; }
+    .mark { stroke: #ebebeb; }
+    .dot  { fill: #dc9c50; }
+
+    @media (prefers-color-scheme: light) {
+      .tile { fill: #f9f6f2; stroke: #dcd5cb; }
+      .mark { stroke: #1e1a16; }
+      .dot  { fill: #a65706; }
+    }
+
+    @media (prefers-contrast: more) {
+      .tile { fill: #050505; stroke: #525252; }
+      .mark { stroke: #ffffff; }
+      .dot  { fill: #ffb93b; }
+    }
+
+    @media (prefers-color-scheme: light) and (prefers-contrast: more) {
+      .tile { fill: #ffffff; stroke: #1e1a16; }
+      .mark { stroke: #000000; }
+      .dot  { fill: #7f2600; }
+    }
+  </style>
+  <rect class="tile" x="1" y="1" width="30" height="30" rx="7.5" stroke-width="1.25" />
+  <g class="mark" fill="none" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13.6 11.7C13 10.5 11.8 10 10.3 10C8.3 10 7 11.1 7 12.6C7 14.3 8.3 15 10.5 15.6C12.7 16.2 14.2 17.1 14.2 19C14.2 20.8 12.6 22 10.3 22C8.6 22 7.4 21.4 6.8 20.3" />
+    <path d="M18.4 22V10H22.1C24.2 10 25.4 11.2 25.4 13.2C25.4 15.2 24.2 16.4 22.1 16.4H18.4" />
+  </g>
+  <circle class="dot" cx="24.2" cy="21.45" r="1.7" />
 </svg>
