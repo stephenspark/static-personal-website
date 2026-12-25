@@ -1,0 +1,301 @@
+---
+export interface BarChartItem {
+  label: string;
+  value: number;
+  valueLabel?: string;
+  note?: string;
+  highlight?: boolean;
+}
+
+export interface BarChartReference {
+  value: number;
+  label: string;
+}
+
+interface Props {
+  title: string;
+  badge?: string;
+  caption?: string;
+  sourceLabel?: string;
+  sourceUrl?: string;
+  categoryLabel?: string;
+  valueLabel?: string;
+  valuePrefix?: string;
+  valueSuffix?: string;
+  xMax?: number;
+  referenceLine?: BarChartReference;
+  data: readonly BarChartItem[];
+}
+
+const {
+  title,
+  badge,
+  caption,
+  sourceLabel,
+  sourceUrl,
+  categoryLabel = "Category",
+  valueLabel = "Value",
+  valuePrefix = "",
+  valueSuffix = "",
+  xMax,
+  referenceLine,
+  data,
+} = Astro.props;
+
+const chartPayload = {
+  valuePrefix,
+  valueSuffix,
+  xMax,
+  referenceLine,
+  data,
+};
+---
+
+<figure
+  data-bar-chart
+  class="not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
+>
+  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+    <p class="text-sm font-semibold text-base-content">{title}</p>
+    {badge && <span class="font-mono text-xs text-primary">{badge}</span>}
+  </div>
+
+  <div
+    data-chart-mount
+    aria-hidden="true"
+    class="w-full min-h-[180px] text-base-content [&_svg]:block [&_svg]:w-full [&_svg]:h-auto [&_svg]:overflow-visible"
+  >
+  </div>
+
+  <table class="sr-only">
+    <caption>{title}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{categoryLabel}</th>
+        <th scope="col">{valueLabel}</th>
+        <th scope="col">Notes</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        data.map((item) => (
+          <tr>
+            <td>{item.label}</td>
+            <td>
+              {item.valueLabel ?? `${valuePrefix}${item.value}${valueSuffix}`}
+            </td>
+            <td>{item.note ?? ""}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+
+  {
+    (caption || (sourceLabel && sourceUrl)) && (
+      <figcaption class="mt-3 font-mono text-[11px] text-base-content/50 leading-relaxed">
+        {caption && <span>{caption}</span>}
+        {caption && sourceLabel && sourceUrl && <span> </span>}
+        {sourceLabel && sourceUrl && (
+          <span>
+            Source:{" "}
+            <a
+              href={sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              class="underline underline-offset-3 decoration-base-content/30 hover:text-base-content hover:decoration-primary transition-colors"
+            >
+              {sourceLabel}
+            </a>
+            .
+          </span>
+        )}
+      </figcaption>
+    )
+  }
+
+  <script
+    type="application/json"
+    data-chart-config
+    set:html={JSON.stringify(chartPayload)}
+  />
+</figure>
+
+<script>
+  import * as Plot from "@observablehq/plot";
+
+  interface BarItem {
+    label: string;
+    value: number;
+    valueLabel?: string;
+    note?: string;
+    highlight?: boolean;
+  }
+
+  interface BarReference {
+    value: number;
+    label: string;
+  }
+
+  interface BarChartConfig {
+    valuePrefix?: string;
+    valueSuffix?: string;
+    xMax?: number;
+    referenceLine?: BarReference;
+    data: BarItem[];
+  }
+
+  function mountBarChart(figure: HTMLElement): void {
+    const mount = figure.querySelector<HTMLElement>("[data-chart-mount]");
+    const configEl = figure.querySelector<HTMLScriptElement>(
+      "script[data-chart-config]",
+    );
+    if (!mount || !configEl) return;
+
+    const config = JSON.parse(configEl.textContent || "{}") as BarChartConfig;
+    const data = config.data ?? [];
+    if (data.length === 0) return;
+
+    const prefix = config.valuePrefix ?? "";
+    const suffix = config.valueSuffix ?? "";
+    const formatValue = (item: BarItem): string =>
+      item.valueLabel ?? `${prefix}${item.value}${suffix}`;
+
+    const hasHighlights = data.some((d) => d.highlight);
+    const maxVal = Math.max(...data.map((d) => d.value));
+    const xDomainMax = config.xMax ?? Math.ceil((maxVal * 1.18) / 10) * 10;
+    const maxLabelLen = Math.max(...data.map((d) => d.label.length));
+    const maxValueLen = Math.max(...data.map((d) => formatValue(d).length));
+    const labelsInOrder = data.map((d) => d.label);
+    let lastWidth = 0;
+
+    const render = (): void => {
+      const width = Math.max(280, Math.round(mount.clientWidth || 580));
+      if (width === lastWidth) return;
+      lastWidth = width;
+
+      const isCompact = width < 440;
+      const marginLeft = Math.min(
+        isCompact ? 124 : 176,
+        Math.max(54, Math.round(maxLabelLen * 6.9 + 14)),
+      );
+      const marginRight = Math.max(46, Math.round(maxValueLen * 7.2 + 16));
+      const height = Math.max(
+        150,
+        data.length * 38 + (config.referenceLine ? 56 : 36),
+      );
+
+      const svg = Plot.plot({
+        width,
+        height,
+        marginTop: config.referenceLine ? 28 : 10,
+        marginRight,
+        marginBottom: 28,
+        marginLeft,
+        style: {
+          background: "transparent",
+          color: "var(--color-base-content)",
+          fontFamily: "var(--font-mono)",
+          fontSize: "11px",
+          overflow: "visible",
+        },
+        x: {
+          domain: [0, xDomainMax],
+          label: null,
+          ticks: isCompact ? 3 : 4,
+          tickFormat: (d: number) => `${prefix}${d}${suffix}`,
+        },
+        y: {
+          domain: labelsInOrder,
+          label: null,
+          padding: 0.28,
+        },
+        marks: [
+          Plot.gridX({
+            ticks: isCompact ? 3 : 4,
+            stroke: "var(--color-base-content)",
+            strokeOpacity: 0.12,
+            strokeDasharray: "3,4",
+          }),
+          Plot.ruleX([0], {
+            stroke: "var(--color-base-content)",
+            strokeOpacity: 0.24,
+          }),
+          ...(config.referenceLine
+            ? [
+                Plot.ruleX([config.referenceLine.value], {
+                  stroke: "var(--color-primary)",
+                  strokeOpacity: 0.5,
+                  strokeDasharray: "3,3",
+                }),
+                Plot.text([config.referenceLine], {
+                  x: "value",
+                  frameAnchor: "top",
+                  text: "label",
+                  dy: -14,
+                  fill: "var(--color-primary)",
+                  fontSize: 10.5,
+                  fontWeight: 500,
+                }),
+              ]
+            : []),
+          Plot.barX(data, {
+            x: "value",
+            y: "label",
+            rx: 4,
+            fill: (d: BarItem) =>
+              !hasHighlights || d.highlight
+                ? "var(--color-primary)"
+                : "var(--color-base-content)",
+            fillOpacity: (d: BarItem) =>
+              !hasHighlights ? 0.8 : d.highlight ? 0.85 : 0.25,
+          }),
+          Plot.text(data, {
+            x: "value",
+            y: "label",
+            text: (d: BarItem) => formatValue(d),
+            dx: 8,
+            textAnchor: "start",
+            fill: (d: BarItem) =>
+              hasHighlights && d.highlight
+                ? "var(--color-primary)"
+                : "var(--color-base-content)",
+            fontWeight: 500,
+            fontSize: 11,
+          }),
+          Plot.tip(
+            data,
+            Plot.pointerY({
+              x: "value",
+              y: "label",
+              fill: "var(--color-base-100)",
+              stroke: "var(--color-primary)",
+              strokeWidth: 1.25,
+              title: (d: BarItem) =>
+                `${d.label}: ${formatValue(d)}${d.note ? `\n${d.note}` : ""}`,
+            }),
+          ),
+        ],
+      });
+
+      mount.replaceChildren(svg);
+    };
+
+    render();
+
+    if (typeof ResizeObserver !== "undefined") {
+      let rafId = 0;
+      const observer = new ResizeObserver(() => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(render);
+      });
+      observer.observe(mount);
+    }
+  }
+
+  for (const figure of document.querySelectorAll<HTMLElement>(
+    "[data-bar-chart]",
+  )) {
+    mountBarChart(figure);
+  }
+</script>

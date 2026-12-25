@@ -1,0 +1,222 @@
+---
+export type UsMapPointTuple = readonly (string | number)[];
+
+interface Props {
+  title: string;
+  badge?: string;
+  caption?: string;
+  sourceLabel?: string;
+  sourceUrl?: string;
+  summary?: string;
+  points: readonly UsMapPointTuple[];
+}
+
+const {
+  title,
+  badge,
+  caption,
+  sourceLabel,
+  sourceUrl,
+  summary,
+  points,
+} = Astro.props;
+---
+
+<figure
+  data-us-dot-map
+  class="not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
+>
+  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+    <p class="text-sm font-semibold text-base-content">{title}</p>
+    {badge && <span class="font-mono text-xs text-primary">{badge}</span>}
+  </div>
+
+  <div
+    data-map-mount
+    aria-hidden="true"
+    class="w-full min-h-[220px] sm:min-h-[340px] text-base-content [&_svg]:block [&_svg]:w-full [&_svg]:h-auto [&_svg]:overflow-visible"
+  >
+  </div>
+
+  <p class="sr-only">
+    {
+      summary ??
+        `${title}: U.S. map showing ${points.length} plotted locations.`
+    }
+  </p>
+
+  {
+    (caption || (sourceLabel && sourceUrl)) && (
+      <figcaption class="mt-3 font-mono text-[11px] text-base-content/50 leading-relaxed">
+        {caption && <span>{caption}</span>}
+        {caption && sourceLabel && sourceUrl && <span> </span>}
+        {sourceLabel && sourceUrl && (
+          <span>
+            Source:{" "}
+            <a
+              href={sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              class="underline underline-offset-3 decoration-base-content/30 hover:text-base-content hover:decoration-primary transition-colors"
+            >
+              {sourceLabel}
+            </a>
+            .
+          </span>
+        )}
+      </figcaption>
+    )
+  }
+
+  <script
+    type="application/json"
+    data-map-points
+    set:html={JSON.stringify(points)}
+  />
+</figure>
+
+<script>
+  import * as Plot from "@observablehq/plot";
+  import * as topojson from "topojson-client";
+  import usAtlas from "us-atlas/states-10m.json";
+
+  type RawPoint = [number, number, string, string?];
+
+  interface MapPoint {
+    lon: number;
+    lat: number;
+    name: string;
+    place: string;
+  }
+
+  type UsTopology = Parameters<typeof topojson.feature>[0];
+  type UsObject = Parameters<typeof topojson.feature>[1];
+
+  const topology = usAtlas as unknown as UsTopology & {
+    objects: { states: UsObject; nation: UsObject };
+  };
+  const states = topojson.feature(topology, topology.objects.states);
+  const nation = topojson.feature(topology, topology.objects.nation);
+
+  function mountUsDotMap(figure: HTMLElement): void {
+    const mount = figure.querySelector<HTMLElement>("[data-map-mount]");
+    const dataEl = figure.querySelector<HTMLScriptElement>(
+      "script[data-map-points]",
+    );
+    if (!mount || !dataEl) return;
+
+    const raw = JSON.parse(dataEl.textContent || "[]") as RawPoint[];
+    const points: MapPoint[] = raw.map(([lon, lat, name, place = ""]) => ({
+      lon,
+      lat,
+      name,
+      place,
+    }));
+    if (points.length === 0) return;
+
+    let lastWidth = 0;
+
+    const render = (): void => {
+      const width = Math.max(280, Math.round(mount.clientWidth || 580));
+      if (width === lastWidth) return;
+      lastWidth = width;
+
+      const isCompact = width < 440;
+      const height = Math.round(width * 0.62);
+
+      const svg = Plot.plot({
+        width,
+        height,
+        projection: "albers-usa",
+        style: {
+          background: "transparent",
+          color: "var(--color-base-content)",
+          fontFamily: "var(--font-mono)",
+          fontSize: "11px",
+          overflow: "visible",
+        },
+        marks: [
+          Plot.geo(states, {
+            fill: "var(--color-base-100)",
+            fillOpacity: 0.72,
+            stroke: "var(--color-base-content)",
+            strokeOpacity: 0.2,
+            strokeWidth: 0.75,
+          }),
+          Plot.geo(nation, {
+            fill: "none",
+            stroke: "var(--color-base-content)",
+            strokeOpacity: 0.32,
+            strokeWidth: 1,
+          }),
+          // Subtle outer glow so dense metro clusters light up warmly
+          Plot.dot(points, {
+            x: "lon",
+            y: "lat",
+            r: isCompact ? 3.4 : 4.6,
+            fill: "var(--color-primary)",
+            fillOpacity: 0.18,
+            stroke: "none",
+          }),
+          // Crisp gym dots
+          Plot.dot(points, {
+            x: "lon",
+            y: "lat",
+            r: isCompact ? 1.8 : 2.3,
+            fill: "var(--color-primary)",
+            fillOpacity: 0.88,
+            stroke: "var(--color-base-100)",
+            strokeOpacity: 0.45,
+            strokeWidth: 0.5,
+          }),
+          // Active hover ring
+          Plot.dot(
+            points,
+            Plot.pointer({
+              x: "lon",
+              y: "lat",
+              maxRadius: 24,
+              r: 5.2,
+              fill: "var(--color-primary)",
+              stroke: "var(--color-base-100)",
+              strokeWidth: 2,
+            }),
+          ),
+          // Hover / tap tooltip
+          Plot.tip(
+            points,
+            Plot.pointer({
+              x: "lon",
+              y: "lat",
+              maxRadius: 24,
+              fill: "var(--color-base-100)",
+              stroke: "var(--color-primary)",
+              strokeWidth: 1.25,
+              title: (d: MapPoint) =>
+                d.place ? `${d.name}\n${d.place}` : d.name,
+            }),
+          ),
+        ],
+      });
+
+      mount.replaceChildren(svg);
+    };
+
+    render();
+
+    if (typeof ResizeObserver !== "undefined") {
+      let rafId = 0;
+      const observer = new ResizeObserver(() => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(render);
+      });
+      observer.observe(mount);
+    }
+  }
+
+  for (const figure of document.querySelectorAll<HTMLElement>(
+    "[data-us-dot-map]",
+  )) {
+    mountUsDotMap(figure);
+  }
+</script>

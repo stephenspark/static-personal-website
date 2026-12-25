@@ -1,0 +1,163 @@
+---
+title: "Why Bouldering Clicked (and Went Corporate)"
+description: "My relatively new hobby and how indoor climbing quietly grew into a private-equity-backed boom."
+pubDate: 2026-12-25
+tags:
+  - bouldering
+---
+
+import BarChart from "../../components/BarChart.astro";
+import LineChart from "../../components/LineChart.astro";
+import UsDotMap from "../../components/UsDotMap.astro";
+import usClimbingGyms from "../../data/us-climbing-gyms.json";
+
+I’ve always been a heavy gatekeeper of what qualifies as a sport and have scoffed (and continue to scoff) at sports like pickleball and whatever random thing they add to the Olympics. I played basketball for most of my life, but had to put the hobby down after a few bad concussions.
+
+Since then, I’ve switched to bouldering—something I never understood in the past, until it finally clicked for me this go-around.
+
+To be entirely reductionist, it’s literally just climbing plastic rocks in a smelly, musty indoor gym while everyone keeps to themselves or zones out, and then you leave looking like you just slammed 3 lines of coke and your hands look like you’ve been rubbing sandpaper on them. Some people will spend their entire hobby career only touching plastic inside a gym and never progress to climbing anything outdoors.
+
+I think there are several things that have kept me engaged, and over time it’s probably edged out basketball as my favorite sport.
+
+1. **The community is great.** While most people keep to themselves, I’ve never seen a (usually) more chill, supportive, and friendly community than the climbing community. They also tend to be more progressive, and minority groups and people of all genders, orientations, etc. are largely accepted here.
+2. **The problem solving is always overstated, but great.** I might have an unpopular opinion here, but I don’t work a 9-5 solving white-collar puzzles just to go solve rock climbing puzzles, so anything that requires too much mental focus and attention is not going to be worth the hassle (sorry chess, sorry reading). That’s not what climbing is, and it parallels a lot of other sports that have mental challenges to them. To progress in climbing you need to read routes, but the heuristics that form are pretty natural for me and require almost zero critical thinking. I always joke that I want to turn my brain off and go climb like a dumb ape, but I feel like I can literally do that and still pick up heuristics along the way. I feel like I’ve always had an advantage when it comes to hand-eye coordination and body control that has helped me in basketball (to some extent), and it largely applies to climbing as well. Passive learning keeps me coming back.
+3. **I think the nature of climbing is great as well.** Shooting around in basketball and trying new routes keep me engaged week to week and scratch the same itch. The feedback loop is quick, obvious, and layered. Make a tough shot after stringing together a bunch of dribbling moves? Sending a fun V4 dyno? Same itch. Fail? Figure out why and make incremental progress. For climbing (and basketball), there are betas: optimal body position, leg position, hands, etc. Optimal jump shot arc, optimal dribble height—but ultimately none of that rigidly matters. Part of the fun is doing things your way; there’s a uniqueness that makes bouldering a really fun skill sport where you can add your own flair.
+4. **Grades give you a hill-climbing objective.** It’s sort of looked down on in the community as grade chasing. Well, I’m a huge grade chaser. It’s always that carrot that gets me trying to hyperoptimize and focus on things I’m not proficient in.
+5. **Low barrier to entry.** What do you need to play basketball? A hoop and a ball. What do you need to boulder? Well, technically nothing except a wall, but in a gym you just need shoes—chalk is optional. It’s a relatively low barrier to entry compared to other sports. It’s one of my main gripes about rope climbing: you need more gear, it takes time to set up and get off, and unless you use auto-belays (which have failed and killed people before), you need a certified belayer.
+
+## Private Equity in Climbing
+
+Bouldering has grown. It caught me off guard just how massive the indoor scene has actually gotten. Turns out the “smelly, musty indoor gym” stereotype is mostly dead—or at least rapidly getting bought out by private equity.
+
+According to [_Climbing Business Journal_’s annual _Gyms and Trends_ reports](https://climbingbusinessjournal.com/gyms-and-trends-2025/), the number of commercial climbing gyms in the U.S. has nearly doubled in a single decade: from **353** in 2014 to **537** in 2020, and now sitting at **nearly 700** heading into 2026 (over 900 across North America).
+
+A few things poured gasoline on this:
+
+- **The bouldering takeover.** Rope gyms are expensive to build—you need massive warehouse ceilings, belay checks, and way more staff just to get a beginner off the ground. Bouldering gyms are basically the cheat code: shorter walls, thick pads, rent some shoes, and you’re climbing in five minutes. In both 2024 and 2025, **73% of all new U.S. climbing gyms** were bouldering-focused, and roughly 95% of the ~270 bouldering gyms in the country opened in the last 15 years.
+- **Mainstream hype.** Between _Free Solo_ winning an Oscar in 2018 (which coincided with a then-record 50 new gym openings) and sport climbing making its Olympic debut in Tokyo in 2021—followed by Paris 2024 and LA 2028 on deck—climbing stopped being a weird subculture and became a normal thing people try on a Friday night.
+- **Private equity discovered plastic rocks.** You can’t get exact PE dollar totals since the chains are private, but the global climbing gym market is now estimated around $3.6B–$3.9B and growing close to 9% a year. The old mom-and-pop caves are getting rolled up into mega-chains: **Movement** (the merger of Earth Treks, Planet Granite, and Movement) and **Bouldering Project** (which literally started here in Seattle and has since expanded nationwide, buying up places like Oso and former Brooklyn Boulders locations).
+
+<LineChart
+  title="U.S. Commercial Climbing Gyms (2014–2025)"
+  badge="~2× in a decade"
+  xLabel="Year"
+  yLabel="U.S. Gyms"
+  valueUnit="gyms"
+  yMax={800}
+  caption="Published U.S. commercial climbing gym totals (selected milestone years)."
+  sourceLabel="Climbing Business Journal, Gyms & Trends"
+  sourceUrl="https://climbingbusinessjournal.com/gyms-and-trends-2025/"
+  markers={[{ x: 2021, label: "Tokyo Olympics" }]}
+  data={[
+    { x: 2014, y: 353 },
+    { x: 2015, y: 388, note: "+10% YoY growth" },
+    { x: 2016, y: 415 },
+    { x: 2020, y: 537, note: "Pandemic year" },
+    { x: 2021, y: 591, note: "Olympic debut & post-lockdown surge" },
+    { x: 2023, y: 622, note: "+76% vs. 2014" },
+    { x: 2024, y: 665, note: "73% of new builds were bouldering" },
+    { x: 2025, y: 698, label: "~700", note: "900+ gyms across North America" },
+  ]}
+/>
+
+<BarChart
+  title="Bouldering’s Share of New U.S. Climbing Gym Openings"
+  badge="73% record high"
+  categoryLabel="Year"
+  valueLabel="Bouldering Share"
+  valueSuffix="%"
+  xMax={100}
+  referenceLine={{ value: 50, label: "50% majority" }}
+  caption="Share of newly opened U.S. climbing gyms focused on bouldering. ~95% of all U.S. bouldering gyms opened in the last 15 years."
+  sourceLabel="Climbing Business Journal, Gyms & Trends"
+  sourceUrl="https://climbingbusinessjournal.com/gyms-and-trends-2025/"
+  data={[
+    { label: "2018", value: 48, valueLabel: "~48%", note: "Nearly half of 50 new openings" },
+    { label: "2020", value: 51, valueLabel: ">50%", note: "First year bouldering crossed half of new builds" },
+    { label: "2024", value: 73, valueLabel: "73%", highlight: true, note: "All-time calendar-year high" },
+    { label: "2025", value: 73, valueLabel: "73%", highlight: true, note: "Tied record high for bouldering builds" },
+  ]}
+/>
+
+<BarChart
+  title="Largest U.S. Climbing Gym Chains"
+  badge="Consolidation"
+  categoryLabel="Chain"
+  valueLabel="Locations"
+  valueSuffix=" gyms"
+  xMax={40}
+  caption="Approximate active U.S. locations across major multi-facility climbing networks (Seattle-born Bouldering Project highlighted)."
+  sourceLabel="Climbing Business Journal"
+  sourceUrl="https://climbingbusinessjournal.com/gyms-and-trends-2025/"
+  data={[
+    { label: "Movement", value: 34, note: "PE-backed roll-up (Earth Treks + Planet Granite + Movement + Summit)" },
+    { label: "Central Rock Gym", value: 29, valueLabel: "29+", note: "East Coast & South — mostly organic builds + Stone Summit" },
+    { label: "Touchstone", value: 18, valueLabel: "18+", note: "California heavyweight (Bay Area, LA, San Diego)" },
+    { label: "Bouldering Project", value: 13, highlight: true, note: "Started in Seattle; expanded nationwide (incl. Oso & former BKB gyms)" },
+  ]}
+/>
+
+<UsDotMap
+  title="Where the Plastic Rocks Are (Mapped U.S. Climbing Gyms)"
+  badge={`${usClimbingGyms.length} mapped`}
+  caption="Hover or tap any cluster to inspect gyms. Notice the dense hubs in the Pacific Northwest, California, Colorado’s Front Range, Salt Lake City, Texas metros, and the Northeast corridor."
+  sourceLabel="OpenStreetMap contributors"
+  sourceUrl="https://www.openstreetmap.org/copyright"
+  summary="U.S. Albers map plotting 526 indoor climbing gyms from OpenStreetMap, clustered heavily around Seattle, California, Colorado, Salt Lake City, Texas metros, and the Northeast."
+  points={usClimbingGyms}
+/>
+
+## The “Equinox With Plastic” Era
+
+The wild part is what a modern climbing gym actually looks like now. Half of these new builds aren’t even really _just_ climbing gyms anymore—they’re full-blown lifestyle clubs with saunas, coworking tables, legit weight rooms, yoga studios, and $100+ monthly memberships.
+
+<BarChart
+  title="Seattle Monthly Gym Memberships: Plastic Rocks vs. Regular Gyms"
+  badge="Climbing gyms highlighted"
+  categoryLabel="Gym"
+  valueLabel="Monthly Rate"
+  valuePrefix="$"
+  valueSuffix="/mo"
+  xMax={280}
+  caption="Standard single-adult recurring monthly rates in Seattle (excluding one-time sign-up/annual fees and tax)."
+  data={[
+    { label: "Planet Fitness", value: 15, note: "Classic single-club (+ $49/yr annual fee)" },
+    { label: "LA Fitness", value: 35, note: "Standard single-club (+ annual fee)" },
+    { label: "Edgeworks", value: 86, highlight: true, note: "All 4 Puget Sound gyms (ropes, bouldering, yoga)" },
+    { label: "Vertical World", value: 92, highlight: true, note: "America’s first climbing gym (all-access + yoga)" },
+    { label: "Bouldering Project", value: 105, highlight: true, note: "All Seattle SBP locations + saunas, yoga & fitness" },
+    { label: "Equinox (Rainier Sq)", value: 250, valueLabel: "~$250/mo", note: "Single-club luxury fitness downtown" },
+  ]}
+/>
+
+There’s definitely some friction that comes with all that money, though. Membership prices keep creeping up, gym staff have started unionizing across big chains like Movement and Touchstone, and CBJ’s 2025 survey showed that even as big operators keep building, **73% of gym owners** said operating costs and the economy made margins a lot tighter. The easy post-pandemic boom is basically over—now it’s a scale game.
+
+## Who’s Actually at the Gym?
+
+If you walk into a climbing gym in Seattle at 6 PM on a Tuesday, it feels like half the room works in tech. Unfortunately, nobody actually publishes an official “% of climbers who are software engineers” stat—the Climbing Wall Association (CWA) doesn’t track job titles—so the tech-bro stereotype stays anecdotal for now.
+
+That said, the [Climbing Wall Association’s Indoor Climber Survey](https://www.cwapro.org/) and Outdoor Foundation numbers basically describe a Seattle white-collar crowd anyway: core gym climbers skew heavily college-educated, $100k+ household income, and 25–34. A couple of other numbers from the CWA survey stood out to me—especially the ones backing up the “only touching plastic” crowd I mentioned earlier:
+
+<BarChart
+  title="Inside the Modern Climbing Gym (CWA & Outdoor Foundation)"
+  badge="Indoor-only rising"
+  categoryLabel="Metric"
+  valueLabel="Share of Climbers"
+  valueSuffix="%"
+  xMax={100}
+  caption="Selected U.S. indoor climber demographics and habits. Zero-interest-in-outdoors jumped from 5% (2019) to 16% in the follow-up CWA survey."
+  sourceLabel="Climbing Wall Association (CWA) & Outdoor Foundation"
+  sourceUrl="https://www.cwapro.org/"
+  data={[
+    { label: "Climb 2+ times/week", value: 75, valueLabel: "~75%", note: "Up from ~60% — now a primary weekly gym habit" },
+    { label: "Ages 18–35", value: 65, valueLabel: "~65%", note: "25–34 is the core gym bracket (35–54 growing fast)" },
+    { label: "Climbing ≤2 years", value: 50, valueLabel: "~50%", note: "Huge wave of newer climbers (myself included)" },
+    { label: "Women in gyms", value: 45, valueLabel: "~45%", note: "Narrowed from ~60/40 toward a 55/45 split" },
+    { label: "Never climbed outdoors", value: 33, valueLabel: "~33%", highlight: true, note: "One-third of indoor climbers only touch plastic" },
+    { label: "Zero interest outdoors", value: 16, valueLabel: "16%", highlight: true, note: "More than tripled from 5% in CWA’s 2019 survey" },
+  ]}
+/>
+
+Honestly, that last bar is my favorite stat in the whole report. The share of indoor climbers who are flat-out uninterested in ever climbing outside more than tripled from 5% to 16%, and roughly a third have never touched real rock at all. Indoor bouldering isn’t really a stepping stone to outdoor climbing anymore—for a lot of us, the plastic rocks _are_ the sport.
+
+Still, selfishly, it’s a pretty great time to be into bouldering. The setting is better than ever, there are way more gyms to choose from, and I get to keep pretending I’m an athlete without risking another concussion on a pickup court.

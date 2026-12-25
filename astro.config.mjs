@@ -1,10 +1,12 @@
 import { defineConfig, fontProviders } from "astro/config";
+import mdx from "@astrojs/mdx";
 import { napiImageService } from "@astrojs/image-napi";
 
 import tailwindcss from "@tailwindcss/vite";
 
 // https://astro.build/config
 export default defineConfig({
+  integrations: [mdx()],
   fonts: [
     {
       provider: fontProviders.google(),

@@ -1,0 +1,182 @@
+---
+import { getCollection } from "astro:content";
+import Icon from "../../components/Icon.astro";
+import Layout from "../../layouts/Layout.astro";
+import {
+  estimateReadingMinutes,
+  formatJournalDate,
+  getPublishedJournalEntries,
+} from "../../lib/journal";
+
+const entries = getPublishedJournalEntries(await getCollection("journal"));
+
+const tagCounts = new Map<string, number>();
+for (const entry of entries) {
+  for (const tag of entry.data.tags) {
+    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+}
+
+const tagFilters = Array.from(tagCounts.entries())
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  .map(([name, count]) => ({ name, count }));
+---
+
+<Layout
+  title="Journal"
+  description="Notes on bouldering, travel, and hobbies by Stephen Park."
+>
+  <main class="flex-1 w-full max-w-2xl mx-auto px-6 py-12 sm:py-16">
+    <div class="animate-fade-up">
+      <div class:list={[tagFilters.length > 1 ? "mb-6" : "mb-10"]}>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Journal</h1>
+        <p class="text-sm text-base-content/60 mt-1.5">
+          Notes on bouldering, travel, and everything outside of work
+        </p>
+      </div>
+
+      {
+        tagFilters.length > 1 && (
+          <div class="mb-7">
+            <div
+              role="group"
+              aria-label="Filter journal entries by topic"
+              class="flex flex-wrap items-center gap-1.5"
+            >
+              <button
+                type="button"
+                data-tag-filter="all"
+                aria-pressed="true"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <span>All</span>
+                <span class="text-[11px] opacity-60 tabular-nums">
+                  {entries.length}
+                </span>
+              </button>
+              {tagFilters.map((tag) => (
+                <button
+                  type="button"
+                  data-tag-filter={tag.name}
+                  aria-pressed="false"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono text-xs transition-colors cursor-pointer aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:font-medium aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content aria-[pressed=false]:hover:bg-base-content/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span>{tag.name}</span>
+                  <span class="text-[11px] opacity-60 tabular-nums">
+                    {tag.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p
+              id="journal-filter-status"
+              aria-live="polite"
+              class="sr-only"
+            />
+          </div>
+        )
+      }
+
+      {
+        entries.length === 0 ? (
+          <section class="rounded-2xl border border-base-content/10 bg-base-200/45 p-8">
+            <p class="text-sm text-base-content/70">
+              No journal entries published yet. Check back soon.
+            </p>
+          </section>
+        ) : (
+          <ol class="divide-y divide-base-content/8 border-t border-base-content/8">
+            {entries.map((entry) => {
+              const formattedDate = formatJournalDate(entry.data.pubDate);
+              const readMinutes = estimateReadingMinutes(entry.body);
+              return (
+                <li data-entry-tags={entry.data.tags.join(",")}>
+                  <a
+                    href={`/journal/${entry.id}`}
+                    class="group block py-6 -mx-3 px-3 rounded-xl hover:bg-base-content/4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/50">
+                      <time datetime={entry.data.pubDate.toISOString()}>
+                        {formattedDate}
+                      </time>
+                      <span aria-hidden="true" class="text-base-content/25">
+                        &middot;
+                      </span>
+                      <span>{readMinutes} min read</span>
+                      {entry.data.tags.map((tag) => (
+                        <>
+                          <span aria-hidden="true" class="text-base-content/25">
+                            &middot;
+                          </span>
+                          <span class="text-primary/85">{tag}</span>
+                        </>
+                      ))}
+                    </div>
+
+                    <h2 class="mt-2 text-lg font-semibold tracking-tight text-base-content group-hover:text-primary transition-colors flex items-center gap-1.5">
+                      <span>{entry.data.title}</span>
+                      <Icon
+                        name="arrow-right"
+                        size={14}
+                        class="opacity-0 -translate-x-1 transition-all duration-200 group-hover:opacity-75 group-hover:translate-x-0 shrink-0"
+                      />
+                    </h2>
+
+                    <p class="mt-1.5 text-sm sm:text-[15px] text-base-content/70 leading-relaxed">
+                      {entry.data.description}
+                    </p>
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
+        )
+      }
+    </div>
+  </main>
+
+  <script>
+    const filterButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>("button[data-tag-filter]"),
+    );
+    const items = Array.from(
+      document.querySelectorAll<HTMLLIElement>("li[data-entry-tags]"),
+    );
+    const statusEl = document.getElementById("journal-filter-status");
+
+    if (filterButtons.length > 0 && items.length > 0) {
+      let activeTag = "all";
+
+      for (const btn of filterButtons) {
+        btn.addEventListener("click", () => {
+          const targetTag = btn.dataset.tagFilter ?? "all";
+          if (targetTag === activeTag) return;
+          activeTag = targetTag;
+
+          let visibleCount = 0;
+          for (const other of filterButtons) {
+            const selected = (other.dataset.tagFilter ?? "all") === targetTag;
+            other.setAttribute("aria-pressed", selected ? "true" : "false");
+          }
+
+          for (const item of items) {
+            const tags = (item.dataset.entryTags ?? "")
+              .split(",")
+              .filter(Boolean);
+            const matches = targetTag === "all" || tags.includes(targetTag);
+            item.hidden = !matches;
+            if (matches) visibleCount += 1;
+          }
+
+          if (statusEl) {
+            const noun = visibleCount === 1 ? "entry" : "entries";
+            statusEl.textContent =
+              targetTag === "all"
+                ? `Showing all ${visibleCount} ${noun}.`
+                : `Showing ${visibleCount} ${noun} tagged ${targetTag}.`;
+          }
+        });
+      }
+    }
+  </script>
+</Layout>

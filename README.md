@@ -30,21 +30,33 @@ Built with [Astro](https://astro.build), [Tailwind CSS v4](https://tailwindcss.c
 ```
 src/
 ├── components/
+│   ├── BarChart.astro          # Reusable Observable Plot SVG horizontal bar chart
 │   ├── Icon.astro              # Shared inline SVG UI icons
+│   ├── LineChart.astro         # Reusable Observable Plot SVG line/area chart
 │   ├── LocationStatus.astro    # Location label, live clock, and weather toggle
 │   ├── PhotoGallery.astro      # Lens filters and row-first masonry gallery
 │   ├── PhotoLightbox.astro     # Native <dialog> lightbox with progressive loading
 │   ├── PhotosUnavailable.astro # Glass sync unavailable fallback state
-│   └── ScrollToTop.astro       # Floating back-to-top button for long pages
+│   ├── ScrollToTop.astro       # Floating back-to-top button for long pages
+│   └── UsDotMap.astro          # Reusable Observable Plot U.S. Albers dot map
+├── content/
+│   └── journal/                # Markdown/MDX journal entries (.md, .mdx)
+├── data/
+│   └── us-climbing-gyms.json   # Deduplicated OpenStreetMap U.S. climbing gyms
 ├── layouts/
 │   └── Layout.astro            # Root layout: theme toggle, meta, analytics
 ├── lib/
 │   ├── glass.ts                # Build-time Glass profile photo loader
+│   ├── journal.ts              # Journal sorting, date, and reading-time helpers
 │   └── weather.ts              # Client-side Open-Meteo weather helper
 ├── pages/
+│   ├── journal/
+│   │   ├── index.astro         # Journal index page
+│   │   └── [slug].astro        # Journal entry page
 │   ├── 404.astro               # Custom 404 page
 │   ├── index.astro             # Homepage
 │   └── photos.astro            # Photography gallery
+├── content.config.ts           # Astro Content Collections schema
 └── styles/
     └── global.css              # Tailwind + DaisyUI config, animations
 public/

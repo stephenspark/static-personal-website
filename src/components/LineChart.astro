@@ -1,0 +1,297 @@
+---
+export interface LineChartPoint {
+  x: number;
+  y: number;
+  label?: string;
+  note?: string;
+}
+
+export interface LineChartMarker {
+  x: number;
+  label: string;
+}
+
+interface Props {
+  title: string;
+  badge?: string;
+  caption?: string;
+  sourceLabel?: string;
+  sourceUrl?: string;
+  xLabel?: string;
+  yLabel?: string;
+  valueUnit?: string;
+  yMax?: number;
+  xFormat?: "year" | "number";
+  data: readonly LineChartPoint[];
+  markers?: readonly LineChartMarker[];
+}
+
+const {
+  title,
+  badge,
+  caption,
+  sourceLabel,
+  sourceUrl,
+  xLabel = "Year",
+  yLabel = "Value",
+  valueUnit = "",
+  yMax,
+  xFormat = "year",
+  data,
+  markers = [],
+} = Astro.props;
+
+const chartPayload = {
+  yMax,
+  xFormat,
+  valueUnit,
+  data,
+  markers,
+};
+---
+
+<figure
+  data-line-chart
+  class="not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
+>
+  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+    <p class="text-sm font-semibold text-base-content">{title}</p>
+    {badge && <span class="font-mono text-xs text-primary">{badge}</span>}
+  </div>
+
+  <div
+    data-chart-mount
+    aria-hidden="true"
+    class="w-full min-h-[260px] text-base-content [&_svg]:block [&_svg]:w-full [&_svg]:h-auto [&_svg]:overflow-visible"
+  >
+  </div>
+
+  <table class="sr-only">
+    <caption>{title}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{xLabel}</th>
+        <th scope="col">{yLabel}</th>
+        <th scope="col">Notes</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        data.map((point) => (
+          <tr>
+            <td>{point.x}</td>
+            <td>{point.label ?? point.y}</td>
+            <td>{point.note ?? ""}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+
+  {
+    (caption || (sourceLabel && sourceUrl)) && (
+      <figcaption class="mt-3 font-mono text-[11px] text-base-content/50 leading-relaxed">
+        {caption && <span>{caption}</span>}
+        {caption && sourceLabel && sourceUrl && <span> </span>}
+        {sourceLabel && sourceUrl && (
+          <span>
+            Source:{" "}
+            <a
+              href={sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              class="underline underline-offset-3 decoration-base-content/30 hover:text-base-content hover:decoration-primary transition-colors"
+            >
+              {sourceLabel}
+            </a>
+            .
+          </span>
+        )}
+      </figcaption>
+    )
+  }
+
+  <script
+    type="application/json"
+    data-chart-config
+    set:html={JSON.stringify(chartPayload)}
+  />
+</figure>
+
+<script>
+  import * as Plot from "@observablehq/plot";
+
+  interface Point {
+    x: number;
+    y: number;
+    label?: string;
+    note?: string;
+  }
+
+  interface Marker {
+    x: number;
+    label: string;
+  }
+
+  interface ChartConfig {
+    yMax?: number;
+    xFormat?: "year" | "number";
+    valueUnit?: string;
+    data: Point[];
+    markers?: Marker[];
+  }
+
+  function mountLineChart(figure: HTMLElement): void {
+    const mount = figure.querySelector<HTMLElement>("[data-chart-mount]");
+    const configEl = figure.querySelector<HTMLScriptElement>(
+      "script[data-chart-config]",
+    );
+    if (!mount || !configEl) return;
+
+    const config = JSON.parse(configEl.textContent || "{}") as ChartConfig;
+    const data = config.data ?? [];
+    if (data.length === 0) return;
+
+    const markers = config.markers ?? [];
+    const maxDataY = Math.max(...data.map((d) => d.y));
+    const yDomainMax = config.yMax ?? Math.ceil((maxDataY * 1.15) / 100) * 100;
+    const xValues = data.map((d) => d.x);
+    const xMin = Math.min(...xValues);
+    const xMax = Math.max(...xValues);
+    let lastWidth = 0;
+
+    const render = (): void => {
+      const width = Math.max(280, Math.round(mount.clientWidth || 580));
+      if (width === lastWidth) return;
+      lastWidth = width;
+
+      const isCompact = width < 440;
+      const height = isCompact ? 240 : 280;
+
+      const svg = Plot.plot({
+        width,
+        height,
+        marginTop: markers.length > 0 ? 30 : 18,
+        marginRight: isCompact ? 18 : 28,
+        marginBottom: 34,
+        marginLeft: 42,
+        style: {
+          background: "transparent",
+          color: "var(--color-base-content)",
+          fontFamily: "var(--font-mono)",
+          fontSize: "11px",
+          overflow: "visible",
+        },
+        x: {
+          domain: [xMin, xMax],
+          label: null,
+          ticks: isCompact ? 5 : 6,
+          tickFormat:
+            config.xFormat === "year" ? (d: number) => String(d) : undefined,
+        },
+        y: {
+          domain: [0, yDomainMax],
+          label: null,
+          ticks: 4,
+        },
+        marks: [
+          Plot.gridY({
+            ticks: 4,
+            stroke: "var(--color-base-content)",
+            strokeOpacity: 0.14,
+            strokeDasharray: "3,4",
+          }),
+          Plot.ruleY([0], {
+            stroke: "var(--color-base-content)",
+            strokeOpacity: 0.24,
+          }),
+          ...(markers.length > 0
+            ? [
+                Plot.ruleX(markers, {
+                  x: "x",
+                  stroke: "var(--color-primary)",
+                  strokeOpacity: 0.45,
+                  strokeDasharray: "3,3",
+                }),
+                Plot.text(markers, {
+                  x: "x",
+                  y: yDomainMax,
+                  text: "label",
+                  dy: -10,
+                  fill: "var(--color-primary)",
+                  fontSize: 10.5,
+                  fontWeight: 500,
+                }),
+              ]
+            : []),
+          Plot.areaY(data, {
+            x: "x",
+            y: "y",
+            fill: "var(--color-primary)",
+            fillOpacity: 0.16,
+            curve: "monotone-x",
+          }),
+          Plot.lineY(data, {
+            x: "x",
+            y: "y",
+            stroke: "var(--color-primary)",
+            strokeWidth: 2.5,
+            curve: "monotone-x",
+          }),
+          Plot.dot(data, {
+            x: "x",
+            y: "y",
+            r: 4,
+            fill: "var(--color-base-100)",
+            stroke: "var(--color-primary)",
+            strokeWidth: 2.2,
+          }),
+          Plot.dot(
+            data,
+            Plot.pointerX({
+              x: "x",
+              y: "y",
+              r: 6,
+              fill: "var(--color-primary)",
+              stroke: "var(--color-base-100)",
+              strokeWidth: 2,
+            }),
+          ),
+          Plot.tip(
+            data,
+            Plot.pointerX({
+              x: "x",
+              y: "y",
+              fill: "var(--color-base-100)",
+              stroke: "var(--color-primary)",
+              strokeWidth: 1.25,
+              title: (d: Point) => {
+                const suffix = config.valueUnit ? ` ${config.valueUnit}` : "";
+                return `${d.x}: ${d.label ?? d.y}${suffix}${d.note ? `\n${d.note}` : ""}`;
+              },
+            }),
+          ),
+        ],
+      });
+
+      mount.replaceChildren(svg);
+    };
+
+    render();
+
+    if (typeof ResizeObserver !== "undefined") {
+      let rafId = 0;
+      const observer = new ResizeObserver(() => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(render);
+      });
+      observer.observe(mount);
+    }
+  }
+
+  for (const figure of document.querySelectorAll<HTMLElement>(
+    "[data-line-chart]",
+  )) {
+    mountLineChart(figure);
+  }
+</script>
