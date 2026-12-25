@@ -1,0 +1,43 @@
+# AGENTS.md
+
+Guidance for AI coding agents working in this repository.
+
+## Commands
+
+```bash
+pnpm dev                         # Start dev server at http://localhost:4321
+pnpm build                       # Run `astro check` (type-check) + `astro build` → ./dist/
+pnpm preview                     # Preview production build locally
+pnpm test                        # Run Vitest (asserts `pnpm run build` exits 0)
+pnpm test -- --reporter=verbose  # Run tests with full output
+```
+
+There is no separate lint script — `pnpm build` runs `astro check` for TypeScript and Astro component type validation.
+
+## Toolchain
+
+- **Runtime & Package Manager**: Node `^26.15.1` and pnpm `12.30.1`, pinned via `packageManager` and `devEngines` (`onFail: "download"`) in `package.json`.
+- **Workspace Config**: `pnpm-workspace.yaml` configures `allowBuilds` (`sharp: true`) and targeted `overrides` for transitive dependencies (`@emnapi/runtime` for `@astrojs/check` compatibility, plus security overrides for `css-select`, `css-what`, `domutils`, and `postcss-selector-parser`).
+
+## Architecture
+
+Fully static two-page Astro 7 site deployed to Vercel (no SSR):
+
+- **`/` (`src/pages/index.astro`)**: Editorial home page with headshot, bio, resume/social links, and a client-side Seattle clock (`America/Los_Angeles`).
+- **`/photos` (`src/pages/photos.astro`)**: Masonry photography gallery displaying pinned favorites synced at build time from Glass (`https://glass.photo/stephen-park`).
+- **Shared Layout (`src/layouts/Layout.astro`)**: Sticky header navigation, theme toggle, font preloads, Open Graph metadata, analytics, and footer.
+- **Glass Build-Time Loader (`src/lib/glass.ts`)**: Parses `__NEXT_DATA__` from the Glass profile HTML at build time (`getPinnedGlassPhotos()`), normalizing EXIF metadata and falling back to the checked-in snapshot `src/data/pinned-photos-fallback.json` if Glass is unreachable or its payload changes.
+- **Images**: Astro's built-in image optimization (`<Image />` and `getImage()`) processes remote images from the domains allowlisted in `astro.config.mjs` (`stephen-park-personal-website-public.s3.amazonaws.com` and `cdn.glass.photo`). Gallery photos generate 900px WebP thumbnails and 1800px WebP lightbox assets at build time.
+- **Fonts**: Astro's built-in Fonts API in `astro.config.mjs` (`fontProviders.google()`) provides `Plus Jakarta Sans` (`--font-sans-face`) and `JetBrains Mono` (`--font-mono-face`), preloaded via `<Font />` in `src/layouts/Layout.astro` and mapped in `src/styles/global.css`.
+
+## Styling & Theming
+
+- **Tailwind CSS v4 + DaisyUI v5**: Integrated via `@tailwindcss/vite` in `astro.config.mjs`. `src/styles/global.css` uses CSS-first configuration (`@import "tailwindcss"`, `@plugin "@tailwindcss/typography"`, `@plugin "daisyui"`, `@theme inline`). Do not add a legacy `tailwind.config.mjs`.
+- **Palettes & Toggle**: Two custom OKLCH palettes in `src/styles/global.css` — Zinc Dark with Amber accent (`dark`, default) and Warm Light (`silk`). Active theme is applied via `data-theme` and `.dark` on `<html>`, persisted to `localStorage` under `theme`, restored inline in `<head>` to prevent FOUC, and switched via the sun/moon toggle in `src/layouts/Layout.astro`.
+- **View Transitions & Lightbox**: Pure CSS cross-document view transitions (`@view-transition { navigation: auto; }`, respecting `prefers-reduced-motion`). The `/photos` lightbox uses a native `<dialog id="photo-lightbox" closedby="any">` with CSS top-layer entry/exit animations (`@starting-style` + `transition-behavior: allow-discrete`), Safari fallbacks, EXIF display, adjacent-photo preloading, and keyboard navigation (`ArrowLeft` / `ArrowRight` / `Esc`).
+
+## Analytics, Testing & CI
+
+- **Analytics**: `@vercel/analytics` and `@vercel/speed-insights` Astro components are rendered in `src/layouts/Layout.astro`.
+- **Tests**: `tests/build.test.ts` runs a single Vitest integration test that spawns `pnpm run build` (60s build timeout / 65s test timeout) and verifies exit code `0`. There are no unit tests.
+- **CI**: `.github/workflows/codeql.yml` runs GitHub CodeQL (`javascript-typescript`, `build-mode: none`) on pushes/PRs to `master` and weekly on schedule. No separate lint or test CI workflow exists.
