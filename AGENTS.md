@@ -8,7 +8,7 @@ Guidance for AI coding agents working in this repository.
 pnpm dev                         # Start dev server at http://localhost:4321
 pnpm build                       # Run `astro check` (type-check) + `astro build` → ./dist/
 pnpm preview                     # Preview production build locally
-pnpm test                        # Run Vitest (asserts `pnpm run build` exits 0)
+pnpm test                        # Run Vitest (unit tests + full `pnpm run build` check)
 pnpm test -- --reporter=verbose  # Run tests with full output
 ```
 
@@ -23,15 +23,16 @@ There is no separate lint script — `pnpm build` runs `astro check` for TypeScr
 
 Fully static Astro 7 site deployed to Vercel (no SSR):
 
-- **`/` (`src/pages/index.astro`)**: Editorial home page with headshot, bio, resume/social links, and `<LocationStatus />` (live local clock + Open-Meteo weather with clickable `°F`/`°C` toggle).
+- **`/` (`src/pages/index.astro`)**: Editorial home page with headshot, bio, resume/social links, and `<LocationStatus />` (live local clock + Open-Meteo weather via `src/lib/weather.ts` with clickable `°F`/`°C` toggle).
 - **`/photos` (`src/pages/photos.astro`)**: Row-first masonry photography gallery displaying pinned favorites and recent posts synced at build time from Glass (`https://glass.photo/stephen-park`), composed from `PhotoGallery.astro`, `PhotoLightbox.astro`, and `PhotosUnavailable.astro`.
-- **`/journal` & `/journal/[slug]` (`src/pages/journal/`)**: Static Markdown/MDX journal powered by Astro Content Collections (`src/content.config.ts`, `@astrojs/mdx`, entries in `src/content/journal/*.{md,mdx}`) with topic filtering, UTC date formatting, reading-time estimates, Observable Plot charts & maps (`LineChart.astro`, `BarChart.astro`, `UsDotMap.astro`), and `@tailwindcss/typography` prose styling.
+- **`/journal` & `/journal/[slug]` (`src/pages/journal/`)**: Static Markdown/MDX journal powered by Astro Content Collections (`src/content.config.ts`, `@astrojs/mdx`, entries in `src/content/journal/*.{md,mdx}`), helpers in `src/lib/journal.ts` (draft filtering, newest-first sorting, UTC date formatting, MDX-aware reading-time estimates), topic filtering, Observable Plot charts & maps (`LineChart.astro`, `BarChart.astro`, `UsDotMap.astro` backed by `src/data/us-climbing-gyms.json`), and `@tailwindcss/typography` prose styling.
 - **`/404` (`src/pages/404.astro`)**: Custom branded 404 page linking back to `/` and `/photos`.
 - **Shared Components (`src/components/`)**: `BarChart.astro`, `Icon.astro`, `LineChart.astro`, `LocationStatus.astro`, `PhotoGallery.astro`, `PhotoLightbox.astro`, `PhotosUnavailable.astro`, `ScrollToTop.astro`, and `UsDotMap.astro`.
-- **Shared Layout (`src/layouts/Layout.astro`)**: Sticky header navigation, theme toggle, font preloads, Open Graph metadata, analytics, and footer.
+- **Shared Layout (`src/layouts/Layout.astro`)**: Sticky header navigation (with no-reload active-route click handling), theme and high-contrast toggles, font preloads, Open Graph metadata, analytics, and footer.
 - **Glass Build-Time Loader (`src/lib/glass.ts`)**: Parses `__NEXT_DATA__` from the Glass profile HTML at build time (`getGlassPhotos()`), returning all pinned favorites followed by all remaining recent non-pinned photos from Glass's profile payload (up to Glass's 50-post cap) with normalized EXIF metadata. If Glass is unreachable or its payload changes, it returns `[]` so `/photos` renders a clean unavailable state linking directly to the Glass profile.
-- **Images**: Astro's image optimization (`<Image />` and `getImage()`), powered by the Rust-based `@astrojs/image-napi` service (`napiImageService()`), processes remote images from the domains allowlisted in `astro.config.mjs` (`stephen-park-personal-website-public.s3.amazonaws.com` and `cdn.glass.photo`). Gallery photos generate responsive `480w` and `900w` WebP thumbnails (`srcset`/`sizes`) and `1800w` WebP lightbox assets at build time.
+- **Images**: Astro's image optimization (`<Image />` and `getImage()`), powered by the Rust-based `@astrojs/image-napi` service (`napiImageService()`), processes remote images from the domains allowlisted in `astro.config.mjs` (`stephen-park-personal-website-public.s3.amazonaws.com` and `cdn.glass.photo`). `astro.config.mjs` also marks `@napi-rs/image` external in `vite.build.rolldownOptions` so Vite 8 / Rolldown does not attempt to bundle the native `.node` binary. Gallery photos generate responsive `480w` and `900w` WebP thumbnails (`srcset`/`sizes`) and `1800w` WebP lightbox assets at build time.
 - **Fonts**: Astro's built-in Fonts API in `astro.config.mjs` (`fontProviders.google()`) provides `Plus Jakarta Sans` (`--font-sans-face`) and `JetBrains Mono` (`--font-mono-face`), preloaded via `<Font />` in `src/layouts/Layout.astro` and mapped in `src/styles/global.css`.
+- **Security Headers (`vercel.json`)**: Configures baseline response headers (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy`) and an enforced `Content-Security-Policy` allowing `'self'`, `https://api.open-meteo.com`, and Vercel Toolbar origins (`vercel.live`, `vercel.com`, `assets.vercel.com`, `ws-us3.pusher.com`). Update `vercel.json` and `tests/vercel-config.test.ts` together when adding new external origins.
 
 ## Styling & Theming
 
@@ -42,5 +43,5 @@ Fully static Astro 7 site deployed to Vercel (no SSR):
 ## Analytics, Testing & CI
 
 - **Analytics**: `@vercel/analytics` and `@vercel/speed-insights` Astro components are rendered in `src/layouts/Layout.astro`.
-- **Tests**: `tests/build.test.ts` runs a single Vitest integration test that spawns `pnpm run build` (60s build timeout / 65s test timeout) and verifies exit code `0`. There are no unit tests.
-- **CI**: `.github/workflows/codeql.yml` runs GitHub CodeQL (`javascript-typescript`, `build-mode: none`) on pushes/PRs to `main` and weekly on schedule. No separate lint or test CI workflow exists.
+- **Tests**: Vitest runs unit tests for `src/lib/glass.ts` (`tests/glass.test.ts`), `src/lib/journal.ts` (`tests/journal.test.ts`), `vercel.json` security headers/CSP (`tests/vercel-config.test.ts`), and `src/lib/weather.ts` (`tests/weather.test.ts`), plus an end-to-end build test (`tests/build.test.ts`) that spawns `pnpm run build` (120s build timeout / 125s test timeout) and verifies exit code `0`.
+- **CI**: `.github/workflows/codeql.yml` runs GitHub CodeQL (`javascript-typescript`, `build-mode: none`) on pushes/PRs to `main` and weekly on schedule. `.github/workflows/rebuild-photos.yml` runs daily at `12:00 UTC` (and on manual `workflow_dispatch`) to POST the `VERCEL_DEPLOY_HOOK_URL` secret so newly pinned/posted Glass photos sync automatically. No separate lint or test CI workflow exists.

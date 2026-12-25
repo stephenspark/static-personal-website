@@ -8,12 +8,13 @@ Built with [Astro](https://astro.build), [Tailwind CSS v4](https://tailwindcss.c
 
 | Layer | Technology |
 | :---- | :--------- |
-| Framework | Astro 7 |
+| Framework | Astro 7 + MDX |
 | Styling | Tailwind CSS v4 + DaisyUI v5 + `@tailwindcss/typography` |
+| Data Viz | Observable Plot + `us-atlas` / `topojson-client` |
 | Analytics | Vercel Analytics + Speed Insights |
 | Testing | Vitest |
-| Package Manager | pnpm 12.16.1 |
-| Node | ^26.13.0 |
+| Package Manager | pnpm 12.30.1 |
+| Node | ^26.15.1 |
 
 ## Commands
 
@@ -23,7 +24,7 @@ Built with [Astro](https://astro.build), [Tailwind CSS v4](https://tailwindcss.c
 | `pnpm dev`       | Start local dev server at `localhost:4321`  |
 | `pnpm build`     | Type-check with `astro check` and build     |
 | `pnpm preview`   | Preview production build locally            |
-| `pnpm test`      | Run Vitest build validation tests           |
+| `pnpm test`      | Run Vitest unit tests and build validation  |
 
 ## Project Structure
 
@@ -44,7 +45,7 @@ src/
 ├── data/
 │   └── us-climbing-gyms.json   # Deduplicated OpenStreetMap U.S. climbing gyms
 ├── layouts/
-│   └── Layout.astro            # Root layout: theme toggle, meta, analytics
+│   └── Layout.astro            # Root layout: nav, theme/contrast toggles, meta, analytics
 ├── lib/
 │   ├── glass.ts                # Build-time Glass profile photo loader
 │   ├── journal.ts              # Journal sorting, date, and reading-time helpers
@@ -61,4 +62,14 @@ src/
     └── global.css              # Tailwind + DaisyUI config, animations
 public/
 └── favicon.svg
+tests/
+├── build.test.ts               # End-to-end production build check
+├── glass.test.ts               # Glass profile parser and EXIF helpers
+├── journal.test.ts             # Journal filtering, UTC dates, reading time
+├── vercel-config.test.ts       # Security headers and CSP verification
+└── weather.test.ts             # Open-Meteo client and WMO code mapping
+.github/workflows/
+├── codeql.yml                  # Weekly + push/PR CodeQL analysis
+└── rebuild-photos.yml          # Daily Vercel deploy hook for Glass photo sync
+vercel.json                     # Security headers and enforced CSP
 ```
