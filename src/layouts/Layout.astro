@@ -1,4 +1,5 @@
 ---
+import { Font } from "astro:assets";
 import SpeedInsights from "@vercel/speed-insights/astro";
 import Analytics from "@vercel/analytics/astro";
 import "../styles/global.css";
@@ -23,11 +24,14 @@ const isPhotos = pathname === "/photos" || pathname === "/photos/";
 <html data-theme="dark" lang="en" class="overflow-y-scroll dark">
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="description" content={description} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="generator" content={Astro.generator} />
     <title>{pageTitle}</title>
+    <Font cssVariable="--font-sans-face" preload />
+    <Font cssVariable="--font-mono-face" preload />
     <SpeedInsights />
     <Analytics />
     <!-- Open Graph -->
@@ -37,15 +41,15 @@ const isPhotos = pathname === "/photos" || pathname === "/photos/";
     <!-- Restore theme before render to prevent flash -->
     <script is:inline>
       const saved = localStorage.getItem("theme");
-      if (saved) {
+      if (saved === "silk" || saved === "dark") {
         document.documentElement.setAttribute("data-theme", saved);
         document.documentElement.classList.toggle("dark", saved === "dark");
       }
     </script>
   </head>
-  <body class="min-h-screen flex flex-col">
+  <body class="min-h-screen flex flex-col bg-base-100 text-base-content">
     <header
-      class="sticky top-0 z-40 bg-base-100/80 backdrop-blur-md border-b border-base-content/5"
+      class="sticky top-0 z-40 bg-base-100/80 backdrop-blur-md border-b border-base-content/6"
     >
       <div
         class="max-w-5xl mx-auto px-6 h-14 flex items-center justify-between"
@@ -126,21 +130,21 @@ const isPhotos = pathname === "/photos" || pathname === "/photos/";
     </header>
     <slot />
     <footer
-      class="footer footer-center mt-auto py-4 bg-base-100/80 border-t border-base-300/60"
+      class="footer footer-center mt-auto py-4 bg-base-100/80 border-t border-base-content/6"
     >
       <aside>
-        <p class="text-xs text-base-content/40">
+        <p class="font-mono text-[11px] text-base-content/45">
           Built with <a
             href="https://astro.build/"
             target="_blank"
             rel="noreferrer"
             class="link link-hover">{Astro.generator}</a
-          >. Hosted with <a
+          > &middot; Hosted on <a
             href="https://vercel.com/home"
             target="_blank"
             rel="noreferrer"
             class="link link-hover">Vercel</a
-          >.
+          >
         </p>
       </aside>
     </footer>
