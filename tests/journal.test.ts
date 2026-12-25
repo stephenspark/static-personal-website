@@ -48,13 +48,13 @@ describe("journal helpers", () => {
     expect(formatJournalDate(new Date("invalid"))).toBe("");
   });
 
-  it("estimates reading time with a 1-minute minimum and ignores inline SVG/HTML", () => {
+  it("estimates reading time with a 1-minute minimum and ignores MDX imports and JSX/SVG tags", () => {
     expect(estimateReadingMinutes("")).toBe(1);
     expect(estimateReadingMinutes("Short note.")).toBe(1);
     expect(estimateReadingMinutes("word ".repeat(440))).toBe(2);
     expect(
       estimateReadingMinutes(
-        `Short note. <figure><svg viewBox="0 0 640 300">${'<line x1="0" y1="0" x2="100" y2="100" />'.repeat(120)}</svg></figure>`,
+        `import LineChart from "../../components/LineChart.astro";\n\nShort note.\n\n<LineChart data={[${"{ x: 2020, y: 500 }, ".repeat(80)}]} />`,
       ),
     ).toBe(1);
   });

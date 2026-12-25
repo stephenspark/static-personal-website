@@ -5,6 +5,7 @@ pubDate: 2026-12-25
 tags:
   - bouldering
 ---
+import LineChart from "../../components/LineChart.astro";
 
 I’ve always been a heavy gatekeeper of what qualifies as a sport and have scoffed (and continue to scoff) at sports like pickleball and whatever random thing they add to the Olympics. I played basketball for most of my life, but had to put the hobby down after a few bad concussions.
 
@@ -25,142 +26,26 @@ I used to think climbing was some niche thing for dirtbags living out of vans in
 
 According to *Climbing Business Journal*’s annual *Gyms and Trends* reports, the number of commercial climbing gyms in the U.S. has nearly doubled in a single decade: from **353** in 2014 to **537** in 2020, and now sitting at **nearly 700** heading into 2026 (over 900 across North America).
 
-<figure class="not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6">
-  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-    <p class="text-sm font-semibold text-base-content">
-      U.S. Commercial Climbing Gyms (2014–2025)
-    </p>
-    <span class="font-mono text-xs text-primary">~2× in a decade</span>
-  </div>
-  <svg
-    viewBox="0 0 640 296"
-    role="img"
-    aria-labelledby="cbj-chart-title cbj-chart-desc"
-    class="w-full h-auto overflow-visible"
-  >
-    <title id="cbj-chart-title">U.S. Commercial Climbing Gyms, 2014 to 2025</title>
-    <desc id="cbj-chart-desc">
-      Time-scaled area chart of U.S. commercial climbing gyms reported by Climbing Business Journal: 353 in 2014, 388 in 2015, 415 in 2016, 537 in 2020, 591 in 2021 (Tokyo Olympics debut), 622 in 2023, 665 in 2024, and nearly 700 in 2025.
-    </desc>
-    <defs>
-      <linearGradient id="cbj-area-fill" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="var(--color-primary)" stop-opacity="0.28" />
-        <stop offset="100%" stop-color="var(--color-primary)" stop-opacity="0.02" />
-      </linearGradient>
-    </defs>
-
-    <!-- Horizontal gridlines & Y-axis labels (0 to 800) -->
-    <g
-      stroke="var(--color-base-content)"
-      stroke-opacity="0.12"
-      stroke-width="1"
-    >
-      <line x1="52" y1="244" x2="608" y2="244" stroke-opacity="0.22" />
-      <line x1="52" y1="194" x2="608" y2="194" stroke-dasharray="3 4" />
-      <line x1="52" y1="144" x2="608" y2="144" stroke-dasharray="3 4" />
-      <line x1="52" y1="94" x2="608" y2="94" stroke-dasharray="3 4" />
-      <line x1="52" y1="44" x2="608" y2="44" stroke-dasharray="3 4" />
-    </g>
-
-    <g
-      fill="var(--color-base-content)"
-      fill-opacity="0.55"
-      font-family="var(--font-mono)"
-      font-size="11"
-      text-anchor="end"
-    >
-      <text x="42" y="248">0</text>
-      <text x="42" y="198">200</text>
-      <text x="42" y="148">400</text>
-      <text x="42" y="98">600</text>
-      <text x="42" y="48">800</text>
-    </g>
-
-    <!-- Tokyo Olympics milestone marker (2021) -->
-    <line
-      x1="405.8"
-      y1="44"
-      x2="405.8"
-      y2="244"
-      stroke="var(--color-primary)"
-      stroke-opacity="0.35"
-      stroke-dasharray="3 3"
-      stroke-width="1"
-    />
-    <text
-      x="405.8"
-      y="34"
-      fill="var(--color-primary)"
-      font-family="var(--font-mono)"
-      font-size="11"
-      text-anchor="middle"
-    >
-      Tokyo Olympics (2021)
-    </text>
-
-    <!-- Area & Line (true proportional X scale from 2014 to 2025) -->
-    <path
-      d="M 52 155.8 L 102.5 147 L 153.1 140.3 L 355.3 109.8 L 405.8 96.3 L 506.9 88.5 L 557.5 77.8 L 608 69 L 608 244 L 52 244 Z"
-      fill="url(#cbj-area-fill)"
-    />
-    <path
-      d="M 52 155.8 L 102.5 147 L 153.1 140.3 L 355.3 109.8 L 405.8 96.3 L 506.9 88.5 L 557.5 77.8 L 608 69"
-      fill="none"
-      stroke="var(--color-primary)"
-      stroke-width="2.5"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    />
-
-    <!-- Data points -->
-    <g fill="var(--color-base-100)" stroke="var(--color-primary)" stroke-width="2.2">
-      <circle cx="52" cy="155.8" r="4" />
-      <circle cx="102.5" cy="147" r="3.5" />
-      <circle cx="153.1" cy="140.3" r="4" />
-      <circle cx="355.3" cy="109.8" r="4" />
-      <circle cx="405.8" cy="96.3" r="4.5" />
-      <circle cx="506.9" cy="88.5" r="4" />
-      <circle cx="557.5" cy="77.8" r="3.5" />
-      <circle cx="608" cy="69" r="5" fill="var(--color-primary)" />
-    </g>
-
-    <!-- Value labels -->
-    <g
-      fill="var(--color-base-content)"
-      font-family="var(--font-mono)"
-      font-size="11"
-      font-weight="500"
-      text-anchor="middle"
-    >
-      <text x="56" y="143">353</text>
-      <text x="153.1" y="128">415</text>
-      <text x="351" y="97">537</text>
-      <text x="412" y="84">591</text>
-      <text x="506.9" y="76">622</text>
-      <text x="602" y="56" fill="var(--color-primary)" font-weight="600">~700</text>
-    </g>
-
-    <!-- X-axis year ticks -->
-    <g
-      fill="var(--color-base-content)"
-      fill-opacity="0.55"
-      font-family="var(--font-mono)"
-      font-size="11"
-      text-anchor="middle"
-    >
-      <text x="52" y="266">2014</text>
-      <text x="153.1" y="266">2016</text>
-      <text x="254.2" y="266">2018</text>
-      <text x="355.3" y="266">2020</text>
-      <text x="456.4" y="266">2022</text>
-      <text x="557.5" y="266">2024</text>
-      <text x="608" y="266">2025</text>
-    </g>
-  </svg>
-  <figcaption class="mt-2 font-mono text-[11px] text-base-content/50 leading-relaxed">
-    Published U.S. commercial climbing gym totals (selected milestone years). Source: Climbing Business Journal, annual Gyms &amp; Trends reports.
-  </figcaption>
-</figure>
+<LineChart
+  title="U.S. Commercial Climbing Gyms (2014–2025)"
+  badge="~2× in a decade"
+  xLabel="Year"
+  yLabel="U.S. Gyms"
+  valueUnit="gyms"
+  yMax={800}
+  caption="Published U.S. commercial climbing gym totals (selected milestone years). Source: Climbing Business Journal, annual Gyms & Trends reports."
+  markers={[{ x: 2021, label: "Tokyo Olympics" }]}
+  data={[
+    { x: 2014, y: 353 },
+    { x: 2015, y: 388, note: "+10% YoY growth" },
+    { x: 2016, y: 415 },
+    { x: 2020, y: 537, note: "Pandemic year" },
+    { x: 2021, y: 591, note: "Olympic debut & post-lockdown surge" },
+    { x: 2023, y: 622, note: "+76% vs. 2014" },
+    { x: 2024, y: 665, note: "73% of new builds were bouldering" },
+    { x: 2025, y: 698, label: "~700", note: "900+ gyms across North America" },
+  ]}
+/>
 
 A few things poured gasoline on this:
 

@@ -25,7 +25,9 @@
   },
   "dependencies": {
     "@astrojs/image-napi": "^0.1.0",
+    "@astrojs/mdx": "^8.2.1",
     "@napi-rs/image": "^1.16.1",
+    "@observablehq/plot": "^0.6.19",
     "@tailwindcss/vite": "^4.3.5",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",

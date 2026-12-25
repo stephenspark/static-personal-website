@@ -31,13 +31,14 @@ Built with [Astro](https://astro.build), [Tailwind CSS v4](https://tailwindcss.c
 src/
 ├── components/
 │   ├── Icon.astro              # Shared inline SVG UI icons
+│   ├── LineChart.astro         # Reusable Observable Plot SVG line/area chart
 │   ├── LocationStatus.astro    # Location label, live clock, and weather toggle
 │   ├── PhotoGallery.astro      # Lens filters and row-first masonry gallery
 │   ├── PhotoLightbox.astro     # Native <dialog> lightbox with progressive loading
 │   ├── PhotosUnavailable.astro # Glass sync unavailable fallback state
 │   └── ScrollToTop.astro       # Floating back-to-top button for long pages
 ├── content/
-│   └── journal/                # Markdown journal entries (.md)
+│   └── journal/                # Markdown/MDX journal entries (.md, .mdx)
 ├── layouts/
 │   └── Layout.astro            # Root layout: theme toggle, meta, analytics
 ├── lib/
