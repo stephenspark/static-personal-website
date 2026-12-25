@@ -2,6 +2,7 @@
 import { Image } from "astro:assets";
 import Icon from "../components/Icon.astro";
 import LocationStatus from "../components/LocationStatus.astro";
+import TravelMapModal from "../components/TravelMapModal.astro";
 import Layout from "../layouts/Layout.astro";
 import { SEATTLE_LOCATION } from "../lib/weather";
 ---
@@ -55,8 +56,17 @@ import { SEATTLE_LOCATION } from "../lib/weather";
         </p>
         <p>
           Outside of work, I enjoy tinkering with new web tools, studying foreign languages,
-          bouldering, traveling, watching basketball, and taking photos with my Fujifilm kit. You
-          can also view my{" "}
+          bouldering,{" "}
+          <button
+            type="button"
+            data-open-travel-map
+            aria-haspopup="dialog"
+            aria-controls="travel-map-dialog"
+            class="cursor-pointer font-medium text-base-content underline decoration-base-content/30 underline-offset-4 transition-colors hover:decoration-primary focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            traveling
+          </button>
+          , watching basketball, and taking photos with my Fujifilm kit. You can also view my{" "}
           <a
             href="https://stephen-park-personal-website-public.s3.amazonaws.com/assets/StephenParkResume2026.pdf"
             target="_blank"
@@ -109,4 +119,6 @@ import { SEATTLE_LOCATION } from "../lib/weather";
       </div>
     </div>
   </main>
+
+  <TravelMapModal />
 </Layout>

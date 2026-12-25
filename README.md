@@ -10,7 +10,7 @@ Built with [Astro](https://astro.build), [Tailwind CSS v4](https://tailwindcss.c
 | :------------------- | :--------------------------------------------------------------- |
 | Framework            | Astro 7 + MDX + Sitemap                                          |
 | Styling              | Tailwind CSS v4 + DaisyUI v5 + `@tailwindcss/typography`         |
-| Data Viz             | Observable Plot + `us-atlas` / `topojson-client`                 |
+| Data Viz             | Observable Plot + `world-atlas` / `us-atlas` / `topojson-client` |
 | Analytics            | Vercel Analytics + Speed Insights                                |
 | Testing              | Vitest                                                           |
 | Type-checking        | TypeScript 7.1 (`tsrs`) + `@astrojs/ts-content-mapper`           |
@@ -40,23 +40,30 @@ src/
 ├── components/
 │   ├── BarChart.astro          # Reusable Observable Plot SVG horizontal bar chart
 │   ├── Icon.astro              # Shared inline SVG UI icons
+│   ├── JournalToc.astro        # Responsive inline & sticky margin TOC for journal posts
 │   ├── LineChart.astro         # Reusable Observable Plot SVG line/area chart
 │   ├── LocationStatus.astro    # Location label, live clock, and weather toggle
 │   ├── PhotoGallery.astro      # Lens filters and row-first masonry gallery
-│   ├── PhotoLightbox.astro     # Native <dialog> lightbox with progressive loading
+│   ├── PhotoLightbox.astro     # Native <dialog> lightbox with ambient prominentColor glow
 │   ├── PhotosUnavailable.astro # Glass sync unavailable fallback state
+│   ├── ProseH2.astro           # MDX h2 component with clickable # anchor link
+│   ├── ProseH3.astro           # MDX h3 component with clickable # anchor link
 │   ├── ScrollToTop.astro       # Floating back-to-top button for long pages
+│   ├── TravelMapModal.astro    # Lazy-loaded <dialog> multi-view travel map & charts
 │   └── UsDotMap.astro          # Reusable Observable Plot U.S. Albers dot map
 ├── content/
 │   └── journal/                # Markdown/MDX journal entries (.md, .mdx)
 ├── data/
+│   ├── travels.json            # Editable travel stops metadata powering the home modal
 │   └── us-climbing-gyms.json   # Deduplicated OpenStreetMap U.S. climbing gyms
 ├── layouts/
 │   └── Layout.astro            # Root layout: nav, theme/contrast toggles, meta, analytics
 ├── lib/
 │   ├── glass.ts                # Build-time Glass profile photo loader
-│   ├── journal.ts              # Journal sorting, date, and reading-time helpers
+│   ├── journal.ts              # Journal sorting, transitions, TOC, date & reading-time helpers
 │   ├── json.ts                 # Safe JSON serializer for embedded script tags
+│   ├── travel-modal-client.ts  # Lazy-loaded interactive world/globe/U.S./chart modal controller
+│   ├── travels.ts              # Travel filtering, stats, Haversine arcs & aggregation helpers
 │   └── weather.ts              # Client-side Open-Meteo weather helper
 ├── pages/
 │   ├── journal/
@@ -76,6 +83,7 @@ tests/
 ├── glass.test.ts               # Glass profile parser and EXIF helpers
 ├── journal.test.ts             # Journal filtering, UTC dates, reading time
 ├── json.test.ts                # Safe JSON script serialization checks
+├── travels.test.ts             # Travel filtering, Haversine arcs, stats & breakdowns
 ├── vercel-config.test.ts       # Security headers and CSP verification
 └── weather.test.ts             # Open-Meteo client and WMO code mapping
 .github/workflows/

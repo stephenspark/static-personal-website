@@ -1,0 +1,390 @@
+---
+import travelsData from "../data/travels.json";
+import { serializeJsonForScript } from "../lib/json";
+import {
+  computeTravelStats,
+  formatPlaceLocation,
+  type TravelContinent,
+  type TravelPlace,
+  type TravelTag,
+} from "../lib/travels";
+import Icon from "./Icon.astro";
+
+const places = travelsData as TravelPlace[];
+const initialStats = computeTravelStats(places);
+
+const continents: readonly TravelContinent[] = [
+  "North America",
+  "Europe",
+  "Asia",
+  "Oceania",
+  "South America",
+];
+
+const tags: readonly TravelTag[] = [
+  "photography",
+  "food",
+  "bouldering",
+  "nature",
+  "city",
+  "language",
+  "work",
+];
+---
+
+<dialog
+  id="travel-map-dialog"
+  closedby="any"
+  aria-labelledby="travel-modal-title"
+  class="site-modal m-auto max-h-[92dvh] w-[min(94vw,64rem)] flex-col overflow-hidden rounded-2xl bg-base-100/98 text-base-content shadow-2xl ring-1 ring-base-content/14"
+>
+  <!-- Modal Header -->
+  <div class="flex items-start justify-between gap-4 border-b border-base-content/10 px-4 py-3.5 sm:px-6">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <Icon name="globe" size={16} class="shrink-0 text-primary" />
+        <h2 id="travel-modal-title" class="text-base font-semibold tracking-tight sm:text-lg">
+          Places Been
+        </h2>
+        <span class="rounded-md bg-primary/14 px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary">
+          Sample data
+        </span>
+      </div>
+      <p class="mt-0.5 text-xs text-base-content/55">
+        Placeholder travel log &amp; multi-view dataviz playground — edit{" "}
+        <code class="font-mono text-[11px] text-base-content/75">src/data/travels.json</code> to
+        customize or trim.
+      </p>
+    </div>
+
+    <button
+      id="travel-modal-close"
+      type="button"
+      autofocus
+      aria-label="Close travel map"
+      class="btn btn-circle shrink-0 btn-ghost text-base-content/75 btn-xs hover:bg-base-content/10 hover:text-base-content"
+    >
+      <Icon name="close" size={16} />
+    </button>
+  </div>
+
+  <!-- Scrollable Modal Body -->
+  <div class="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+    <!-- Live KPI Strip -->
+    <dl class="grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <div class="rounded-xl border border-base-content/8 bg-base-200/45 px-3 py-2">
+        <dt class="font-mono text-[10px] tracking-wide text-base-content/50 uppercase">Cities</dt>
+        <dd id="travel-kpi-cities" class="mt-0.5 font-mono text-base font-semibold tabular-nums">
+          {initialStats.cities}
+        </dd>
+      </div>
+      <div class="rounded-xl border border-base-content/8 bg-base-200/45 px-3 py-2">
+        <dt class="font-mono text-[10px] tracking-wide text-base-content/50 uppercase">
+          Countries
+        </dt>
+        <dd id="travel-kpi-countries" class="mt-0.5 font-mono text-base font-semibold tabular-nums">
+          {initialStats.countries}
+        </dd>
+      </div>
+      <div class="rounded-xl border border-base-content/8 bg-base-200/45 px-3 py-2">
+        <dt class="font-mono text-[10px] tracking-wide text-base-content/50 uppercase">Regions</dt>
+        <dd
+          id="travel-kpi-continents"
+          class="mt-0.5 font-mono text-base font-semibold tabular-nums"
+        >
+          {initialStats.continents}
+        </dd>
+      </div>
+      <div class="rounded-xl border border-base-content/8 bg-base-200/45 px-3 py-2">
+        <dt class="font-mono text-[10px] tracking-wide text-base-content/50 uppercase">Visits</dt>
+        <dd id="travel-kpi-visits" class="mt-0.5 font-mono text-base font-semibold tabular-nums">
+          {initialStats.totalVisits}
+        </dd>
+      </div>
+      <div class="rounded-xl border border-base-content/8 bg-base-200/45 px-3 py-2">
+        <dt class="font-mono text-[10px] tracking-wide text-base-content/50 uppercase">Days</dt>
+        <dd id="travel-kpi-days" class="mt-0.5 font-mono text-base font-semibold tabular-nums">
+          {initialStats.totalDays.toLocaleString("en-US")}
+        </dd>
+      </div>
+      <div class="rounded-xl border border-base-content/8 bg-base-200/45 px-3 py-2">
+        <dt class="font-mono text-[10px] tracking-wide text-base-content/50 uppercase">Farthest</dt>
+        <dd
+          id="travel-kpi-farthest"
+          title={initialStats.farthestCity ? `Farthest stop: ${initialStats.farthestCity}` : ""}
+          class="mt-0.5 font-mono text-base font-semibold tabular-nums"
+        >
+          {initialStats.farthestKm > 0
+            ? `${initialStats.farthestKm.toLocaleString("en-US")} km`
+            : "—"}
+        </dd>
+      </div>
+    </dl>
+
+    <!-- View Mode Tabs + Map Display Controls -->
+    <div class="flex flex-wrap items-center justify-between gap-2.5">
+      <div
+        role="group"
+        aria-label="Travel visualization view"
+        class="inline-flex flex-wrap items-center gap-1 rounded-xl border border-base-content/10 bg-base-200/50 p-1"
+      >
+        <button
+          type="button"
+          data-travel-view="world"
+          aria-pressed="true"
+          class="cursor-pointer rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65 aria-[pressed=false]:hover:text-base-content"
+        >
+          World Map
+        </button>
+        <button
+          type="button"
+          data-travel-view="globe"
+          aria-pressed="false"
+          class="cursor-pointer rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65 aria-[pressed=false]:hover:text-base-content"
+        >
+          3D Globe
+        </button>
+        <button
+          type="button"
+          data-travel-view="us"
+          aria-pressed="false"
+          class="cursor-pointer rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65 aria-[pressed=false]:hover:text-base-content"
+        >
+          U.S. Map
+        </button>
+        <button
+          type="button"
+          data-travel-view="charts"
+          aria-pressed="false"
+          class="cursor-pointer rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65 aria-[pressed=false]:hover:text-base-content"
+        >
+          Charts
+        </button>
+        <button
+          type="button"
+          data-travel-view="list"
+          aria-pressed="false"
+          class="cursor-pointer rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65 aria-[pressed=false]:hover:text-base-content"
+        >
+          Places Log
+        </button>
+      </div>
+
+      <div id="travel-map-options" class="flex flex-wrap items-center gap-2">
+        <button
+          id="travel-toggle-arcs"
+          type="button"
+          aria-pressed="true"
+          class="cursor-pointer rounded-lg border border-base-content/12 px-2.5 py-1 font-mono text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary/40 aria-pressed:bg-primary/12 aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content"
+        >
+          Flight arcs
+        </button>
+
+        <div
+          role="group"
+          aria-label="Pin sizing metric"
+          class="inline-flex items-center gap-0.5 rounded-lg border border-base-content/12 p-0.5 font-mono text-[11px]"
+        >
+          <span class="px-1.5 text-base-content/45">Size:</span>
+          <button
+            type="button"
+            data-travel-size="uniform"
+            aria-pressed="false"
+            class="cursor-pointer rounded-md px-1.5 py-0.5 transition-colors aria-pressed:bg-primary/16 aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content"
+          >
+            Equal
+          </button>
+          <button
+            type="button"
+            data-travel-size="visits"
+            aria-pressed="true"
+            class="cursor-pointer rounded-md px-1.5 py-0.5 transition-colors aria-pressed:bg-primary/16 aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content"
+          >
+            Visits
+          </button>
+          <button
+            type="button"
+            data-travel-size="days"
+            aria-pressed="false"
+            class="cursor-pointer rounded-md px-1.5 py-0.5 transition-colors aria-pressed:bg-primary/16 aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content"
+          >
+            Days
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Globe Rotation Presets (shown only in 3D Globe mode) -->
+    <div
+      id="travel-globe-presets"
+      hidden
+      role="group"
+      aria-label="Globe camera focus presets"
+      class="flex flex-wrap items-center gap-1.5"
+    ></div>
+
+    <!-- Main Visualization Stage -->
+    <div
+      id="travel-viz-stage"
+      class="min-h-[280px] rounded-2xl border border-base-content/10 bg-base-200/35 p-3 sm:p-4 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:overflow-visible"
+    ></div>
+
+    <!-- Legend + Dynamic Filters -->
+    <div class="space-y-2.5 rounded-xl border border-base-content/8 bg-base-200/30 p-3 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] text-base-content/60">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="inline-block h-2.5 w-2.5 rounded-full bg-accent"></span>
+            Home
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="inline-block h-2.5 w-2.5 rounded-full bg-secondary"></span>
+            Lived
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="inline-block h-2.5 w-2.5 rounded-full bg-primary"></span>
+            Visited
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="inline-block h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-primary/45 ring-offset-1 ring-offset-base-100"></span>
+            Favorite
+          </span>
+        </div>
+
+        <button
+          id="travel-reset-filters"
+          type="button"
+          hidden
+          class="cursor-pointer font-mono text-[11px] text-primary underline decoration-primary/40 underline-offset-3 hover:decoration-primary"
+        >
+          Reset filters
+        </button>
+      </div>
+
+      <!-- Continent & Status Filters -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="mr-1 font-mono text-[10px] tracking-wide text-base-content/45 uppercase">
+          Region
+        </span>
+        <button
+          type="button"
+          data-travel-continent="all"
+          aria-pressed="true"
+          class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+        >
+          All
+        </button>
+        {continents.map((continent) => (
+          <button
+            type="button"
+            data-travel-continent={continent}
+            aria-pressed="false"
+            class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+          >
+            {continent}
+          </button>
+        ))}
+
+        <span aria-hidden="true" class="mx-1 text-base-content/20">
+          |
+        </span>
+
+        <button
+          type="button"
+          data-travel-status="all"
+          aria-pressed="true"
+          class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+        >
+          Any status
+        </button>
+        <button
+          type="button"
+          data-travel-status="favorites"
+          aria-pressed="false"
+          class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+        >
+          Favorites ★
+        </button>
+        <button
+          type="button"
+          data-travel-status="home-lived"
+          aria-pressed="false"
+          class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+        >
+          Lived &amp; Home
+        </button>
+      </div>
+
+      <!-- Tag Filters -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="mr-1 font-mono text-[10px] tracking-wide text-base-content/45 uppercase">
+          Theme
+        </span>
+        <button
+          type="button"
+          data-travel-tag="all"
+          aria-pressed="true"
+          class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+        >
+          All
+        </button>
+        {tags.map((tag) => (
+          <button
+            type="button"
+            data-travel-tag={tag}
+            aria-pressed="false"
+            class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+          >
+            #{tag}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <p id="travel-filter-live" aria-live="polite" class="sr-only"></p>
+
+    <!-- Accessible table summary for screen readers -->
+    <table class="sr-only">
+      <caption>Places visited by Stephen Park</caption>
+      <thead>
+        <tr>
+          <th scope="col">Location</th>
+          <th scope="col">Continent</th>
+          <th scope="col">Status</th>
+          <th scope="col">Visits</th>
+          <th scope="col">Days</th>
+          <th scope="col">Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {places.map((place) => (
+          <tr>
+            <td>{formatPlaceLocation(place)}</td>
+            <td>{place.continent}</td>
+            <td>{place.status}</td>
+            <td>{place.visits}</td>
+            <td>{place.days}</td>
+            <td>{place.highlight}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</dialog>
+
+<script id="travel-places-data" type="application/json" set:html={serializeJsonForScript(places)} />
+
+<script>
+  const triggers = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-open-travel-map]"),
+  );
+  if (triggers.length > 0) {
+    let modalModulePromise: Promise<typeof import("../lib/travel-modal-client")> | undefined;
+    for (const trigger of triggers) {
+      trigger.addEventListener("click", () => {
+        modalModulePromise ??= import("../lib/travel-modal-client");
+        void modalModulePromise.then((mod) => mod.openTravelModal());
+      });
+    }
+  }
+</script>

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   estimateReadingMinutes,
   formatJournalDate,
+  getJournalTransitionId,
   getPublishedJournalEntries,
+  getTocHeadings,
   type JournalEntryLike,
 } from "../src/lib/journal";
 
@@ -55,5 +57,22 @@ describe("journal helpers", () => {
         `import LineChart from "../../components/LineChart.astro";\n\nShort note.\n\n<LineChart data={[${"{ x: 2020, y: 500 }, ".repeat(80)}]} />`,
       ),
     ).toBe(1);
+  });
+
+  it("sanitizes journal slugs into safe CSS view-transition identifiers", () => {
+    expect(getJournalTransitionId("why-bouldering-clicked")).toBe("why-bouldering-clicked");
+    expect(getJournalTransitionId("2026/trip notes!")).toBe("2026-trip-notes-");
+    expect(getJournalTransitionId("---")).toBe("entry");
+  });
+
+  it("filters headings to h2 and h3 for the table of contents", () => {
+    expect(
+      getTocHeadings([
+        { depth: 1, slug: "title", text: "Title" },
+        { depth: 2, slug: "section", text: "Section" },
+        { depth: 3, slug: "subsection", text: "Subsection" },
+        { depth: 4, slug: "deep", text: "Deep" },
+      ]).map((h) => h.slug),
+    ).toEqual(["section", "subsection"]);
   });
 });
