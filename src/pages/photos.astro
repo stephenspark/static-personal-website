@@ -135,43 +135,33 @@ const lightboxPayload: LightboxPhoto[] = photos.map((p, index) => ({
 >
   <main class="mx-auto w-full max-w-5xl flex-1 px-6 py-12 sm:py-16">
     <div class="animate-fade-up">
-      <div
-        class:list={[
-          "flex flex-col justify-between gap-4 sm:flex-row sm:items-end",
-          lensFilters.length > 1 ? "mb-6" : "mb-10",
-        ]}
-      >
-        <div>
-          <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Photography</h1>
-          <p class="mt-1.5 text-sm text-base-content/70">
-            Pinned favorites &amp; latest from Glass
-          </p>
-          {gearItems.length > 0 && (
-            <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/65">
-              {gearItems.map((item, idx) => (
-                <>
-                  {idx > 0 && (
-                    <span aria-hidden="true" class="text-base-content/25">
-                      &middot;
-                    </span>
-                  )}
-                  <span>{item}</span>
-                </>
-              ))}
-            </p>
-          )}
-        </div>
-
-        {hasPhotos && (
+      <div class:list={[lensFilters.length > 1 ? "mb-6" : "mb-10"]}>
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Photography</h1>
+        <p class="mt-1.5 text-sm text-base-content/70">
+          Pinned favorites &amp; latest from{" "}
           <a
             href={GLASS_PROFILE_URL}
             target="_blank"
             rel="noreferrer"
-            class="inline-flex h-8 items-center gap-1.5 self-start rounded-lg px-3 text-xs font-medium text-base-content/75 transition-colors hover:bg-base-content/8 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:self-auto"
+            class="inline-flex items-center gap-0.5 font-medium text-base-content underline decoration-base-content/50 underline-offset-4 transition-colors hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            View all on Glass
-            <Icon name="arrow-up-right" size={14} />
+            Glass
+            <Icon name="arrow-up-right" size={12} />
           </a>
+        </p>
+        {gearItems.length > 0 && (
+          <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/65">
+            {gearItems.map((item, idx) => (
+              <>
+                {idx > 0 && (
+                  <span aria-hidden="true" class="text-base-content/25">
+                    &middot;
+                  </span>
+                )}
+                <span>{item}</span>
+              </>
+            ))}
+          </p>
         )}
       </div>
 
