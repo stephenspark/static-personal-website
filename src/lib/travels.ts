@@ -28,6 +28,7 @@ export type TravelStatusFilter = "all" | TravelStatus;
 
 export interface TravelFilters {
   continent: "all" | TravelContinent;
+  countryIso?: string;
   status: TravelStatusFilter;
 }
 
@@ -51,6 +52,7 @@ export interface RegionBreakdown {
 export interface CountryBreakdown {
   country: string;
   countryIso: string;
+  continent: TravelContinent;
   cities: number;
   visited: number;
   planned: number;
@@ -60,8 +62,12 @@ export function filterTravels(
   places: readonly TravelPlace[],
   filters: TravelFilters,
 ): TravelPlace[] {
+  const countryFilter = filters.countryIso ?? "all";
   return places.filter((place) => {
     if (filters.continent !== "all" && place.continent !== filters.continent) {
+      return false;
+    }
+    if (countryFilter !== "all" && place.countryIso !== countryFilter) {
       return false;
     }
     if (filters.status !== "all" && place.status !== filters.status) {
@@ -146,6 +152,7 @@ export function computeCountryBreakdown(places: readonly TravelPlace[]): Country
     const existing = map.get(place.countryIso) ?? {
       country: place.country,
       countryIso: place.countryIso,
+      continent: place.continent,
       cities: 0,
       visited: 0,
       planned: 0,

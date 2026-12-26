@@ -10,7 +10,7 @@ import {
   type TravelStatusFilter,
 } from "./travels";
 
-type ViewMode = "world" | "region" | "charts";
+type ViewMode = "map" | "charts";
 
 interface RegionViewport {
   bounds: [[number, number], [number, number]];
@@ -24,7 +24,7 @@ const REGION_VIEWPORTS: Record<TravelContinent, RegionViewport> = {
       [-168, 15],
       [-52, 71],
     ],
-    aspect: 0.62,
+    aspect: 0.6,
     showUsStates: true,
   },
   Europe: {
@@ -32,28 +32,28 @@ const REGION_VIEWPORTS: Record<TravelContinent, RegionViewport> = {
       [-24, 35],
       [42, 70],
     ],
-    aspect: 0.62,
+    aspect: 0.6,
   },
   Asia: {
     bounds: [
       [58, -8],
       [152, 56],
     ],
-    aspect: 0.6,
+    aspect: 0.58,
   },
   "South America": {
     bounds: [
       [-84, -56],
       [-33, 14],
     ],
-    aspect: 0.68,
+    aspect: 0.66,
   },
   Africa: {
     bounds: [
       [-20, -36],
       [54, 38],
     ],
-    aspect: 0.66,
+    aspect: 0.64,
   },
   Oceania: {
     bounds: [
@@ -63,6 +63,16 @@ const REGION_VIEWPORTS: Record<TravelContinent, RegionViewport> = {
     aspect: 0.58,
   },
 };
+
+interface GeoFeature {
+  type: string;
+  id?: string | number;
+  properties?: { name?: string };
+  geometry?: {
+    type: string;
+    coordinates: unknown;
+  };
+}
 
 function makeBoundsDomain(bounds: [[number, number], [number, number]]) {
   const [[west, south], [east, north]] = bounds;
@@ -81,6 +91,59 @@ function makeBoundsDomain(bounds: [[number, number], [number, number]]) {
       [east, midLat],
     ],
   };
+}
+
+function collectCoordinates(coords: unknown, out: Array<[number, number]>): void {
+  if (!Array.isArray(coords)) return;
+  if (coords.length >= 2 && typeof coords[0] === "number" && typeof coords[1] === "number") {
+    out.push([coords[0], coords[1]]);
+    return;
+  }
+  for (const child of coords) {
+    collectCoordinates(child, out);
+  }
+}
+
+function computeCountryBounds(
+  feature: GeoFeature | undefined,
+  places: readonly TravelPlace[],
+): [[number, number], [number, number]] {
+  const pts: Array<[number, number]> = [];
+  if (feature?.geometry?.coordinates) {
+    collectCoordinates(feature.geometry.coordinates, pts);
+  }
+  for (const p of places) {
+    pts.push([p.lon, p.lat]);
+  }
+
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  for (const [lon, lat] of pts) {
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  }
+
+  // Fallback for antimeridian-spanning geometries: zoom tightly around the plotted places
+  if (!Number.isFinite(minLon) || maxLon - minLon > 170) {
+    minLon = Math.min(...places.map((p) => p.lon));
+    maxLon = Math.max(...places.map((p) => p.lon));
+    minLat = Math.min(...places.map((p) => p.lat));
+    maxLat = Math.max(...places.map((p) => p.lat));
+  }
+
+  const lonSpan = Math.max(4, maxLon - minLon);
+  const latSpan = Math.max(3, maxLat - minLat);
+  const padLon = Math.max(1.2, lonSpan * 0.18);
+  const padLat = Math.max(1, latSpan * 0.18);
+
+  return [
+    [Math.max(-179.5, minLon - padLon), Math.max(-80, minLat - padLat)],
+    [Math.min(179.5, maxLon + padLon), Math.min(82, maxLat + padLat)],
+  ];
 }
 
 async function loadMapDeps() {
@@ -103,11 +166,12 @@ async function loadMapDeps() {
 
   const countries = topojson.feature(worldTopo, worldTopo.objects.countries) as {
     type: string;
-    features: Array<{ id?: string | number; properties?: { name?: string } }>;
+    features: GeoFeature[];
   };
   const usStates = topojson.feature(usTopo, usTopo.objects.states);
+  const usNation = topojson.feature(usTopo, usTopo.objects.nation);
 
-  return { Plot, countries, usStates };
+  return { Plot, countries, usStates, usNation };
 }
 
 type MapDeps = Awaited<ReturnType<typeof loadMapDeps>>;
@@ -178,9 +242,9 @@ function initTravelModal(): void {
   const dialog = document.getElementById("travel-map-dialog") as HTMLDialogElement | null;
   const dataEl = document.getElementById("travel-places-data");
   const stageEl = document.getElementById("travel-viz-stage");
-  const allRegionBtn = document.querySelector<HTMLButtonElement>(
-    'button[data-travel-continent="all"]',
-  );
+  const breadcrumbEl = document.getElementById("travel-breadcrumb");
+  const countryFilterRow = document.getElementById("travel-country-row");
+  const countryButtonsWrap = document.getElementById("travel-country-buttons");
   const statusLiveEl = document.getElementById("travel-filter-live");
   const closeBtn = document.getElementById("travel-modal-close");
   const resetBtn = document.getElementById("travel-reset-filters") as HTMLButtonElement | null;
@@ -192,13 +256,22 @@ function initTravelModal(): void {
   const allPlaces = JSON.parse(dataEl.textContent || "[]") as TravelPlace[];
   const { supportsTopLayerExit, closeDialog } = createTopLayerHelpers(dialog);
 
+  // Lookup country metadata by ISO for click-to-drill-down on map polygons
+  const countryMetaByIso = new Map<string, { country: string; continent: TravelContinent }>();
+  for (const place of allPlaces) {
+    const iso = place.countryIso.padStart(3, "0");
+    if (!countryMetaByIso.has(iso)) {
+      countryMetaByIso.set(iso, { country: place.country, continent: place.continent });
+    }
+  }
+
   let depsPromise: Promise<MapDeps> | undefined;
   let deps: MapDeps | null = null;
 
-  let activeView: ViewMode = "world";
-  let activeRegion: TravelContinent = "North America";
-  const filters: TravelFilters = {
+  let activeView: ViewMode = "map";
+  const filters: Required<TravelFilters> = {
     continent: "all",
+    countryIso: "all",
     status: "all",
   };
 
@@ -216,29 +289,147 @@ function initTravelModal(): void {
     dialog.querySelectorAll<HTMLButtonElement>("button[data-travel-status]"),
   );
 
-  function effectiveContinent(): "all" | TravelContinent {
-    return activeView === "region" ? activeRegion : filters.continent;
+  function hasActiveFilters(): boolean {
+    return filters.continent !== "all" || filters.countryIso !== "all" || filters.status !== "all";
   }
 
-  function hasActiveFilters(): boolean {
-    if (activeView === "region") {
-      return filters.status !== "all" || activeRegion !== "North America";
+  function renderBreadcrumb(): void {
+    if (!breadcrumbEl) return;
+    breadcrumbEl.hidden = activeView !== "map";
+    if (activeView !== "map") return;
+
+    breadcrumbEl.replaceChildren();
+
+    const addCrumb = (label: string, isCurrent: boolean, onClick?: () => void) => {
+      if (isCurrent) {
+        const span = document.createElement("span");
+        span.setAttribute("aria-current", "location");
+        span.className = "font-medium text-base-content";
+        span.textContent = label;
+        breadcrumbEl.appendChild(span);
+      } else {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className =
+          "cursor-pointer text-base-content/60 underline decoration-base-content/25 underline-offset-3 transition-colors hover:text-primary hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+        btn.textContent = label;
+        if (onClick) btn.addEventListener("click", onClick);
+        breadcrumbEl.appendChild(btn);
+      }
+    };
+
+    const addSep = () => {
+      const sep = document.createElement("span");
+      sep.setAttribute("aria-hidden", "true");
+      sep.className = "text-base-content/30";
+      sep.textContent = "/";
+      breadcrumbEl.appendChild(sep);
+    };
+
+    const atWorld = filters.continent === "all" && filters.countryIso === "all";
+    addCrumb("World", atWorld, () => {
+      filters.continent = "all";
+      filters.countryIso = "all";
+      renderCurrentView();
+    });
+
+    if (filters.continent !== "all") {
+      addSep();
+      const atRegion = filters.countryIso === "all";
+      addCrumb(filters.continent, atRegion, () => {
+        filters.countryIso = "all";
+        renderCurrentView();
+      });
     }
-    return filters.continent !== "all" || filters.status !== "all";
+
+    if (filters.countryIso !== "all") {
+      const countryName =
+        countryMetaByIso.get(filters.countryIso.padStart(3, "0"))?.country ?? filters.countryIso;
+      addSep();
+      addCrumb(countryName, true);
+    }
+
+    if (atWorld) {
+      const hint = document.createElement("span");
+      hint.className = "ml-auto hidden font-mono text-[11px] text-base-content/45 sm:inline";
+      hint.textContent = "Pick a region below or click a highlighted country to zoom in";
+      breadcrumbEl.appendChild(hint);
+    } else if (filters.countryIso === "all") {
+      const hint = document.createElement("span");
+      hint.className = "ml-auto hidden font-mono text-[11px] text-base-content/45 sm:inline";
+      hint.textContent = "Pick or click a highlighted country to zoom in";
+      breadcrumbEl.appendChild(hint);
+    }
+  }
+
+  function renderCountryPills(): void {
+    if (!countryFilterRow || !countryButtonsWrap) return;
+
+    if (filters.continent === "all") {
+      countryFilterRow.hidden = true;
+      countryButtonsWrap.replaceChildren();
+      return;
+    }
+
+    const regionPlaces = filterTravels(allPlaces, {
+      continent: filters.continent,
+      status: filters.status,
+    });
+    const regionCountries = computeCountryBreakdown(regionPlaces);
+
+    if (regionCountries.length === 0) {
+      countryFilterRow.hidden = true;
+      countryButtonsWrap.replaceChildren();
+      return;
+    }
+
+    countryFilterRow.hidden = false;
+    countryButtonsWrap.replaceChildren();
+
+    const pillClass =
+      "inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content";
+
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = pillClass;
+    allBtn.setAttribute("aria-pressed", filters.countryIso === "all" ? "true" : "false");
+    allBtn.textContent = `All ${filters.continent}`;
+    allBtn.addEventListener("click", () => {
+      if (filters.countryIso === "all") return;
+      filters.countryIso = "all";
+      renderCurrentView();
+    });
+    countryButtonsWrap.appendChild(allBtn);
+
+    for (const item of regionCountries) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = pillClass;
+      btn.setAttribute("aria-pressed", filters.countryIso === item.countryIso ? "true" : "false");
+
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = item.country;
+      const countSpan = document.createElement("span");
+      countSpan.className = "text-[10px] tabular-nums opacity-60";
+      countSpan.textContent = String(item.cities);
+      btn.append(nameSpan, countSpan);
+
+      btn.addEventListener("click", () => {
+        filters.countryIso = filters.countryIso === item.countryIso ? "all" : item.countryIso;
+        renderCurrentView();
+      });
+      countryButtonsWrap.appendChild(btn);
+    }
   }
 
   function syncControlStates(): void {
-    const selectedRegion = effectiveContinent();
     for (const btn of viewButtons) {
       btn.setAttribute("aria-pressed", btn.dataset.travelView === activeView ? "true" : "false");
-    }
-    if (allRegionBtn) {
-      allRegionBtn.hidden = activeView === "region";
     }
     for (const btn of continentButtons) {
       btn.setAttribute(
         "aria-pressed",
-        (btn.dataset.travelContinent ?? "all") === selectedRegion ? "true" : "false",
+        (btn.dataset.travelContinent ?? "all") === filters.continent ? "true" : "false",
       );
     }
     for (const btn of statusButtons) {
@@ -250,6 +441,8 @@ function initTravelModal(): void {
     if (resetBtn) {
       resetBtn.hidden = !hasActiveFilters();
     }
+    renderBreadcrumb();
+    renderCountryPills();
   }
 
   function updateKpis(filtered: readonly TravelPlace[]): void {
@@ -281,50 +474,186 @@ function initTravelModal(): void {
     return { visitedIsos, plannedOnlyIsos };
   }
 
-  function renderMapPlot(
-    filtered: readonly TravelPlace[],
-    mode: "world" | "region",
-    region: TravelContinent,
+  function wireCountryClickDrilldown(
+    svg: Element,
+    features: readonly GeoFeature[],
+    layerSelector: string,
   ): void {
+    const paths = svg.querySelectorAll<SVGElement>(layerSelector);
+    paths.forEach((pathEl, index) => {
+      const feature = features[index];
+      const iso = String(feature?.id ?? "").padStart(3, "0");
+      const meta = countryMetaByIso.get(iso);
+      if (!meta) return;
+
+      pathEl.style.cursor = "pointer";
+      pathEl.addEventListener("click", () => {
+        filters.continent = meta.continent;
+        filters.countryIso = iso;
+        renderCurrentView();
+      });
+    });
+  }
+
+  function renderDrilldownMap(filtered: readonly TravelPlace[]): void {
     if (!stageEl || !deps) return;
-    const { Plot, countries, usStates } = deps;
+    const { Plot, countries, usStates, usNation } = deps;
     const width = Math.max(300, Math.round(stageEl.clientWidth || 760));
     const compact = width < 480;
-    const viewport = REGION_VIEWPORTS[region];
-    const height =
-      mode === "world" ? Math.round(width * 0.52) : Math.round(width * viewport.aspect);
+
+    const isCountryLevel = filters.countryIso !== "all";
+    const isRegionLevel = !isCountryLevel && filters.continent !== "all";
+    const isUsCountry = isCountryLevel && filters.countryIso === "840";
 
     const { visitedIsos, plannedOnlyIsos } = buildCountryStatusLayers(filtered);
-    const visitedFeatures = {
-      type: "FeatureCollection",
-      features: countries.features.filter((f) =>
-        visitedIsos.has(String(f.id ?? "").padStart(3, "0")),
-      ),
-    };
-    const plannedFeatures = {
-      type: "FeatureCollection",
-      features: countries.features.filter((f) =>
-        plannedOnlyIsos.has(String(f.id ?? "").padStart(3, "0")),
-      ),
-    };
+    const visitedFeatures = countries.features.filter((f) =>
+      visitedIsos.has(String(f.id ?? "").padStart(3, "0")),
+    );
+    const plannedFeatures = countries.features.filter((f) =>
+      plannedOnlyIsos.has(String(f.id ?? "").padStart(3, "0")),
+    );
 
     const visitedPlaces = filtered.filter((p) => p.status === "visited");
     const plannedPlaces = filtered.filter((p) => p.status === "planned");
-    const dotRadius = mode === "region" ? (compact ? 3.2 : 4) : compact ? 2.6 : 3.3;
 
-    const projection =
-      mode === "world"
-        ? ({ type: "equal-earth" } as const)
-        : ({
-            type: "mercator",
-            domain: makeBoundsDomain(viewport.bounds),
-          } as const);
+    const activeCountryFeature = isCountryLevel
+      ? countries.features.find(
+          (f) => String(f.id ?? "").padStart(3, "0") === filters.countryIso.padStart(3, "0"),
+        )
+      : undefined;
+
+    let height = Math.round(width * 0.52);
+    let projection: NonNullable<Parameters<typeof Plot.plot>[0]>["projection"] = {
+      type: "equal-earth",
+    };
+    let clip = false;
+    let showUsStatesOverlay = false;
+
+    if (isUsCountry) {
+      height = Math.round(width * 0.58);
+      projection = "albers-usa";
+      clip = false;
+    } else if (isCountryLevel) {
+      height = Math.round(width * 0.58);
+      const countryBounds = computeCountryBounds(activeCountryFeature, filtered);
+      projection = {
+        type: "mercator",
+        domain: makeBoundsDomain(countryBounds),
+      };
+      clip = true;
+    } else if (isRegionLevel) {
+      const viewport = REGION_VIEWPORTS[filters.continent as TravelContinent];
+      height = Math.round(width * viewport.aspect);
+      projection = {
+        type: "mercator",
+        domain: makeBoundsDomain(viewport.bounds),
+      };
+      clip = true;
+      showUsStatesOverlay = Boolean(viewport.showUsStates);
+    }
+
+    const dotRadius = isCountryLevel
+      ? compact
+        ? 3.4
+        : 4.3
+      : isRegionLevel
+        ? compact
+          ? 3
+          : 3.8
+        : compact
+          ? 2.6
+          : 3.3;
+
+    const showCityLabels =
+      (isCountryLevel || isRegionLevel) && filtered.length > 0 && filtered.length <= 10;
+
+    const baseGeoMarks = isUsCountry
+      ? [
+          Plot.geo(usStates, {
+            fill: "var(--color-primary)",
+            fillOpacity: 0.14,
+            stroke: "var(--color-base-content)",
+            strokeOpacity: 0.24,
+            strokeWidth: 0.75,
+          }),
+          Plot.geo(usNation, {
+            fill: "none",
+            stroke: "var(--color-primary)",
+            strokeOpacity: 0.5,
+            strokeWidth: 1,
+          }),
+        ]
+      : [
+          ...(!isRegionLevel && !isCountryLevel
+            ? [
+                Plot.sphere({
+                  fill: "var(--color-base-200)",
+                  fillOpacity: 0.45,
+                  stroke: "var(--color-base-content)",
+                  strokeOpacity: 0.18,
+                  strokeWidth: 1,
+                }),
+              ]
+            : []),
+          Plot.graticule({
+            stroke: "var(--color-base-content)",
+            strokeOpacity: 0.08,
+            strokeWidth: 0.6,
+          }),
+          Plot.geo(countries, {
+            fill: "var(--color-base-100)",
+            fillOpacity: isCountryLevel ? 0.55 : 0.85,
+            stroke: "var(--color-base-content)",
+            strokeOpacity: 0.18,
+            strokeWidth: 0.6,
+          }),
+          ...(showUsStatesOverlay
+            ? [
+                Plot.geo(usStates, {
+                  fill: "none",
+                  stroke: "var(--color-base-content)",
+                  strokeOpacity: 0.14,
+                  strokeWidth: 0.5,
+                }),
+              ]
+            : []),
+          ...(visitedFeatures.length > 0
+            ? [
+                Plot.geo(
+                  { type: "FeatureCollection", features: visitedFeatures },
+                  {
+                    className: "travel-visited-country",
+                    fill: "var(--color-primary)",
+                    fillOpacity: isCountryLevel ? 0.24 : 0.22,
+                    stroke: "var(--color-primary)",
+                    strokeOpacity: 0.52,
+                    strokeWidth: isCountryLevel ? 1.1 : 0.8,
+                  },
+                ),
+              ]
+            : []),
+          ...(plannedFeatures.length > 0
+            ? [
+                Plot.geo(
+                  { type: "FeatureCollection", features: plannedFeatures },
+                  {
+                    className: "travel-planned-country",
+                    fill: "var(--color-accent)",
+                    fillOpacity: isCountryLevel ? 0.24 : 0.22,
+                    stroke: "var(--color-accent)",
+                    strokeOpacity: 0.58,
+                    strokeWidth: isCountryLevel ? 1.1 : 0.8,
+                  },
+                ),
+              ]
+            : []),
+        ];
 
     const svg = Plot.plot({
       width,
       height,
       margin: 6,
-      clip: mode === "region",
+      clip,
       projection,
       style: {
         background: "transparent",
@@ -334,61 +663,7 @@ function initTravelModal(): void {
         overflow: "visible",
       },
       marks: [
-        ...(mode === "world"
-          ? [
-              Plot.sphere({
-                fill: "var(--color-base-200)",
-                fillOpacity: 0.45,
-                stroke: "var(--color-base-content)",
-                strokeOpacity: 0.18,
-                strokeWidth: 1,
-              }),
-            ]
-          : []),
-        Plot.graticule({
-          stroke: "var(--color-base-content)",
-          strokeOpacity: 0.08,
-          strokeWidth: 0.6,
-        }),
-        Plot.geo(countries, {
-          fill: "var(--color-base-100)",
-          fillOpacity: 0.85,
-          stroke: "var(--color-base-content)",
-          strokeOpacity: 0.18,
-          strokeWidth: 0.6,
-        }),
-        ...(mode === "region" && viewport.showUsStates
-          ? [
-              Plot.geo(usStates, {
-                fill: "none",
-                stroke: "var(--color-base-content)",
-                strokeOpacity: 0.14,
-                strokeWidth: 0.5,
-              }),
-            ]
-          : []),
-        ...(visitedFeatures.features.length > 0
-          ? [
-              Plot.geo(visitedFeatures, {
-                fill: "var(--color-primary)",
-                fillOpacity: 0.22,
-                stroke: "var(--color-primary)",
-                strokeOpacity: 0.5,
-                strokeWidth: 0.8,
-              }),
-            ]
-          : []),
-        ...(plannedFeatures.features.length > 0
-          ? [
-              Plot.geo(plannedFeatures, {
-                fill: "var(--color-accent)",
-                fillOpacity: 0.22,
-                stroke: "var(--color-accent)",
-                strokeOpacity: 0.55,
-                strokeWidth: 0.8,
-              }),
-            ]
-          : []),
+        ...baseGeoMarks,
         ...(visitedPlaces.length > 0
           ? [
               Plot.dot(visitedPlaces, {
@@ -430,7 +705,7 @@ function initTravelModal(): void {
               }),
             ]
           : []),
-        ...(mode === "region" && filtered.length > 0 && filtered.length <= 12
+        ...(showCityLabels
           ? [
               Plot.text(filtered, {
                 x: "lon",
@@ -476,6 +751,12 @@ function initTravelModal(): void {
       ],
     });
 
+    // Enable click-to-drill-down on highlighted country polygons when not already zoomed into a country
+    if (!isCountryLevel) {
+      wireCountryClickDrilldown(svg, visitedFeatures, "g.travel-visited-country path");
+      wireCountryClickDrilldown(svg, plannedFeatures, "g.travel-planned-country path");
+    }
+
     const wrap = document.createElement("div");
     wrap.className = "relative";
     wrap.appendChild(svg);
@@ -484,8 +765,8 @@ function initTravelModal(): void {
       const badge = document.createElement("p");
       badge.className = "mt-2 text-center font-mono text-[11px] text-base-content/50";
       badge.textContent =
-        mode === "region"
-          ? `No ${filters.status === "all" ? "" : `${filters.status} `}places logged in ${region} yet.`
+        filters.continent !== "all"
+          ? `No ${filters.status === "all" ? "" : `${filters.status} `}places logged in ${filters.continent} yet.`
           : "No places match the current filters.";
       wrap.appendChild(badge);
     }
@@ -556,8 +837,7 @@ function initTravelModal(): void {
           text: (d: (typeof regions)[number]) => `${d.cities}`,
           dx: 7,
           textAnchor: "start",
-          fill: (d: (typeof regions)[number]) =>
-            d.cities > 0 ? "var(--color-base-content)" : "var(--color-base-content)",
+          fill: "var(--color-base-content)",
           fillOpacity: (d: (typeof regions)[number]) => (d.cities > 0 ? 1 : 0.45),
           fontWeight: 500,
         }),
@@ -646,10 +926,7 @@ function initTravelModal(): void {
 
   function renderCurrentView(): void {
     syncControlStates();
-    const filtered = filterTravels(allPlaces, {
-      continent: effectiveContinent(),
-      status: filters.status,
-    });
+    const filtered = filterTravels(allPlaces, filters);
     updateKpis(filtered);
 
     if (!deps) {
@@ -670,10 +947,8 @@ function initTravelModal(): void {
       return;
     }
 
-    if (activeView === "world") {
-      renderMapPlot(filtered, "world", activeRegion);
-    } else if (activeView === "region") {
-      renderMapPlot(filtered, "region", activeRegion);
+    if (activeView === "map") {
+      renderDrilldownMap(filtered);
     } else {
       renderCharts(filtered);
     }
@@ -681,8 +956,8 @@ function initTravelModal(): void {
 
   function resetFilters(): void {
     filters.continent = "all";
+    filters.countryIso = "all";
     filters.status = "all";
-    activeRegion = "North America";
     renderCurrentView();
   }
 
@@ -690,9 +965,6 @@ function initTravelModal(): void {
     btn.addEventListener("click", () => {
       const next = btn.dataset.travelView as ViewMode | undefined;
       if (!next || next === activeView) return;
-      if (next === "region" && filters.continent !== "all") {
-        activeRegion = filters.continent;
-      }
       activeView = next;
       renderCurrentView();
     });
@@ -701,16 +973,12 @@ function initTravelModal(): void {
   for (const btn of continentButtons) {
     btn.addEventListener("click", () => {
       const next = (btn.dataset.travelContinent ?? "all") as "all" | TravelContinent;
-      if (activeView === "region") {
-        if (next === "all") return;
-        activeRegion = next;
-        filters.continent = next;
+      if (next === filters.continent && filters.countryIso === "all" && next !== "all") {
+        filters.continent = "all";
       } else {
-        filters.continent = filters.continent === next && next !== "all" ? "all" : next;
-        if (filters.continent !== "all") {
-          activeRegion = filters.continent;
-        }
+        filters.continent = next;
       }
+      filters.countryIso = "all";
       renderCurrentView();
     });
   }
@@ -719,6 +987,10 @@ function initTravelModal(): void {
     btn.addEventListener("click", () => {
       const next = (btn.dataset.travelStatus ?? "all") as TravelStatusFilter;
       filters.status = filters.status === next && next !== "all" ? "all" : next;
+      // Clear selected country if no places remain in it under the new status filter
+      if (filters.countryIso !== "all" && filterTravels(allPlaces, filters).length === 0) {
+        filters.countryIso = "all";
+      }
       renderCurrentView();
     });
   }

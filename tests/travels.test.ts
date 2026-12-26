@@ -68,12 +68,19 @@ const FIXTURE_TRAVELS: readonly TravelPlace[] = [
 ];
 
 describe("travels helpers", () => {
-  it("filters places by continent and visited/planned status", () => {
+  it("filters places by continent, countryIso, and visited/planned status", () => {
     const europePlanned = filterTravels(FIXTURE_TRAVELS, {
       continent: "Europe",
       status: "planned",
     });
     expect(europePlanned.map((p) => p.id)).toEqual(["london"]);
+
+    const canadaOnly = filterTravels(FIXTURE_TRAVELS, {
+      continent: "North America",
+      countryIso: "124",
+      status: "all",
+    });
+    expect(canadaOnly.map((p) => p.id)).toEqual(["vancouver"]);
 
     const visitedOnly = filterTravels(FIXTURE_TRAVELS, {
       continent: "all",

@@ -62,7 +62,7 @@ src/
 │   ├── glass.ts                # Build-time Glass profile photo loader
 │   ├── journal.ts              # Journal sorting, transitions, TOC, date & reading-time helpers
 │   ├── json.ts                 # Safe JSON serializer for embedded script tags
-│   ├── travel-modal-client.ts  # Lazy-loaded interactive world/region/chart modal controller
+│   ├── travel-modal-client.ts  # Lazy-loaded drill-down World→Region→Country map & charts controller
 │   ├── travels.ts              # Travel filtering, stats, and region/country aggregation helpers
 │   └── weather.ts              # Client-side Open-Meteo weather helper
 ├── pages/

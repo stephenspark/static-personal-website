@@ -29,7 +29,7 @@ const initialStats = computeTravelStats(places);
         </h2>
       </div>
       <p class="mt-0.5 text-xs text-base-content/55">
-        Visited and planned stops — switch between world, region, and chart views.
+        Drill down from world to region to country, or view breakdowns by chart.
       </p>
     </div>
 
@@ -73,7 +73,7 @@ const initialStats = computeTravelStats(places);
       </div>
     </dl>
 
-    <!-- View Mode Tabs -->
+    <!-- View Mode Tabs + Drill-Down Breadcrumb -->
     <div class="flex flex-wrap items-center justify-between gap-2.5">
       <div
         role="group"
@@ -82,19 +82,11 @@ const initialStats = computeTravelStats(places);
       >
         <button
           type="button"
-          data-travel-view="world"
+          data-travel-view="map"
           aria-pressed="true"
           class="cursor-pointer rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65 aria-[pressed=false]:hover:text-base-content"
         >
-          World Map
-        </button>
-        <button
-          type="button"
-          data-travel-view="region"
-          aria-pressed="false"
-          class="cursor-pointer rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65 aria-[pressed=false]:hover:text-base-content"
-        >
-          Region Map
+          Map
         </button>
         <button
           type="button"
@@ -105,6 +97,12 @@ const initialStats = computeTravelStats(places);
           Charts
         </button>
       </div>
+
+      <nav
+        id="travel-breadcrumb"
+        aria-label="Map zoom level"
+        class="flex flex-1 flex-wrap items-center gap-1.5 font-mono text-xs"
+      ></nav>
     </div>
 
     <!-- Main Visualization Stage -->
@@ -133,11 +131,11 @@ const initialStats = computeTravelStats(places);
           hidden
           class="cursor-pointer font-mono text-[11px] text-primary underline decoration-primary/40 underline-offset-3 hover:decoration-primary"
         >
-          Reset filters
+          Reset zoom &amp; filters
         </button>
       </div>
 
-      <!-- Region Filters -->
+      <!-- Region & Status Filters -->
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="mr-1 font-mono text-[10px] tracking-wide text-base-content/45 uppercase">
           Region
@@ -148,7 +146,7 @@ const initialStats = computeTravelStats(places);
           aria-pressed="true"
           class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
         >
-          All
+          World
         </button>
         {TRAVEL_CONTINENTS.map((continent) => (
           <button
@@ -192,6 +190,14 @@ const initialStats = computeTravelStats(places);
         >
           Planned
         </button>
+      </div>
+
+      <!-- Country Drill-Down Pills (populated when a region is active) -->
+      <div id="travel-country-row" hidden class="flex flex-wrap items-center gap-1.5">
+        <span class="mr-1 font-mono text-[10px] tracking-wide text-base-content/45 uppercase">
+          Country
+        </span>
+        <div id="travel-country-buttons" class="flex flex-wrap items-center gap-1.5"></div>
       </div>
     </div>
 
