@@ -247,9 +247,6 @@ importers:
       '@types/topojson-client':
         specifier: ^3.1.5
         version: 3.1.5
-      daisyui:
-        specifier: ^5.8.3
-        version: 5.8.3
       node:
         specifier: runtime:^26.15.1
         version: runtime:26.15.1
@@ -2030,9 +2027,6 @@ packages:
   d3@7.9.2:
     resolution: {integrity: sha512-ZKb/mONPVKzaO5UlcWcwN8bS4ezvQaYu+bsou+XgNABdGC800kwH651ADTbbTxMPHW13UlvbQafdmJQDk1w7Mg==}
     engines: {node: '>=12'}
-
-  daisyui@5.8.3:
-    resolution: {integrity: sha512-BCMsfKOgxxYWt4tYezGkn9VR/4IUqtnPFRSBvBjavI3n8sfk2t0CE1oGk4yQJSsd5x6beT1oGZt/WUvVeEP40g==}
 
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
@@ -4577,8 +4571,6 @@ snapshots:
       d3-timer: 3.0.2
       d3-transition: 3.0.2(d3-selection@3.0.1)
       d3-zoom: 3.0.1
-
-  daisyui@5.8.3: {}
 
   debug@4.4.3:
     dependencies:

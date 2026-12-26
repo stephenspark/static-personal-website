@@ -19,7 +19,7 @@ const { photos, profileUrl } = Astro.props;
 >
   <div class="flex items-center justify-between gap-4 px-1">
     <div class="flex min-w-0 items-center gap-2.5">
-      <span id="lightbox-counter" class="shrink-0 font-mono text-xs text-base-content/55"></span>
+      <span id="lightbox-counter" class="shrink-0 font-mono text-xs text-base-content/65"></span>
       <span
         id="lightbox-pinned"
         hidden
@@ -37,7 +37,7 @@ const { photos, profileUrl } = Astro.props;
         href={profileUrl}
         target="_blank"
         rel="noreferrer"
-        class="btn gap-1 btn-ghost text-base-content/70 btn-xs hover:bg-base-content/10 hover:text-base-content"
+        class="inline-flex h-6 items-center gap-1 rounded-md px-2 text-xs font-medium text-base-content/70 transition-colors hover:bg-base-content/10 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         Glass
         <Icon name="arrow-up-right" size={12} />
@@ -47,7 +47,7 @@ const { photos, profileUrl } = Astro.props;
         type="button"
         autofocus
         aria-label="Close lightbox"
-        class="btn btn-circle btn-ghost text-base-content/75 btn-xs hover:bg-base-content/10 hover:text-base-content"
+        class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-base-content/75 transition-colors hover:bg-base-content/10 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <Icon name="close" size={16} />
       </button>
@@ -62,7 +62,7 @@ const { photos, profileUrl } = Astro.props;
       id="lightbox-prev"
       type="button"
       aria-label="Previous photo"
-      class="btn absolute left-2 z-10 btn-circle border-white/15 bg-black/50 text-white backdrop-blur-xs btn-sm hover:bg-black/75"
+      class="absolute left-2 z-10 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/50 text-white backdrop-blur-xs transition-colors hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       <Icon name="chevron-left" size={16} />
     </button>
@@ -78,7 +78,7 @@ const { photos, profileUrl } = Astro.props;
       id="lightbox-next"
       type="button"
       aria-label="Next photo"
-      class="btn absolute right-2 z-10 btn-circle border-white/15 bg-black/50 text-white backdrop-blur-xs btn-sm hover:bg-black/75"
+      class="absolute right-2 z-10 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/50 text-white backdrop-blur-xs transition-colors hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       <Icon name="chevron-right" size={16} />
     </button>
@@ -86,7 +86,7 @@ const { photos, profileUrl } = Astro.props;
 
   <div
     id="lightbox-exif"
-    class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 pt-0.5 font-mono text-xs text-base-content/60"
+    class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 pt-0.5 font-mono text-xs text-base-content/65"
   ></div>
 </dialog>
 

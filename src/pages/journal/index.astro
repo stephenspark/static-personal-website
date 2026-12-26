@@ -28,7 +28,7 @@ const tagFilters = Array.from(tagCounts.entries())
     <div class="animate-fade-up">
       <div class:list={[tagFilters.length > 1 ? "mb-6" : "mb-10"]}>
         <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Journal</h1>
-        <p class="mt-1.5 text-sm text-base-content/60">
+        <p class="mt-1.5 text-sm text-base-content/70">
           Notes on bouldering, travel, and everything outside of work
         </p>
       </div>
@@ -44,20 +44,20 @@ const tagFilters = Array.from(tagCounts.entries())
               type="button"
               data-tag-filter="all"
               aria-pressed="true"
-              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
             >
               <span>All</span>
-              <span class="text-[11px] tabular-nums opacity-60">{entries.length}</span>
+              <span class="text-[11px] font-normal tabular-nums">{entries.length}</span>
             </button>
             {tagFilters.map((tag) => (
               <button
                 type="button"
                 data-tag-filter={tag.name}
                 aria-pressed="false"
-                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
               >
                 <span>{tag.name}</span>
-                <span class="text-[11px] tabular-nums opacity-60">{tag.count}</span>
+                <span class="text-[11px] font-normal tabular-nums">{tag.count}</span>
               </button>
             ))}
           </div>
@@ -85,7 +85,7 @@ const tagFilters = Array.from(tagCounts.entries())
                 >
                   <div
                     style={`view-transition-name: journal-meta-${transitionId}`}
-                    class="flex w-fit flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/50"
+                    class="flex w-fit flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/65"
                   >
                     <time datetime={entry.data.pubDate.toISOString()}>{formattedDate}</time>
                     <span aria-hidden="true" class="text-base-content/25">
@@ -97,7 +97,7 @@ const tagFilters = Array.from(tagCounts.entries())
                         <span aria-hidden="true" class="text-base-content/25">
                           &middot;
                         </span>
-                        <span class="text-primary/85">{tag}</span>
+                        <span class="text-primary">{tag}</span>
                       </>
                     ))}
                   </div>

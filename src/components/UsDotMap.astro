@@ -1,5 +1,6 @@
 ---
 import { serializeJsonForScript } from "../lib/json";
+import Icon from "./Icon.astro";
 
 export type UsMapPointTuple = readonly (string | number)[];
 
@@ -14,11 +15,26 @@ interface Props {
 }
 
 const { title, badge, caption, sourceLabel, sourceUrl, summary, points } = Astro.props;
+
+const normalizedPoints = points.map(([lon, lat, name, place], index) => ({
+  index,
+  lon: Number(lon),
+  lat: Number(lat),
+  name: String(name ?? ""),
+  place: place ? String(place) : "",
+}));
+
+const mapSlug =
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "map";
+const searchId = `us-dot-map-search-${mapSlug}`;
 ---
 
 <figure
   data-us-dot-map
-  class="journal-wide not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
+  class="journal-wide not-prose relative my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
 >
   <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
     <p class="text-sm font-semibold text-base-content">{title}</p>
@@ -32,11 +48,128 @@ const { title, badge, caption, sourceLabel, sourceUrl, summary, points } = Astro
   ></div>
 
   <p class="sr-only">
-    {summary ?? `${title}: U.S. map showing ${points.length} plotted locations.`}
+    {summary ?? `${title}: U.S. map showing ${normalizedPoints.length} plotted locations.`}
   </p>
 
+  {normalizedPoints.length > 0 && (
+    <div class="mt-3 space-y-2.5 border-t border-base-content/10 pt-3">
+      <div
+        role="group"
+        aria-label={`Inspect mapped locations for ${title}`}
+        data-map-inspector
+        class="flex flex-wrap items-center gap-2"
+      >
+        <div class="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            data-map-prev
+            aria-label="Previous mapped location"
+            title="Previous location (west)"
+            class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-base-content/15 text-base-content/75 transition-colors hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Icon name="chevron-left" size={14} />
+          </button>
+          <button
+            type="button"
+            data-map-next
+            aria-label="Next mapped location"
+            title="Next location (east)"
+            class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-base-content/15 text-base-content/75 transition-colors hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Icon name="chevron-right" size={14} />
+          </button>
+        </div>
+
+        <p
+          data-map-readout
+          aria-live="polite"
+          class="min-w-0 flex-1 truncate font-mono text-xs text-base-content/70"
+        >
+          Step through {normalizedPoints.length} mapped locations (west to east) or browse below.
+        </p>
+
+        <button
+          type="button"
+          data-map-clear
+          hidden
+          class="cursor-pointer rounded-md px-2 py-1 font-mono text-[11px] text-base-content/70 transition-colors hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          Clear
+        </button>
+      </div>
+
+      <details data-map-directory class="rounded-xl border border-base-content/10 bg-base-100/50">
+        <summary class="cursor-pointer rounded-xl px-3 py-2 font-mono text-xs text-base-content/70 select-none hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          Browse &amp; filter all {normalizedPoints.length} mapped locations
+        </summary>
+
+        <div class="border-t border-base-content/10 p-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <label for={searchId} class="sr-only">
+              Filter mapped locations by name, city, or state
+            </label>
+            <input
+              id={searchId}
+              data-map-search
+              type="search"
+              placeholder="Filter by gym, city, or state…"
+              class="min-w-[12rem] flex-1 rounded-lg border border-base-content/50 bg-base-100 px-2.5 py-1.5 font-mono text-xs text-base-content placeholder:text-base-content/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            />
+            <p
+              data-map-filter-count
+              aria-live="polite"
+              class="font-mono text-[11px] text-base-content/65"
+            >
+              Showing {normalizedPoints.length} of {normalizedPoints.length}
+            </p>
+          </div>
+
+          <div class="mt-2.5 max-h-60 overflow-auto rounded-lg border border-base-content/10 bg-base-100/80">
+            <table class="w-full border-collapse text-left text-xs">
+              <caption class="sr-only">
+                {title}: {normalizedPoints.length} mapped locations
+              </caption>
+              <thead class="sticky top-0 bg-base-200/95 font-mono text-[11px] text-base-content/70 backdrop-blur-xs">
+                <tr>
+                  <th scope="col" class="px-3 py-2 font-medium">
+                    Location
+                  </th>
+                  <th scope="col" class="px-3 py-2 font-medium">
+                    City / State
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-base-content/8">
+                {normalizedPoints.map((point) => (
+                  <tr
+                    data-map-row={point.index}
+                    data-search-text={`${point.name} ${point.place}`.toLowerCase()}
+                  >
+                    <td class="px-3 py-1.5">
+                      <button
+                        type="button"
+                        data-map-select={point.index}
+                        aria-pressed="false"
+                        class="cursor-pointer rounded-xs text-left font-medium text-base-content underline decoration-base-content/50 underline-offset-3 transition-colors hover:text-primary hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:text-primary aria-pressed:decoration-primary"
+                      >
+                        {point.name}
+                      </button>
+                    </td>
+                    <td class="px-3 py-1.5 font-mono text-[11px] text-base-content/65">
+                      {point.place || "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </div>
+  )}
+
   {(caption || (sourceLabel && sourceUrl)) && (
-    <figcaption class="mt-3 font-mono text-[11px] leading-relaxed text-base-content/50">
+    <figcaption class="mt-3 font-mono text-[11px] leading-relaxed text-base-content/65">
       {caption && <span>{caption}</span>}
       {caption && sourceLabel && sourceUrl && <span> </span>}
       {sourceLabel && sourceUrl && (
@@ -46,7 +179,7 @@ const { title, badge, caption, sourceLabel, sourceUrl, summary, points } = Astro
             href={sourceUrl}
             target="_blank"
             rel="noreferrer"
-            class="underline decoration-base-content/30 underline-offset-3 transition-colors hover:text-base-content hover:decoration-primary"
+            class="underline decoration-base-content/50 underline-offset-3 transition-colors hover:text-base-content hover:decoration-primary"
           >
             {sourceLabel}
           </a>
@@ -63,11 +196,19 @@ const { title, badge, caption, sourceLabel, sourceUrl, summary, points } = Astro
   type RawPoint = [number, number, string, string?];
 
   interface MapPoint {
+    index: number;
     lon: number;
     lat: number;
     name: string;
     place: string;
   }
+
+  interface MapCoords {
+    x: number;
+    y: number;
+  }
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
 
   async function loadMapDeps() {
     const [Plot, topojson, atlasModule] = await Promise.all([
@@ -93,124 +234,407 @@ const { title, badge, caption, sourceLabel, sourceUrl, summary, points } = Astro
   let mapDepsPromise: ReturnType<typeof loadMapDeps> | undefined;
   const getMapDeps = () => (mapDepsPromise ??= loadMapDeps());
 
-  async function mountUsDotMap(figure: HTMLElement): Promise<void> {
+  function initUsDotMap(figure: HTMLElement): () => Promise<void> {
     const mount = figure.querySelector<HTMLElement>("[data-map-mount]");
     const dataEl = figure.querySelector<HTMLScriptElement>("script[data-map-points]");
-    if (!mount || !dataEl) return;
+    if (!mount || !dataEl) return async () => {};
 
     const raw = JSON.parse(dataEl.textContent || "[]") as RawPoint[];
-    const points: MapPoint[] = raw.map(([lon, lat, name, place = ""]) => ({
+    const points: MapPoint[] = raw.map(([lon, lat, name, place = ""], index) => ({
+      index,
       lon,
       lat,
       name,
       place,
     }));
-    if (points.length === 0) return;
+    if (points.length === 0) return async () => {};
 
-    const { Plot, states, nation } = await getMapDeps();
+    const inspectorEl = figure.querySelector<HTMLElement>("[data-map-inspector]");
+    const prevBtn = figure.querySelector<HTMLButtonElement>("[data-map-prev]");
+    const nextBtn = figure.querySelector<HTMLButtonElement>("[data-map-next]");
+    const clearBtn = figure.querySelector<HTMLButtonElement>("[data-map-clear]");
+    const readoutEl = figure.querySelector<HTMLElement>("[data-map-readout]");
+    const searchInput = figure.querySelector<HTMLInputElement>("[data-map-search]");
+    const filterCountEl = figure.querySelector<HTMLElement>("[data-map-filter-count]");
+    const tableRows = Array.from(figure.querySelectorAll<HTMLTableRowElement>("tr[data-map-row]"));
+    const selectButtons = Array.from(
+      figure.querySelectorAll<HTMLButtonElement>("button[data-map-select]"),
+    );
 
-    let lastWidth = 0;
+    const defaultReadout =
+      readoutEl?.textContent?.trim() ??
+      `Step through ${points.length} mapped locations (west to east) or browse below.`;
 
-    const render = (): void => {
-      const width = Math.max(280, Math.round(mount.clientWidth || 580));
-      if (width === lastWidth) return;
-      lastWidth = width;
+    let selectedIndex: number | null = null;
+    let currentWidth = 580;
+    let activeOverlay: SVGGElement | null = null;
+    const pointCoords = new Map<number, MapCoords>();
 
-      const isCompact = width < 440;
-      const isWide = width >= 720;
-      const height = Math.round(width * 0.62);
+    const updateSvgSelection = (): void => {
+      if (!activeOverlay) return;
+      activeOverlay.replaceChildren();
+      if (selectedIndex === null) return;
 
-      const svg = Plot.plot({
-        width,
-        height,
-        projection: "albers-usa",
-        style: {
-          background: "transparent",
-          color: "var(--color-base-content)",
-          fontFamily: "var(--font-mono)",
-          fontSize: "11px",
-          overflow: "visible",
-        },
-        marks: [
-          Plot.geo(states, {
-            fill: "var(--color-base-100)",
-            fillOpacity: 0.72,
-            stroke: "var(--color-base-content)",
-            strokeOpacity: 0.2,
-            strokeWidth: 0.75,
-          }),
-          Plot.geo(nation, {
-            fill: "none",
-            stroke: "var(--color-base-content)",
-            strokeOpacity: 0.32,
-            strokeWidth: 1,
-          }),
-          // Subtle outer glow so dense metro clusters light up warmly
-          Plot.dot(points, {
-            x: "lon",
-            y: "lat",
-            r: isCompact ? 3.4 : isWide ? 5.4 : 4.6,
-            fill: "var(--color-primary)",
-            fillOpacity: 0.18,
-            stroke: "none",
-          }),
-          // Crisp gym dots
-          Plot.dot(points, {
-            x: "lon",
-            y: "lat",
-            r: isCompact ? 1.8 : isWide ? 2.7 : 2.3,
-            fill: "var(--color-primary)",
-            fillOpacity: 0.88,
-            stroke: "var(--color-base-100)",
-            strokeOpacity: 0.45,
-            strokeWidth: 0.5,
-          }),
-          // Active hover ring
-          Plot.dot(
-            points,
-            Plot.pointer({
-              x: "lon",
-              y: "lat",
-              maxRadius: 24,
-              r: 5.2,
-              fill: "var(--color-primary)",
-              stroke: "var(--color-base-100)",
-              strokeWidth: 2,
-            }),
-          ),
-          // Hover / tap tooltip
-          Plot.tip(
-            points,
-            Plot.pointer({
-              x: "lon",
-              y: "lat",
-              maxRadius: 24,
-              fill: "var(--color-base-100)",
-              stroke: "var(--color-primary)",
-              strokeWidth: 1.25,
-              title: (d: MapPoint) => (d.place ? `${d.name}\n${d.place}` : d.name),
-            }),
-          ),
-        ],
+      const point = points[selectedIndex];
+      const coords = pointCoords.get(selectedIndex);
+      if (!point || !coords) return;
+
+      const halo = document.createElementNS(SVG_NS, "circle");
+      halo.setAttribute("cx", String(coords.x));
+      halo.setAttribute("cy", String(coords.y));
+      halo.setAttribute("r", "10");
+      halo.setAttribute("fill", "var(--color-primary)");
+      halo.setAttribute("fill-opacity", "0.24");
+      activeOverlay.appendChild(halo);
+
+      const dot = document.createElementNS(SVG_NS, "circle");
+      dot.setAttribute("cx", String(coords.x));
+      dot.setAttribute("cy", String(coords.y));
+      dot.setAttribute("r", "5.2");
+      dot.setAttribute("fill", "var(--color-primary)");
+      dot.setAttribute("stroke", "var(--color-base-100)");
+      dot.setAttribute("stroke-width", "2");
+      activeOverlay.appendChild(dot);
+
+      const wrapTooltipLine = (value: string, maxChars: number): string[] => {
+        if (value.length <= maxChars) return [value];
+        const words = value.split(/\s+/);
+        const wrapped: string[] = [];
+        let current = "";
+        for (const word of words) {
+          if (!current) {
+            current = word;
+          } else if (current.length + 1 + word.length <= maxChars) {
+            current = `${current} ${word}`;
+          } else {
+            wrapped.push(current);
+            current = word;
+          }
+        }
+        if (current) wrapped.push(current);
+        return wrapped;
+      };
+
+      const maxCharsPerLine = currentWidth < 440 ? 28 : 40;
+      const styledLines = [
+        ...wrapTooltipLine(point.name, maxCharsPerLine).map((line) => ({
+          text: line,
+          muted: false,
+        })),
+        ...(point.place
+          ? wrapTooltipLine(point.place, maxCharsPerLine).map((line) => ({
+              text: line,
+              muted: true,
+            }))
+          : []),
+      ];
+
+      const padX = 10;
+      const padY = 7;
+      const lineHeight = 15;
+
+      const rect = document.createElementNS(SVG_NS, "rect");
+      rect.setAttribute("rx", "6");
+      rect.setAttribute("fill", "var(--color-base-100)");
+      rect.setAttribute("stroke", "var(--color-primary)");
+      rect.setAttribute("stroke-width", "1.25");
+      activeOverlay.appendChild(rect);
+
+      const text = document.createElementNS(SVG_NS, "text");
+      text.setAttribute("x", "0");
+      text.setAttribute("y", "0");
+      text.setAttribute("text-anchor", "start");
+      text.style.textAnchor = "start";
+      text.setAttribute("fill", "var(--color-base-content)");
+      text.setAttribute("font-family", "var(--font-mono)");
+      text.setAttribute("font-size", "11");
+      styledLines.forEach((line, lineIdx) => {
+        const tspan = document.createElementNS(SVG_NS, "tspan");
+        tspan.setAttribute("x", "0");
+        if (lineIdx > 0) {
+          tspan.setAttribute("dy", String(lineHeight));
+        }
+        if (line.muted) {
+          tspan.setAttribute("fill-opacity", "0.75");
+        }
+        tspan.textContent = line.text;
+        text.appendChild(tspan);
       });
+      activeOverlay.appendChild(text);
 
-      mount.replaceChildren(svg);
+      const bbox = text.getBBox();
+      const fallbackW = Math.max(...styledLines.map((line) => line.text.length)) * 7.5;
+      const fallbackH = styledLines.length * lineHeight;
+      const textW = bbox.width > 0 ? bbox.width : fallbackW;
+      const textH = bbox.height > 0 ? bbox.height : fallbackH;
+
+      const boxW = Math.ceil(textW + padX * 2);
+      const boxH = Math.ceil(textH + padY * 2);
+      const placeBelow = coords.y < boxH + 18;
+      const boxX = Math.max(8, Math.min(coords.x - boxW / 2, currentWidth - boxW - 8));
+      const boxY = Math.max(6, placeBelow ? coords.y + 12 : coords.y - boxH - 12);
+
+      rect.setAttribute("x", String(boxX));
+      rect.setAttribute("y", String(boxY));
+      rect.setAttribute("width", String(boxW));
+      rect.setAttribute("height", String(boxH));
+
+      const offsetX = boxX + padX - (bbox.width > 0 ? bbox.x : 0);
+      const offsetY = boxY + padY - (bbox.height > 0 ? bbox.y : -10);
+      text.setAttribute("transform", `translate(${offsetX}, ${offsetY})`);
     };
 
-    render();
+    const syncSelectionUi = (): void => {
+      for (const btn of selectButtons) {
+        const idx = Number(btn.dataset.mapSelect ?? "-1");
+        btn.setAttribute("aria-pressed", idx === selectedIndex ? "true" : "false");
+      }
 
-    if (typeof ResizeObserver !== "undefined") {
-      let rafId = 0;
-      const observer = new ResizeObserver(() => {
-        if (rafId) cancelAnimationFrame(rafId);
-        rafId = requestAnimationFrame(render);
+      if (clearBtn) {
+        clearBtn.hidden = selectedIndex === null;
+      }
+
+      if (readoutEl) {
+        if (selectedIndex === null) {
+          readoutEl.textContent = defaultReadout;
+        } else {
+          const point = points[selectedIndex];
+          if (point) {
+            const label = point.place ? `${point.name} · ${point.place}` : point.name;
+            readoutEl.textContent = `${label} (${selectedIndex + 1} / ${points.length})`;
+          }
+        }
+      }
+
+      updateSvgSelection();
+    };
+
+    const selectIndex = (index: number | null): void => {
+      if (index === null) {
+        selectedIndex = null;
+      } else {
+        const len = points.length;
+        selectedIndex = ((index % len) + len) % len;
+      }
+      syncSelectionUi();
+    };
+
+    const stepVisible = (delta: number): void => {
+      const visibleIndices = tableRows
+        .filter((row) => !row.hidden)
+        .map((row) => Number(row.dataset.mapRow ?? "-1"))
+        .filter((idx) => idx >= 0);
+
+      const pool = visibleIndices.length > 0 ? visibleIndices : points.map((p) => p.index);
+      if (pool.length === 0) return;
+
+      if (selectedIndex === null) {
+        selectIndex(delta >= 0 ? (pool[0] ?? 0) : (pool[pool.length - 1] ?? 0));
+        return;
+      }
+
+      const currentPos = pool.indexOf(selectedIndex);
+      if (currentPos === -1) {
+        selectIndex(delta >= 0 ? (pool[0] ?? 0) : (pool[pool.length - 1] ?? 0));
+        return;
+      }
+      const nextPos = (currentPos + delta + pool.length) % pool.length;
+      selectIndex(pool[nextPos] ?? 0);
+    };
+
+    prevBtn?.addEventListener("click", () => stepVisible(-1));
+    nextBtn?.addEventListener("click", () => stepVisible(1));
+    clearBtn?.addEventListener("click", () => selectIndex(null));
+
+    inspectorEl?.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        stepVisible(-1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        stepVisible(1);
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        selectIndex(0);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        selectIndex(points.length - 1);
+      } else if (event.key === "Escape" && selectedIndex !== null) {
+        event.preventDefault();
+        selectIndex(null);
+      }
+    });
+
+    for (const btn of selectButtons) {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.mapSelect ?? "-1");
+        if (idx < 0) return;
+        selectIndex(idx);
       });
-      observer.observe(mount);
     }
+
+    if (searchInput) {
+      let filterTimer = 0;
+      const applyFilter = (): void => {
+        const query = searchInput.value.trim().toLowerCase();
+        let visibleCount = 0;
+        for (const row of tableRows) {
+          const haystack = row.dataset.searchText ?? "";
+          const matches = query === "" || haystack.includes(query);
+          row.hidden = !matches;
+          if (matches) visibleCount += 1;
+        }
+        if (filterCountEl) {
+          filterCountEl.textContent =
+            visibleCount === 0
+              ? `No locations matching "${searchInput.value.trim()}"`
+              : `Showing ${visibleCount} of ${points.length}`;
+        }
+      };
+
+      searchInput.addEventListener("input", () => {
+        window.clearTimeout(filterTimer);
+        filterTimer = window.setTimeout(applyFilter, 120);
+      });
+    }
+
+    let mounted = false;
+    return async (): Promise<void> => {
+      if (mounted) return;
+      mounted = true;
+
+      const { Plot, states, nation } = await getMapDeps();
+      let lastWidth = 0;
+
+      const render = (): void => {
+        const width = Math.max(280, Math.round(mount.clientWidth || 580));
+        if (width === lastWidth) return;
+        lastWidth = width;
+        currentWidth = width;
+
+        const isCompact = width < 440;
+        const isWide = width >= 720;
+        const height = Math.round(width * 0.62);
+        pointCoords.clear();
+
+        const svg = Plot.plot({
+          width,
+          height,
+          projection: "albers-usa",
+          style: {
+            background: "transparent",
+            color: "var(--color-base-content)",
+            fontFamily: "var(--font-mono)",
+            fontSize: "11px",
+            overflow: "visible",
+          },
+          marks: [
+            Plot.geo(states, {
+              fill: "var(--color-base-100)",
+              fillOpacity: 0.72,
+              stroke: "var(--color-base-content)",
+              strokeOpacity: 0.2,
+              strokeWidth: 0.75,
+            }),
+            Plot.geo(nation, {
+              fill: "none",
+              stroke: "var(--color-base-content)",
+              strokeOpacity: 0.32,
+              strokeWidth: 1,
+            }),
+            // Subtle outer glow so dense metro clusters light up warmly
+            Plot.dot(points, {
+              x: "lon",
+              y: "lat",
+              r: isCompact ? 3.4 : isWide ? 5.4 : 4.6,
+              fill: "var(--color-primary)",
+              fillOpacity: 0.18,
+              stroke: "none",
+            }),
+            // Crisp gym dots
+            Plot.dot(points, {
+              x: "lon",
+              y: "lat",
+              r: isCompact ? 1.8 : isWide ? 2.7 : 2.3,
+              fill: "var(--color-primary)",
+              fillOpacity: 0.88,
+              stroke: "var(--color-base-100)",
+              strokeOpacity: 0.45,
+              strokeWidth: 0.5,
+              render: (index, scales, values, dimensions, context, next) => {
+                const g = next ? next(index, scales, values, dimensions, context) : null;
+                if (g) {
+                  const circles = g.querySelectorAll("circle");
+                  index.forEach((dataIdx, pos) => {
+                    const circle = circles[pos];
+                    if (!circle) return;
+                    const cx = Number(circle.getAttribute("cx"));
+                    const cy = Number(circle.getAttribute("cy"));
+                    if (Number.isFinite(cx) && Number.isFinite(cy)) {
+                      pointCoords.set(dataIdx, { x: cx, y: cy });
+                    }
+                  });
+                }
+                return g;
+              },
+            }),
+            // Active hover ring
+            Plot.dot(
+              points,
+              Plot.pointer({
+                x: "lon",
+                y: "lat",
+                maxRadius: 24,
+                r: 5.2,
+                fill: "var(--color-primary)",
+                stroke: "var(--color-base-100)",
+                strokeWidth: 2,
+              }),
+            ),
+            // Hover / tap tooltip
+            Plot.tip(
+              points,
+              Plot.pointer({
+                x: "lon",
+                y: "lat",
+                maxRadius: 24,
+                fill: "var(--color-base-100)",
+                stroke: "var(--color-primary)",
+                strokeWidth: 1.25,
+                title: (d: MapPoint) => (d.place ? `${d.name}\n${d.place}` : d.name),
+              }),
+            ),
+          ],
+        });
+
+        activeOverlay = document.createElementNS(SVG_NS, "g");
+        activeOverlay.setAttribute("pointer-events", "none");
+        svg.appendChild(activeOverlay);
+
+        mount.replaceChildren(svg);
+        updateSvgSelection();
+      };
+
+      render();
+
+      if (typeof ResizeObserver !== "undefined") {
+        let rafId = 0;
+        const observer = new ResizeObserver(() => {
+          if (rafId) cancelAnimationFrame(rafId);
+          rafId = requestAnimationFrame(render);
+        });
+        observer.observe(mount);
+      }
+    };
   }
 
   const maps = Array.from(document.querySelectorAll<HTMLElement>("[data-us-dot-map]"));
   if (maps.length > 0) {
+    const mountByFigure = new Map<HTMLElement, () => Promise<void>>();
+    for (const figure of maps) {
+      mountByFigure.set(figure, initUsDotMap(figure));
+    }
+
     if (typeof IntersectionObserver !== "undefined") {
       const io = new IntersectionObserver(
         (entries) => {
@@ -218,14 +642,14 @@ const { title, badge, caption, sourceLabel, sourceUrl, summary, points } = Astro
             if (!entry.isIntersecting) continue;
             const target = entry.target as HTMLElement;
             io.unobserve(target);
-            void mountUsDotMap(target);
+            void mountByFigure.get(target)?.();
           }
         },
         { rootMargin: "250px 0px" },
       );
       for (const figure of maps) io.observe(figure);
     } else {
-      for (const figure of maps) void mountUsDotMap(figure);
+      for (const mountFn of mountByFigure.values()) void mountFn();
     }
   }
 </script>

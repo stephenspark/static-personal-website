@@ -17,7 +17,7 @@ const { label, timeZone, latitude, longitude, class: className } = Astro.props;
   data-latitude={latitude}
   data-longitude={longitude}
   class:list={[
-    "flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/55",
+    "flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/65",
     className,
   ]}
 >
@@ -26,7 +26,7 @@ const { label, timeZone, latitude, longitude, class: className } = Astro.props;
     <span aria-hidden="true" class="text-base-content/25">
       &middot;
     </span>
-    <time data-location-time class="text-base-content/65"></time>
+    <time data-location-time class="text-base-content/70"></time>
   </span>
   <span data-location-weather-wrap class="hidden items-center gap-2">
     <span aria-hidden="true" class="text-base-content/25">
@@ -35,7 +35,7 @@ const { label, timeZone, latitude, longitude, class: className } = Astro.props;
     <button
       data-location-weather
       type="button"
-      class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-base-content/65 transition-colors hover:text-base-content focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none"
+      class="inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-base-content/70 transition-colors hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     ></button>
   </span>
 </p>

@@ -22,20 +22,20 @@ const { photos, lensFilters, thumbSizes } = Astro.props;
         type="button"
         data-lens-filter="all"
         aria-pressed="true"
-        class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
       >
         <span>All</span>
-        <span class="text-[11px] tabular-nums opacity-60">{photos.length}</span>
+        <span class="text-[11px] font-normal tabular-nums">{photos.length}</span>
       </button>
       {lensFilters.map((lens) => (
         <button
           type="button"
           data-lens-filter={lens.name}
           aria-pressed="false"
-          class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
         >
           <span>{lens.name}</span>
-          <span class="text-[11px] tabular-nums opacity-60">{lens.count}</span>
+          <span class="text-[11px] font-normal tabular-nums">{lens.count}</span>
         </button>
       ))}
     </div>
