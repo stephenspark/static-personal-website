@@ -100,8 +100,7 @@
   --tw-ring-color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
 }
 
-[data-contrast="high"] a.underline,
-[data-contrast="high"] button.underline {
+[data-contrast="high"] a.underline {
   text-decoration-color: var(--color-primary);
   text-decoration-thickness: 2px;
 }
@@ -151,8 +150,7 @@
     --tw-ring-color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
   }
 
-  :root:not([data-contrast="normal"]) a.underline,
-  :root:not([data-contrast="normal"]) button.underline {
+  :root:not([data-contrast="normal"]) a.underline {
     text-decoration-color: var(--color-primary);
     text-decoration-thickness: 2px;
   }
@@ -175,8 +173,7 @@
     outline-offset: 1px;
   }
 
-  dialog.photo-lightbox,
-  dialog.site-modal {
+  dialog.photo-lightbox {
     border: 1px solid CanvasText;
   }
 }
@@ -379,14 +376,12 @@ html {
   }
 }
 
-/* Native modal dialogs (lightbox + travel map): scroll containment + smooth top-layer entry/exit */
-dialog.photo-lightbox:modal,
-dialog.site-modal:modal {
+/* Native modal lightbox: scroll containment + smooth top-layer entry/exit */
+dialog.photo-lightbox:modal {
   overscroll-behavior: contain;
 }
 
-dialog.photo-lightbox::backdrop,
-dialog.site-modal::backdrop {
+dialog.photo-lightbox::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   background-color: rgb(0 0 0 / 0);
@@ -397,8 +392,7 @@ dialog.site-modal::backdrop {
   transition-behavior: allow-discrete;
 }
 
-dialog.photo-lightbox,
-dialog.site-modal {
+dialog.photo-lightbox {
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
   transition-duration: 0.22s;
@@ -410,8 +404,7 @@ dialog.site-modal {
   }
 }
 
-dialog.photo-lightbox[open]:where(:not([data-closing])),
-dialog.site-modal[open]:where(:not([data-closing])) {
+dialog.photo-lightbox[open]:where(:not([data-closing])) {
   display: flex;
   opacity: 1;
 
@@ -438,8 +431,7 @@ dialog.site-modal[open]:where(:not([data-closing])) {
   }
 }
 
-[data-theme="silk"] dialog.photo-lightbox[open]:where(:not([data-closing]))::backdrop,
-[data-theme="silk"] dialog.site-modal[open]:where(:not([data-closing]))::backdrop {
+[data-theme="silk"] dialog.photo-lightbox[open]:where(:not([data-closing]))::backdrop {
   background-color: rgb(24 22 20 / 0.55);
 
   @starting-style {
@@ -449,9 +441,7 @@ dialog.site-modal[open]:where(:not([data-closing])) {
 
 @media (prefers-reduced-motion: reduce) {
   dialog.photo-lightbox,
-  dialog.photo-lightbox::backdrop,
-  dialog.site-modal,
-  dialog.site-modal::backdrop {
+  dialog.photo-lightbox::backdrop {
     transition-duration: 0.08s;
   }
 }

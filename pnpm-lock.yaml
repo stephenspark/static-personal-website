@@ -225,9 +225,6 @@ importers:
       us-atlas:
         specifier: ^3.0.1
         version: 3.0.1
-      world-atlas:
-        specifier: ^2.0.2
-        version: 2.0.2
     devDependencies:
       '@astrojs/compiler-rs':
         specifier: ^0.6.0
@@ -2854,9 +2851,6 @@ packages:
     engines: {node: '>=20.11'}
     hasBin: true
 
-  world-atlas@2.0.2:
-    resolution: {integrity: sha512-IXfV0qwlKXpckz1FhwXVwKRjiIhOnWttOskm5CtxMsjgE/MXAYRHWJqgXOpM8IkcPBoXnyTU5lFHcYa5ChG0LQ==}
-
   xxhash-wasm@1.1.0:
     resolution: {integrity: sha512-147y/6YNh+tlp6nd/2pWq38i9h6mz/EuQ6njIrmW8D1BS5nCqs0P6DG+m6zTGnNz5I+uhZ0SHxBs9BsPrwcKDA==}
 
@@ -4910,8 +4904,6 @@ snapshots:
   vscode-jsonrpc@10.0.2: {}
 
   why-is-node-running@3.2.1: {}
-
-  world-atlas@2.0.2: {}
 
   xxhash-wasm@1.1.0: {}
 

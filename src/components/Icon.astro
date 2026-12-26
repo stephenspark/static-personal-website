@@ -8,7 +8,6 @@ export type IconName =
   | "chevron-right"
   | "close"
   | "contrast"
-  | "globe"
   | "moon"
   | "pin"
   | "sun";
@@ -56,11 +55,6 @@ const ICON_SHAPES: Record<IconName, readonly IconShape[]> = {
       fill: "currentColor",
       stroke: "none",
     },
-  ],
-  globe: [
-    { tag: "circle", cx: "12", cy: "12", r: "10" },
-    { tag: "path", d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" },
-    { tag: "path", d: "M2 12h20" },
   ],
   moon: [{ tag: "path", d: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" }],
   pin: [
