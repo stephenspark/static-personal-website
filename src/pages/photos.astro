@@ -106,12 +106,7 @@ const lensFilters: LensFilter[] = Array.from(lensCounts.entries())
   .map(([name, count]) => ({ name, count }));
 
 const hasPhotos = photos.length > 0;
-const gearItems = hasPhotos
-  ? [
-      ...(cameras.length > 0 ? cameras : ["Fujifilm X-S20"]),
-      ...lensFilters.map((lens) => lens.name),
-    ]
-  : [];
+const cameraItems = hasPhotos ? (cameras.length > 0 ? cameras : ["Fujifilm X-S20"]) : [];
 
 const lightboxPayload: LightboxPhoto[] = photos.map((p, index) => ({
   index,
@@ -149,16 +144,16 @@ const lightboxPayload: LightboxPhoto[] = photos.map((p, index) => ({
             <Icon name="arrow-up-right" size={12} />
           </a>
         </p>
-        {gearItems.length > 0 && (
+        {cameraItems.length > 0 && (
           <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/65">
-            {gearItems.map((item, idx) => (
+            {cameraItems.map((camera, idx) => (
               <>
                 {idx > 0 && (
                   <span aria-hidden="true" class="text-base-content/25">
                     &middot;
                   </span>
                 )}
-                <span>{item}</span>
+                <span>{idx === 0 ? `Shot on ${camera}` : camera}</span>
               </>
             ))}
           </p>
