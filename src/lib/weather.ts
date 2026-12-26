@@ -25,8 +25,6 @@ export interface WeatherSnapshot {
   fetchedAt: number;
 }
 
-export type SeattleWeather = WeatherSnapshot;
-
 export interface WeatherCondition {
   label: string;
   icon: WeatherIconName;
@@ -158,10 +156,6 @@ export function readCachedLocationWeather(
   } catch {
     return null;
   }
-}
-
-export function readCachedSeattleWeather(now = Date.now()): WeatherSnapshot | null {
-  return readCachedLocationWeather(SEATTLE_LOCATION, now);
 }
 
 function writeCachedLocationWeather(location: WeatherLocation, weather: WeatherSnapshot): void {

@@ -8,6 +8,7 @@
     "build": "astro sync && tsrs --noEmit --runExternalCode && astro build",
     "build:e2e": "astro sync && tsrs --noEmit --runExternalCode && GLASS_FIXTURE=1 astro build",
     "check": "astro sync && tsrs --noEmit --runExternalCode",
+    "knip": "knip",
     "lint": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --deny-warnings",
     "lint:fix": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --fix",
     "format": "oxfmt",
@@ -16,7 +17,9 @@
     "astro": "astro",
     "test": "vitest run",
     "test:e2e": "astro sync && tsrs --noEmit --runExternalCode && GLASS_FIXTURE=1 astro build && playwright test",
-    "test:e2e:only": "playwright test"
+    "test:e2e:only": "playwright test",
+    "lighthouse": "pnpm run build:e2e && lhci autorun",
+    "lighthouse:only": "lhci autorun"
   },
   "dependencies": {
     "@astrojs/image-napi": "^0.1.0",
@@ -36,11 +39,13 @@
     "@astrojs/compiler-rs": "^0.6.0",
     "@astrojs/ts-content-mapper": "^0.2.1",
     "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.18.0",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/topojson-client": "^3.1.5",
+    "knip": "^6.58.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "tailwindcss": "^4.3.5",

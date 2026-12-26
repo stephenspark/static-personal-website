@@ -1,13 +1,32 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, normalize, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
 import { getCSPScriptHash } from "@argos-ci/playwright";
 
-const PORT = Number(process.env.E2E_PORT || "4322");
+function resolvePort() {
+  const portFlagIndex = process.argv.indexOf("--port");
+  if (portFlagIndex !== -1 && process.argv[portFlagIndex + 1]) {
+    return Number(process.argv[portFlagIndex + 1]);
+  }
+  return Number(process.env.E2E_PORT || "4322");
+}
+
+const PORT = resolvePort();
 const HOST = "127.0.0.1";
 const STATIC_DIR = resolve(process.cwd(), ".vercel/output/static");
 const VERCEL_OUTPUT_CONFIG = resolve(process.cwd(), ".vercel/output/config.json");
 const VERCEL_JSON = resolve(process.cwd(), "vercel.json");
+const COMPRESSIBLE_EXTENSIONS = new Set([
+  ".html",
+  ".js",
+  ".mjs",
+  ".css",
+  ".json",
+  ".svg",
+  ".txt",
+  ".xml",
+]);
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -112,6 +131,18 @@ function resolveStaticFile(pathname) {
 
 const server = createServer((req, res) => {
   const url = new URL(req.url || "/", `http://${HOST}:${PORT}`);
+
+  // Stub Vercel runtime-injected analytics/speed-insights scripts locally
+  if (url.pathname.startsWith("/_vercel/")) {
+    res.writeHead(200, {
+      ...baselineHeaders,
+      "Content-Type": "text/javascript; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    });
+    res.end();
+    return;
+  }
+
   const match = resolveStaticFile(url.pathname);
 
   if (!match) {
@@ -127,6 +158,10 @@ const server = createServer((req, res) => {
     "Content-Type": contentType,
   };
 
+  if (url.pathname.startsWith("/_astro/")) {
+    headers["Cache-Control"] = "public, max-age=31536000, immutable";
+  }
+
   if (ext === ".html") {
     const csp = routeCspMap.get(match.routeKey);
     if (csp) {
@@ -134,12 +169,22 @@ const server = createServer((req, res) => {
     }
   }
 
+  const rawBody = readFileSync(match.filePath);
+  const acceptEncoding = String(req.headers["accept-encoding"] ?? "");
+  const shouldCompress = COMPRESSIBLE_EXTENSIONS.has(ext) && acceptEncoding.includes("gzip");
+  const body = shouldCompress ? gzipSync(rawBody) : rawBody;
+
+  if (shouldCompress) {
+    headers["Content-Encoding"] = "gzip";
+    headers["Vary"] = "Accept-Encoding";
+  }
+
   res.writeHead(match.status, headers);
   if (req.method === "HEAD") {
     res.end();
     return;
   }
-  res.end(readFileSync(match.filePath));
+  res.end(body);
 });
 
 server.listen(PORT, HOST, () => {

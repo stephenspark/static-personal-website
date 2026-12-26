@@ -14,6 +14,7 @@
     "src/data/us-climbing-gyms.json",
     "playwright-report/**",
     "test-results/**",
-    "screenshots/**"
+    "screenshots/**",
+    ".lighthouseci/**"
   ]
 }
