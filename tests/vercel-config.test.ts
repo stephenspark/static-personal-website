@@ -40,9 +40,7 @@ describe("vercel.json security headers", () => {
     expect(headerMap.get("X-Content-Type-Options")).toBe("nosniff");
     expect(headerMap.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(headerMap.get("X-Frame-Options")).toBe("DENY");
-    expect(headerMap.get("Permissions-Policy")).toBe(
-      "camera=(), microphone=(), geolocation=(), browsing-topics=()",
-    );
+    expect(headerMap.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=()");
     // CSP is generated per-route by Astro security.csp + @astrojs/vercel staticHeaders
     expect(headerMap.has("Content-Security-Policy")).toBe(false);
   });
