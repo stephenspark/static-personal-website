@@ -29,7 +29,8 @@ pnpm-debug.log*
 
 .claude/
 
-# playwright / argos artifacts
+# playwright / argos / lighthouse artifacts
 playwright-report/
 test-results/
 screenshots/
+.lighthouseci/
