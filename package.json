@@ -6,6 +6,7 @@
     "dev": "astro dev",
     "start": "astro dev",
     "build": "astro sync && tsrs --noEmit --runExternalCode && astro build",
+    "build:e2e": "astro sync && tsrs --noEmit --runExternalCode && GLASS_FIXTURE=1 astro build",
     "check": "astro sync && tsrs --noEmit --runExternalCode",
     "lint": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --deny-warnings",
     "lint:fix": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --fix",
@@ -13,7 +14,9 @@
     "format:check": "oxfmt --check",
     "preview": "astro preview",
     "astro": "astro",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "astro sync && tsrs --noEmit --runExternalCode && GLASS_FIXTURE=1 astro build && playwright test",
+    "test:e2e:only": "playwright test"
   },
   "dependencies": {
     "@astrojs/image-napi": "^0.1.0",
@@ -29,8 +32,11 @@
     "us-atlas": "^3.0.1"
   },
   "devDependencies": {
+    "@argos-ci/playwright": "^8.3.2",
     "@astrojs/compiler-rs": "^0.6.0",
     "@astrojs/ts-content-mapper": "^0.2.1",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",

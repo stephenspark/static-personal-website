@@ -18,22 +18,28 @@ import {
   type LightboxPhoto,
 } from "../lib/glass";
 
-const rawPhotos = await getGlassPhotos();
+import type { FixtureGlassPhoto } from "../lib/glass-fixture";
+
+const useFixturePhotos = process.env.GLASS_FIXTURE === "1";
+const rawPhotos: readonly (GlassPhoto | FixtureGlassPhoto)[] = useFixturePhotos
+  ? (await import("../lib/glass-fixture")).getFixtureGlassPhotos()
+  : await getGlassPhotos();
 
 const IMAGE_BATCH_SIZE = 6;
 const THUMB_SIZES =
   "(min-width: 1024px) 315px, (min-width: 640px) calc((100vw - 4rem) / 2), calc(100vw - 3rem)";
 
-async function optimizePhoto(photo: GlassPhoto): Promise<GalleryPhoto> {
+async function optimizePhoto(photo: GlassPhoto | FixtureGlassPhoto): Promise<GalleryPhoto> {
   const aspectRatio = photo.height / photo.width;
   const widthPlan = planPhotoWidths(photo.width, photo.height);
+  const imageSource = "imageAsset" in photo ? photo.imageAsset : photo.imageUrl;
 
   const generated = await Promise.all(
     widthPlan.allWidths.map(async (targetWidth) => {
       const targetHeight = Math.max(1, Math.round(targetWidth * aspectRatio));
       const quality = targetWidth >= 1200 ? 84 : targetWidth <= 360 ? 78 : 80;
       const result = await getImage({
-        src: photo.imageUrl,
+        src: imageSource,
         width: targetWidth,
         height: targetHeight,
         format: "webp",

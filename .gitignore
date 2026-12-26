@@ -28,3 +28,8 @@ pnpm-debug.log*
 .idea/
 
 .claude/
+
+# playwright / argos artifacts
+playwright-report/
+test-results/
+screenshots/

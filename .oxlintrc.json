@@ -10,5 +10,13 @@
       "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "vitest"]
     }
   ],
-  "ignorePatterns": ["dist/**", ".astro/**", ".vercel/**", "node_modules/**"]
+  "ignorePatterns": [
+    "dist/**",
+    ".astro/**",
+    ".vercel/**",
+    "node_modules/**",
+    "playwright-report/**",
+    "test-results/**",
+    "screenshots/**"
+  ]
 }
