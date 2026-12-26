@@ -5,6 +5,7 @@ import JournalToc from "../../components/JournalToc.astro";
 import ProseH2 from "../../components/ProseH2.astro";
 import ProseH3 from "../../components/ProseH3.astro";
 import Layout from "../../layouts/Layout.astro";
+import "../../styles/journal.css";
 import {
   estimateReadingMinutes,
   formatJournalDate,
@@ -81,7 +82,7 @@ const tocHeadings = getTocHeadings(headings);
 
       <JournalToc headings={tocHeadings} variant="inline" />
 
-      <div class="prose-journal prose mt-8 max-w-none dark:prose-invert">
+      <div class="prose-journal prose mt-8 max-w-none">
         <Content components={{ h2: ProseH2, h3: ProseH3 }} />
       </div>
 

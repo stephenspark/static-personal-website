@@ -113,7 +113,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
             type="button"
             aria-pressed="false"
             title="Enable high contrast"
-            class="btn btn-circle btn-ghost text-base-content/75 btn-sm hover:text-base-content aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:hover:bg-primary/22"
+            class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-base-content/75 transition-colors hover:bg-base-content/8 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:text-primary aria-pressed:hover:bg-primary/22"
           >
             <span class="sr-only">Toggle high contrast</span>
             <Icon name="contrast" size={17} />
@@ -124,24 +124,29 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
             type="button"
             aria-pressed="false"
             title="Switch to light theme"
-            class="btn swap btn-circle swap-rotate btn-ghost btn-sm"
+            class="theme-swap h-8 w-8 cursor-pointer rounded-full text-base-content/75 transition-colors hover:bg-base-content/8 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <span class="sr-only">Light theme</span>
             <!-- sun: shown when inactive (dark mode) -->
-            <Icon name="sun" size={18} class="swap-off" />
+            <Icon name="sun" size={18} class="theme-swap-off" />
             <!-- moon: shown when active (light mode) -->
-            <Icon name="moon" size={18} class="swap-on" />
+            <Icon name="moon" size={18} class="theme-swap-on" />
           </button>
         </div>
       </div>
     </header>
     <slot />
     <ScrollToTop />
-    <footer class="mt-auto footer footer-center border-t border-base-content/6 bg-base-100/80 py-4">
+    <footer class="mt-auto border-t border-base-content/6 bg-base-100/80 px-6 py-4 text-center">
       <div>
         <p class="font-mono text-[11px] text-base-content/65">
           Built with{" "}
-          <a href="https://astro.build/" target="_blank" rel="noreferrer" class="link link-hover">
+          <a
+            href="https://astro.build/"
+            target="_blank"
+            rel="noreferrer"
+            class="underline-offset-3 transition-colors hover:text-base-content hover:underline"
+          >
             {Astro.generator}
           </a>{" "}
           &middot; Hosted on{" "}
@@ -149,7 +154,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
             href="https://vercel.com/home"
             target="_blank"
             rel="noreferrer"
-            class="link link-hover"
+            class="underline-offset-3 transition-colors hover:text-base-content hover:underline"
           >
             Vercel
           </a>
@@ -168,7 +173,6 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
       const syncThemeButton = (theme: string): void => {
         if (!themeToggle) return;
         const isLight = theme === "silk";
-        themeToggle.classList.toggle("swap-active", isLight);
         themeToggle.setAttribute("aria-pressed", isLight ? "true" : "false");
         themeToggle.title = isLight ? "Switch to dark theme" : "Switch to light theme";
       };
