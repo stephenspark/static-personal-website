@@ -60,7 +60,9 @@ describe("journal helpers", () => {
   });
 
   it("sanitizes journal slugs into safe CSS view-transition identifiers", () => {
-    expect(getJournalTransitionId("why-bouldering-clicked")).toBe("why-bouldering-clicked");
+    expect(getJournalTransitionId("indoor-bouldering-by-the-numbers")).toBe(
+      "indoor-bouldering-by-the-numbers",
+    );
     expect(getJournalTransitionId("2026/trip notes!")).toBe("2026-trip-notes-");
     expect(getJournalTransitionId("---")).toBe("entry");
   });
