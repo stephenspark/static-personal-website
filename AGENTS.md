@@ -23,7 +23,7 @@ pnpm lighthouse:only             # Run Lighthouse CI against an existing `.verce
 ```
 
 - **Type-checking**: `pnpm build` (and `pnpm check`) runs `tsrs` (Oxc's Rust TypeScript 7.1 checker, `tsrs --noEmit --runExternalCode`) using `@astrojs/ts-content-mapper` configured in `tsconfig.json` for TypeScript and `.astro` component type validation.
-- **Linting & Formatting**: `oxlint` (`.oxlintrc.json`, with `options.typeAware: true` backed by `tsrs` and `TSRS_LINT_RUN_EXTERNAL_CODE=1`) lints `.ts`/`.mjs` files and `<script>` blocks inside `.astro` components. `oxfmt` (`.oxfmtrc.json`, with `astro: true`, `@astrojs/compiler-rs`, and `sortTailwindcss` pointed at `src/styles/global.css`) formats the repo and sorts Tailwind utility classes.
+- **Linting, Dead Code & Formatting**: `oxlint` (`.oxlintrc.json`, with `options.typeAware: true` backed by `tsrs` and `TSRS_LINT_RUN_EXTERNAL_CODE=1`, plus `vitest` overrides on `tests/**/*.ts` and `node` overrides on Node configs/scripts/tests/E2E) lints `.ts`/`.mjs`/`.cjs` files and `<script>` blocks inside `.astro` components. `knip` (`knip.json`) checks for unused files, exports, and dependencies. `oxfmt` (`.oxfmtrc.json`, with `astro: true`, `@astrojs/compiler-rs`, and `sortTailwindcss` pointed at `src/styles/global.css`) formats the repo and sorts Tailwind utility classes.
 
 ## Toolchain
 
