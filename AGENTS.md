@@ -23,7 +23,7 @@ pnpm test -- --reporter=verbose  # Run tests with full output
 ## Toolchain
 
 - **Runtime & Package Manager**: Node `^26.15.1` and pnpm `12.30.1`, pinned via `packageManager` and `devEngines` (`onFail: "download"`) in `package.json`.
-- **Workspace Config**: `pnpm-workspace.yaml` enables `shellEmulator: true` (for cross-platform env prefixes in scripts), configures targeted security `overrides` for transitive dependencies (`css-select`, `css-what`, `domutils`, and `postcss-selector-parser`), and applies minimal `patchedDependencies` for `@vercel/analytics@2.0.1` and `@vercel/speed-insights@2.1.1` (stripping two unused `@ts-expect-error` directives that trip TS 7.1 `TS2578`).
+- **Workspace Config**: `pnpm-workspace.yaml` enables `shellEmulator: true` (for cross-platform env prefixes in scripts), configures targeted security `overrides` for transitive dependencies (`css-select`, `css-what`, `path-to-regexp`, `postcss-selector-parser`, and `tar`), and applies minimal `patchedDependencies` for `@vercel/analytics@2.0.1` and `@vercel/speed-insights@2.1.1` (stripping two unused `@ts-expect-error` directives that trip TS 7.1 `TS2578`).
 
 ## Architecture
 
