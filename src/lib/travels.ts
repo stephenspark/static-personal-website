@@ -1,17 +1,15 @@
-export type TravelStatus = "home" | "lived" | "visited";
+export type TravelStatus = "visited" | "planned";
 
-export type TravelContinent = "North America" | "Europe" | "Asia" | "Oceania" | "South America";
+export const TRAVEL_CONTINENTS = [
+  "North America",
+  "Europe",
+  "Asia",
+  "South America",
+  "Africa",
+  "Oceania",
+] as const;
 
-export type TravelTag =
-  | "bouldering"
-  | "photography"
-  | "food"
-  | "nature"
-  | "city"
-  | "work"
-  | "language";
-
-export type TravelSeason = "Spring" | "Summer" | "Fall" | "Winter";
+export type TravelContinent = (typeof TRAVEL_CONTINENTS)[number];
 
 export interface TravelPlace {
   id: string;
@@ -23,81 +21,39 @@ export interface TravelPlace {
   lat: number;
   lon: number;
   status: TravelStatus;
-  years: number[];
-  visits: number;
-  days: number;
-  tags: TravelTag[];
-  favorite: boolean;
-  season: TravelSeason;
-  camera?: string;
-  highlight: string;
+  highlight?: string;
 }
 
-export type TravelStatusFilter = "all" | "favorites" | "home-lived";
+export type TravelStatusFilter = "all" | TravelStatus;
 
 export interface TravelFilters {
   continent: "all" | TravelContinent;
   status: TravelStatusFilter;
-  tag: "all" | TravelTag;
-}
-
-export interface TravelArc {
-  id: string;
-  fromCity: string;
-  toCity: string;
-  fromLon: number;
-  fromLat: number;
-  toLon: number;
-  toLat: number;
-  distanceKm: number;
-  favorite: boolean;
-  status: TravelStatus;
 }
 
 export interface TravelStats {
   cities: number;
   countries: number;
   continents: number;
-  totalVisits: number;
-  totalDays: number;
-  favorites: number;
+  visited: number;
+  planned: number;
   countryIsos: string[];
-  farthestCity: string | null;
-  farthestKm: number;
 }
 
-export interface BreakdownCount {
-  label: string;
+export interface RegionBreakdown {
+  region: TravelContinent;
   cities: number;
-  visits: number;
-  days: number;
-}
-
-export interface YearTimelinePoint {
-  year: number;
-  stops: number;
+  visited: number;
+  planned: number;
   countries: number;
 }
 
-export interface TagCount {
-  tag: TravelTag;
-  count: number;
-}
-
-const EARTH_RADIUS_KM = 6371;
-
-export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return Math.round(2 * EARTH_RADIUS_KM * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-}
-
-export function findHomeBase(places: readonly TravelPlace[]): TravelPlace | undefined {
-  return places.find((place) => place.status === "home") ?? places[0];
+export interface CountryBreakdown {
+  country: string;
+  countryIso: string;
+  cities: number;
+  visited: number;
+  planned: number;
 }
 
 export function filterTravels(
@@ -108,45 +64,26 @@ export function filterTravels(
     if (filters.continent !== "all" && place.continent !== filters.continent) {
       return false;
     }
-    if (filters.status === "favorites" && !place.favorite) {
-      return false;
-    }
-    if (filters.status === "home-lived" && place.status === "visited") {
-      return false;
-    }
-    if (filters.tag !== "all" && !place.tags.includes(filters.tag)) {
+    if (filters.status !== "all" && place.status !== filters.status) {
       return false;
     }
     return true;
   });
 }
 
-export function computeTravelStats(
-  places: readonly TravelPlace[],
-  homeBase?: TravelPlace,
-): TravelStats {
-  const home = homeBase ?? findHomeBase(places);
+export function computeTravelStats(places: readonly TravelPlace[]): TravelStats {
   const countryIsoSet = new Set<string>();
   const continentSet = new Set<string>();
-  let totalVisits = 0;
-  let totalDays = 0;
-  let favorites = 0;
-  let farthestCity: string | null = null;
-  let farthestKm = 0;
+  let visited = 0;
+  let planned = 0;
 
   for (const place of places) {
     countryIsoSet.add(place.countryIso);
     continentSet.add(place.continent);
-    totalVisits += place.visits;
-    totalDays += place.days;
-    if (place.favorite) favorites += 1;
-
-    if (home && place.id !== home.id) {
-      const dist = haversineKm(home.lat, home.lon, place.lat, place.lon);
-      if (dist > farthestKm) {
-        farthestKm = dist;
-        farthestCity = `${place.city}, ${place.country}`;
-      }
+    if (place.status === "planned") {
+      planned += 1;
+    } else {
+      visited += 1;
     }
   }
 
@@ -154,86 +91,77 @@ export function computeTravelStats(
     cities: places.length,
     countries: countryIsoSet.size,
     continents: continentSet.size,
-    totalVisits,
-    totalDays,
-    favorites,
+    visited,
+    planned,
     countryIsos: Array.from(countryIsoSet),
-    farthestCity,
-    farthestKm,
   };
 }
 
-export function buildFlightArcs(
+export function computeRegionBreakdown(
   places: readonly TravelPlace[],
-  homeBase?: TravelPlace,
-): TravelArc[] {
-  const home = homeBase ?? findHomeBase(places);
-  if (!home) return [];
+  includeEmpty = true,
+): RegionBreakdown[] {
+  const map = new Map<
+    TravelContinent,
+    { cities: number; visited: number; planned: number; countries: Set<string> }
+  >();
 
-  return places
-    .filter((place) => place.id !== home.id)
-    .map((place) => ({
-      id: `${home.id}-${place.id}`,
-      fromCity: home.city,
-      toCity: place.city,
-      fromLon: home.lon,
-      fromLat: home.lat,
-      toLon: place.lon,
-      toLat: place.lat,
-      distanceKm: haversineKm(home.lat, home.lon, place.lat, place.lon),
-      favorite: place.favorite,
-      status: place.status,
-    }));
+  if (includeEmpty) {
+    for (const region of TRAVEL_CONTINENTS) {
+      map.set(region, { cities: 0, visited: 0, planned: 0, countries: new Set() });
+    }
+  }
+
+  for (const place of places) {
+    const bucket = map.get(place.continent) ?? {
+      cities: 0,
+      visited: 0,
+      planned: 0,
+      countries: new Set<string>(),
+    };
+    bucket.cities += 1;
+    if (place.status === "planned") {
+      bucket.planned += 1;
+    } else {
+      bucket.visited += 1;
+    }
+    bucket.countries.add(place.countryIso);
+    map.set(place.continent, bucket);
+  }
+
+  return Array.from(map.entries())
+    .map(([region, data]) => ({
+      region,
+      cities: data.cities,
+      visited: data.visited,
+      planned: data.planned,
+      countries: data.countries.size,
+    }))
+    .toSorted((a, b) => b.cities - a.cities || a.region.localeCompare(b.region));
 }
 
-export function computeContinentBreakdown(places: readonly TravelPlace[]): BreakdownCount[] {
-  const map = new Map<string, BreakdownCount>();
+export function computeCountryBreakdown(places: readonly TravelPlace[]): CountryBreakdown[] {
+  const map = new Map<string, CountryBreakdown>();
   for (const place of places) {
-    const existing = map.get(place.continent) ?? {
-      label: place.continent,
+    const existing = map.get(place.countryIso) ?? {
+      country: place.country,
+      countryIso: place.countryIso,
       cities: 0,
-      visits: 0,
-      days: 0,
+      visited: 0,
+      planned: 0,
     };
     existing.cities += 1;
-    existing.visits += place.visits;
-    existing.days += place.days;
-    map.set(place.continent, existing);
+    if (place.status === "planned") {
+      existing.planned += 1;
+    } else {
+      existing.visited += 1;
+    }
+    map.set(place.countryIso, existing);
   }
+
   return Array.from(map.values()).toSorted(
-    (a, b) => b.cities - a.cities || b.days - a.days || a.label.localeCompare(b.label),
+    (a, b) => b.cities - a.cities || a.country.localeCompare(b.country),
   );
-}
-
-export function computeYearTimeline(places: readonly TravelPlace[]): YearTimelinePoint[] {
-  const yearStops = new Map<number, { stops: number; countries: Set<string> }>();
-  for (const place of places) {
-    for (const year of place.years) {
-      const bucket = yearStops.get(year) ?? { stops: 0, countries: new Set<string>() };
-      bucket.stops += 1;
-      bucket.countries.add(place.countryIso);
-      yearStops.set(year, bucket);
-    }
-  }
-  return Array.from(yearStops.entries())
-    .toSorted((a, b) => a[0] - b[0])
-    .map(([year, data]) => ({
-      year,
-      stops: data.stops,
-      countries: data.countries.size,
-    }));
-}
-
-export function computeTagBreakdown(places: readonly TravelPlace[]): TagCount[] {
-  const counts = new Map<TravelTag, number>();
-  for (const place of places) {
-    for (const tag of place.tags) {
-      counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
-  }
-  return Array.from(counts.entries())
-    .map(([tag, count]) => ({ tag, count }))
-    .toSorted((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
 export function formatPlaceLocation(place: TravelPlace): string {

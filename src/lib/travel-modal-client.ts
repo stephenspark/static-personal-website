@@ -1,22 +1,87 @@
 import {
-  buildFlightArcs,
-  computeContinentBreakdown,
-  computeTagBreakdown,
+  computeCountryBreakdown,
+  computeRegionBreakdown,
   computeTravelStats,
-  computeYearTimeline,
   filterTravels,
-  findHomeBase,
   formatPlaceLocation,
-  haversineKm,
   type TravelContinent,
   type TravelFilters,
   type TravelPlace,
   type TravelStatusFilter,
-  type TravelTag,
 } from "./travels";
 
-type ViewMode = "world" | "us" | "charts" | "list";
-type DotSizeMode = "uniform" | "visits" | "days";
+type ViewMode = "world" | "region" | "charts";
+
+interface RegionViewport {
+  bounds: [[number, number], [number, number]];
+  aspect: number;
+  showUsStates?: boolean;
+}
+
+const REGION_VIEWPORTS: Record<TravelContinent, RegionViewport> = {
+  "North America": {
+    bounds: [
+      [-168, 15],
+      [-52, 71],
+    ],
+    aspect: 0.62,
+    showUsStates: true,
+  },
+  Europe: {
+    bounds: [
+      [-24, 35],
+      [42, 70],
+    ],
+    aspect: 0.62,
+  },
+  Asia: {
+    bounds: [
+      [58, -8],
+      [152, 56],
+    ],
+    aspect: 0.6,
+  },
+  "South America": {
+    bounds: [
+      [-84, -56],
+      [-33, 14],
+    ],
+    aspect: 0.68,
+  },
+  Africa: {
+    bounds: [
+      [-20, -36],
+      [54, 38],
+    ],
+    aspect: 0.66,
+  },
+  Oceania: {
+    bounds: [
+      [110, -48],
+      [180, 2],
+    ],
+    aspect: 0.58,
+  },
+};
+
+function makeBoundsDomain(bounds: [[number, number], [number, number]]) {
+  const [[west, south], [east, north]] = bounds;
+  const midLon = (west + east) / 2;
+  const midLat = (south + north) / 2;
+  return {
+    type: "MultiPoint",
+    coordinates: [
+      [west, south],
+      [west, north],
+      [east, south],
+      [east, north],
+      [midLon, north],
+      [midLon, south],
+      [west, midLat],
+      [east, midLat],
+    ],
+  };
+}
 
 async function loadMapDeps() {
   const [Plot, topojson, worldAtlas, usAtlas] = await Promise.all([
@@ -40,11 +105,9 @@ async function loadMapDeps() {
     type: string;
     features: Array<{ id?: string | number; properties?: { name?: string } }>;
   };
-  const land = topojson.feature(worldTopo, worldTopo.objects.land);
   const usStates = topojson.feature(usTopo, usTopo.objects.states);
-  const usNation = topojson.feature(usTopo, usTopo.objects.nation);
 
-  return { Plot, countries, land, usStates, usNation };
+  return { Plot, countries, usStates };
 }
 
 type MapDeps = Awaited<ReturnType<typeof loadMapDeps>>;
@@ -97,44 +160,17 @@ function createTopLayerHelpers(dialog: HTMLDialogElement) {
   return { supportsTopLayerExit, closeDialog };
 }
 
-function formatTooltip(place: TravelPlace, home: TravelPlace | undefined): string {
-  const statusLabel =
-    place.status === "home" ? "Home base" : place.status === "lived" ? "Lived" : "Visited";
-  const yearsLabel =
-    place.years.length > 2
-      ? `${place.years[0]}–${place.years[place.years.length - 1]}`
-      : place.years.join(", ");
-  const distKm =
-    home && place.id !== home.id ? haversineKm(home.lat, home.lon, place.lat, place.lon) : 0;
-  const distLine = distKm > 0 ? ` · ${distKm.toLocaleString("en-US")} km from ${home?.city}` : "";
-  const lines = [
-    `${formatPlaceLocation(place)}${place.favorite ? " ★" : ""}`,
-    `${statusLabel} · ${yearsLabel} · ${place.visits} ${place.visits === 1 ? "visit" : "visits"} · ${place.days}d${distLine}`,
-    place.tags.map((t) => `#${t}`).join(" "),
-    place.highlight,
-  ];
-  if (place.camera) {
-    lines.push(`Kit: ${place.camera}`);
+function formatTooltip(place: TravelPlace): string {
+  const statusLabel = place.status === "planned" ? "Planned" : "Visited";
+  const lines = [formatPlaceLocation(place), statusLabel];
+  if (place.highlight) {
+    lines.push(place.highlight);
   }
   return lines.join("\n");
 }
 
-function getDotRadius(place: TravelPlace, mode: DotSizeMode, compact: boolean): number {
-  const base = compact ? 2.6 : 3.4;
-  if (mode === "uniform") {
-    return place.status === "home" ? base + 1.4 : place.favorite ? base + 0.6 : base;
-  }
-  if (mode === "visits") {
-    return Math.min(9.5, base - 0.6 + Math.sqrt(place.visits) * (compact ? 1.8 : 2.2));
-  }
-  // Log scale for days so long stays don't dwarf weekend stops
-  return Math.min(11, base - 0.8 + Math.log2(Math.max(2, place.days)) * (compact ? 0.75 : 0.95));
-}
-
 function getDotColor(place: TravelPlace): string {
-  if (place.status === "home") return "var(--color-accent)";
-  if (place.status === "lived") return "var(--color-secondary)";
-  return "var(--color-primary)";
+  return place.status === "planned" ? "var(--color-accent)" : "var(--color-primary)";
 }
 
 function initTravelModal(): void {
@@ -142,38 +178,33 @@ function initTravelModal(): void {
   const dialog = document.getElementById("travel-map-dialog") as HTMLDialogElement | null;
   const dataEl = document.getElementById("travel-places-data");
   const stageEl = document.getElementById("travel-viz-stage");
-  const mapOptionsBar = document.getElementById("travel-map-options");
+  const allRegionBtn = document.querySelector<HTMLButtonElement>(
+    'button[data-travel-continent="all"]',
+  );
   const statusLiveEl = document.getElementById("travel-filter-live");
   const closeBtn = document.getElementById("travel-modal-close");
   const resetBtn = document.getElementById("travel-reset-filters") as HTMLButtonElement | null;
-  const arcsBtn = document.getElementById("travel-toggle-arcs") as HTMLButtonElement | null;
 
   if (!dialog || !dataEl || !stageEl) return;
   initialized = true;
   dialogRef = dialog;
 
   const allPlaces = JSON.parse(dataEl.textContent || "[]") as TravelPlace[];
-  const homeBase = findHomeBase(allPlaces);
   const { supportsTopLayerExit, closeDialog } = createTopLayerHelpers(dialog);
 
   let depsPromise: Promise<MapDeps> | undefined;
   let deps: MapDeps | null = null;
 
   let activeView: ViewMode = "world";
-  let showArcs = false;
-  let dotSizeMode: DotSizeMode = "visits";
+  let activeRegion: TravelContinent = "North America";
   const filters: TravelFilters = {
     continent: "all",
     status: "all",
-    tag: "all",
   };
 
   const kpiCities = document.getElementById("travel-kpi-cities");
   const kpiCountries = document.getElementById("travel-kpi-countries");
   const kpiContinents = document.getElementById("travel-kpi-continents");
-  const kpiVisits = document.getElementById("travel-kpi-visits");
-  const kpiDays = document.getElementById("travel-kpi-days");
-  const kpiFarthest = document.getElementById("travel-kpi-farthest");
 
   const viewButtons = Array.from(
     dialog.querySelectorAll<HTMLButtonElement>("button[data-travel-view]"),
@@ -184,25 +215,30 @@ function initTravelModal(): void {
   const statusButtons = Array.from(
     dialog.querySelectorAll<HTMLButtonElement>("button[data-travel-status]"),
   );
-  const tagButtons = Array.from(
-    dialog.querySelectorAll<HTMLButtonElement>("button[data-travel-tag]"),
-  );
-  const sizeButtons = Array.from(
-    dialog.querySelectorAll<HTMLButtonElement>("button[data-travel-size]"),
-  );
+
+  function effectiveContinent(): "all" | TravelContinent {
+    return activeView === "region" ? activeRegion : filters.continent;
+  }
 
   function hasActiveFilters(): boolean {
-    return filters.continent !== "all" || filters.status !== "all" || filters.tag !== "all";
+    if (activeView === "region") {
+      return filters.status !== "all" || activeRegion !== "North America";
+    }
+    return filters.continent !== "all" || filters.status !== "all";
   }
 
   function syncControlStates(): void {
+    const selectedRegion = effectiveContinent();
     for (const btn of viewButtons) {
       btn.setAttribute("aria-pressed", btn.dataset.travelView === activeView ? "true" : "false");
+    }
+    if (allRegionBtn) {
+      allRegionBtn.hidden = activeView === "region";
     }
     for (const btn of continentButtons) {
       btn.setAttribute(
         "aria-pressed",
-        (btn.dataset.travelContinent ?? "all") === filters.continent ? "true" : "false",
+        (btn.dataset.travelContinent ?? "all") === selectedRegion ? "true" : "false",
       );
     }
     for (const btn of statusButtons) {
@@ -211,91 +247,85 @@ function initTravelModal(): void {
         (btn.dataset.travelStatus ?? "all") === filters.status ? "true" : "false",
       );
     }
-    for (const btn of tagButtons) {
-      btn.setAttribute(
-        "aria-pressed",
-        (btn.dataset.travelTag ?? "all") === filters.tag ? "true" : "false",
-      );
-    }
-    for (const btn of sizeButtons) {
-      btn.setAttribute(
-        "aria-pressed",
-        (btn.dataset.travelSize ?? "visits") === dotSizeMode ? "true" : "false",
-      );
-    }
-    if (arcsBtn) {
-      arcsBtn.setAttribute("aria-pressed", showArcs ? "true" : "false");
-    }
     if (resetBtn) {
       resetBtn.hidden = !hasActiveFilters();
-    }
-    const isMapView = activeView === "world" || activeView === "us";
-    if (mapOptionsBar) {
-      mapOptionsBar.hidden = !isMapView;
     }
   }
 
   function updateKpis(filtered: readonly TravelPlace[]): void {
-    const stats = computeTravelStats(filtered, homeBase);
+    const stats = computeTravelStats(filtered);
     if (kpiCities) kpiCities.textContent = String(stats.cities);
     if (kpiCountries) kpiCountries.textContent = String(stats.countries);
-    if (kpiContinents) kpiContinents.textContent = String(stats.continents);
-    if (kpiVisits) kpiVisits.textContent = String(stats.totalVisits);
-    if (kpiDays) kpiDays.textContent = stats.totalDays.toLocaleString("en-US");
-    if (kpiFarthest) {
-      kpiFarthest.textContent =
-        stats.farthestKm > 0 ? `${stats.farthestKm.toLocaleString("en-US")} km` : "—";
-      kpiFarthest.title = stats.farthestCity ? `Farthest stop: ${stats.farthestCity}` : "";
-    }
+    if (kpiContinents) kpiContinents.textContent = `${stats.continents} / 6`;
     if (statusLiveEl) {
-      statusLiveEl.textContent = `Showing ${stats.cities} ${stats.cities === 1 ? "city" : "cities"} across ${stats.countries} ${stats.countries === 1 ? "country" : "countries"}.`;
+      statusLiveEl.textContent = `Showing ${stats.cities} ${stats.cities === 1 ? "place" : "places"} across ${stats.countries} ${stats.countries === 1 ? "country" : "countries"}.`;
     }
   }
 
-  function renderEmptyState(message: string): void {
-    if (!stageEl) return;
-    const wrap = document.createElement("div");
-    wrap.className =
-      "flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-base-content/15 p-8 text-center";
-    const p = document.createElement("p");
-    p.className = "text-sm text-base-content/65";
-    p.textContent = message;
-    wrap.appendChild(p);
+  function buildCountryStatusLayers(filtered: readonly TravelPlace[]) {
+    const visitedIsos = new Set<string>();
+    const plannedOnlyIsos = new Set<string>();
 
-    if (hasActiveFilters()) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.textContent = "Reset filters";
-      btn.className =
-        "cursor-pointer rounded-lg bg-primary/14 px-3 py-1.5 font-mono text-xs font-medium text-primary transition-colors hover:bg-primary/22";
-      btn.addEventListener("click", resetFilters);
-      wrap.appendChild(btn);
+    for (const place of filtered) {
+      const iso = place.countryIso.padStart(3, "0");
+      if (place.status === "visited") {
+        visitedIsos.add(iso);
+      } else {
+        plannedOnlyIsos.add(iso);
+      }
     }
-    stageEl.replaceChildren(wrap);
+    for (const iso of visitedIsos) {
+      plannedOnlyIsos.delete(iso);
+    }
+
+    return { visitedIsos, plannedOnlyIsos };
   }
 
-  function renderWorldMap(filtered: readonly TravelPlace[]): void {
+  function renderMapPlot(
+    filtered: readonly TravelPlace[],
+    mode: "world" | "region",
+    region: TravelContinent,
+  ): void {
     if (!stageEl || !deps) return;
-    const { Plot, countries } = deps;
+    const { Plot, countries, usStates } = deps;
     const width = Math.max(300, Math.round(stageEl.clientWidth || 760));
     const compact = width < 480;
-    const height = Math.round(width * 0.52);
+    const viewport = REGION_VIEWPORTS[region];
+    const height =
+      mode === "world" ? Math.round(width * 0.52) : Math.round(width * viewport.aspect);
 
-    const visitedIsos = new Set(filtered.map((p) => p.countryIso.padStart(3, "0")));
-    const arcs = showArcs ? buildFlightArcs(filtered, homeBase) : [];
-
+    const { visitedIsos, plannedOnlyIsos } = buildCountryStatusLayers(filtered);
     const visitedFeatures = {
       type: "FeatureCollection",
       features: countries.features.filter((f) =>
         visitedIsos.has(String(f.id ?? "").padStart(3, "0")),
       ),
     };
+    const plannedFeatures = {
+      type: "FeatureCollection",
+      features: countries.features.filter((f) =>
+        plannedOnlyIsos.has(String(f.id ?? "").padStart(3, "0")),
+      ),
+    };
+
+    const visitedPlaces = filtered.filter((p) => p.status === "visited");
+    const plannedPlaces = filtered.filter((p) => p.status === "planned");
+    const dotRadius = mode === "region" ? (compact ? 3.2 : 4) : compact ? 2.6 : 3.3;
+
+    const projection =
+      mode === "world"
+        ? ({ type: "equal-earth" } as const)
+        : ({
+            type: "mercator",
+            domain: makeBoundsDomain(viewport.bounds),
+          } as const);
 
     const svg = Plot.plot({
       width,
       height,
       margin: 6,
-      projection: { type: "equal-earth" },
+      clip: mode === "region",
+      projection,
       style: {
         background: "transparent",
         color: "var(--color-base-content)",
@@ -304,13 +334,17 @@ function initTravelModal(): void {
         overflow: "visible",
       },
       marks: [
-        Plot.sphere({
-          fill: "var(--color-base-200)",
-          fillOpacity: 0.45,
-          stroke: "var(--color-base-content)",
-          strokeOpacity: 0.18,
-          strokeWidth: 1,
-        }),
+        ...(mode === "world"
+          ? [
+              Plot.sphere({
+                fill: "var(--color-base-200)",
+                fillOpacity: 0.45,
+                stroke: "var(--color-base-content)",
+                strokeOpacity: 0.18,
+                strokeWidth: 1,
+              }),
+            ]
+          : []),
         Plot.graticule({
           stroke: "var(--color-base-content)",
           strokeOpacity: 0.08,
@@ -320,200 +354,143 @@ function initTravelModal(): void {
           fill: "var(--color-base-100)",
           fillOpacity: 0.85,
           stroke: "var(--color-base-content)",
-          strokeOpacity: 0.16,
-          strokeWidth: 0.55,
+          strokeOpacity: 0.18,
+          strokeWidth: 0.6,
         }),
+        ...(mode === "region" && viewport.showUsStates
+          ? [
+              Plot.geo(usStates, {
+                fill: "none",
+                stroke: "var(--color-base-content)",
+                strokeOpacity: 0.14,
+                strokeWidth: 0.5,
+              }),
+            ]
+          : []),
         ...(visitedFeatures.features.length > 0
           ? [
               Plot.geo(visitedFeatures, {
                 fill: "var(--color-primary)",
-                fillOpacity: 0.24,
+                fillOpacity: 0.22,
                 stroke: "var(--color-primary)",
-                strokeOpacity: 0.52,
+                strokeOpacity: 0.5,
                 strokeWidth: 0.8,
               }),
             ]
           : []),
-        ...(arcs.length > 0
+        ...(plannedFeatures.features.length > 0
           ? [
-              Plot.link(arcs, {
-                x1: "fromLon",
-                y1: "fromLat",
-                x2: "toLon",
-                y2: "toLat",
-                stroke: "var(--color-primary)",
-                strokeOpacity: 0.22,
-                strokeWidth: 1,
-                strokeDasharray: "3,3",
+              Plot.geo(plannedFeatures, {
+                fill: "var(--color-accent)",
+                fillOpacity: 0.22,
+                stroke: "var(--color-accent)",
+                strokeOpacity: 0.55,
+                strokeWidth: 0.8,
               }),
             ]
           : []),
-        // Outer soft halo
-        Plot.dot(filtered, {
-          x: "lon",
-          y: "lat",
-          r: (d: TravelPlace) => getDotRadius(d, dotSizeMode, compact) + 4.5,
-          fill: (d: TravelPlace) => getDotColor(d),
-          fillOpacity: 0.18,
-          stroke: "none",
-        }),
-        // Main stop marker
-        Plot.dot(filtered, {
-          x: "lon",
-          y: "lat",
-          r: (d: TravelPlace) => getDotRadius(d, dotSizeMode, compact),
-          fill: (d: TravelPlace) => getDotColor(d),
-          fillOpacity: 0.92,
-          stroke: "var(--color-base-100)",
-          strokeWidth: 1.25,
-        }),
-        // Subtle favorite ring
-        Plot.dot(
-          filtered.filter((d) => d.favorite && d.status !== "home"),
-          {
-            x: "lon",
-            y: "lat",
-            r: (d: TravelPlace) => getDotRadius(d, dotSizeMode, compact) + 2.6,
-            fill: "none",
-            stroke: "var(--color-primary)",
-            strokeOpacity: 0.65,
-            strokeWidth: 1,
-          },
-        ),
-        // Hover ring
-        Plot.dot(
-          filtered,
-          Plot.pointer({
-            x: "lon",
-            y: "lat",
-            maxRadius: 28,
-            r: 7,
-            fill: (d: TravelPlace) => getDotColor(d),
-            stroke: "var(--color-base-100)",
-            strokeWidth: 2,
-          }),
-        ),
-        // Hover / tap tooltip
-        Plot.tip(
-          filtered,
-          Plot.pointer({
-            x: "lon",
-            y: "lat",
-            maxRadius: 28,
-            fill: "var(--color-base-100)",
-            stroke: "var(--color-primary)",
-            strokeWidth: 1.25,
-            title: (d: TravelPlace) => formatTooltip(d, homeBase),
-          }),
-        ),
+        ...(visitedPlaces.length > 0
+          ? [
+              Plot.dot(visitedPlaces, {
+                x: "lon",
+                y: "lat",
+                r: dotRadius + 3.5,
+                fill: "var(--color-primary)",
+                fillOpacity: 0.18,
+                stroke: "none",
+              }),
+              Plot.dot(visitedPlaces, {
+                x: "lon",
+                y: "lat",
+                r: dotRadius,
+                fill: "var(--color-primary)",
+                fillOpacity: 0.92,
+                stroke: "var(--color-base-100)",
+                strokeWidth: 1.2,
+              }),
+            ]
+          : []),
+        ...(plannedPlaces.length > 0
+          ? [
+              Plot.dot(plannedPlaces, {
+                x: "lon",
+                y: "lat",
+                r: dotRadius + 3.5,
+                fill: "var(--color-accent)",
+                fillOpacity: 0.22,
+                stroke: "none",
+              }),
+              Plot.dot(plannedPlaces, {
+                x: "lon",
+                y: "lat",
+                r: dotRadius + 0.5,
+                fill: "var(--color-base-100)",
+                stroke: "var(--color-accent)",
+                strokeWidth: 2,
+              }),
+            ]
+          : []),
+        ...(mode === "region" && filtered.length > 0 && filtered.length <= 12
+          ? [
+              Plot.text(filtered, {
+                x: "lon",
+                y: "lat",
+                text: (d: TravelPlace) => d.city,
+                dy: -11,
+                fill: "var(--color-base-content)",
+                fontSize: compact ? 10 : 11,
+                fontWeight: 500,
+                stroke: "var(--color-base-100)",
+                strokeWidth: 3,
+              }),
+            ]
+          : []),
+        ...(filtered.length > 0
+          ? [
+              Plot.dot(
+                filtered,
+                Plot.pointer({
+                  x: "lon",
+                  y: "lat",
+                  maxRadius: 28,
+                  r: 6.5,
+                  fill: (d: TravelPlace) => getDotColor(d),
+                  stroke: "var(--color-base-100)",
+                  strokeWidth: 2,
+                }),
+              ),
+              Plot.tip(
+                filtered,
+                Plot.pointer({
+                  x: "lon",
+                  y: "lat",
+                  maxRadius: 28,
+                  fill: "var(--color-base-100)",
+                  stroke: (d: TravelPlace) => getDotColor(d),
+                  strokeWidth: 1.25,
+                  title: (d: TravelPlace) => formatTooltip(d),
+                }),
+              ),
+            ]
+          : []),
       ],
     });
 
-    stageEl.replaceChildren(svg);
-  }
+    const wrap = document.createElement("div");
+    wrap.className = "relative";
+    wrap.appendChild(svg);
 
-  function renderUsMap(filtered: readonly TravelPlace[]): void {
-    if (!stageEl || !deps) return;
-    const usPlaces = filtered.filter((p) => p.countryIso === "840");
-    if (usPlaces.length === 0) {
-      renderEmptyState("No U.S. stops match the current filters.");
-      return;
+    if (filtered.length === 0) {
+      const badge = document.createElement("p");
+      badge.className = "mt-2 text-center font-mono text-[11px] text-base-content/50";
+      badge.textContent =
+        mode === "region"
+          ? `No ${filters.status === "all" ? "" : `${filters.status} `}places logged in ${region} yet.`
+          : "No places match the current filters.";
+      wrap.appendChild(badge);
     }
 
-    const { Plot, usStates, usNation } = deps;
-    const width = Math.max(300, Math.round(stageEl.clientWidth || 760));
-    const compact = width < 480;
-    const height = Math.round(width * 0.56);
-    const arcs = showArcs ? buildFlightArcs(usPlaces, homeBase) : [];
-
-    const svg = Plot.plot({
-      width,
-      height,
-      projection: "albers-usa",
-      style: {
-        background: "transparent",
-        color: "var(--color-base-content)",
-        fontFamily: "var(--font-mono)",
-        fontSize: "11px",
-        overflow: "visible",
-      },
-      marks: [
-        Plot.geo(usStates, {
-          fill: "var(--color-base-200)",
-          fillOpacity: 0.65,
-          stroke: "var(--color-base-content)",
-          strokeOpacity: 0.2,
-          strokeWidth: 0.75,
-        }),
-        Plot.geo(usNation, {
-          fill: "none",
-          stroke: "var(--color-base-content)",
-          strokeOpacity: 0.35,
-          strokeWidth: 1,
-        }),
-        ...(arcs.length > 0
-          ? [
-              Plot.link(arcs, {
-                x1: "fromLon",
-                y1: "fromLat",
-                x2: "toLon",
-                y2: "toLat",
-                stroke: "var(--color-primary)",
-                strokeOpacity: 0.24,
-                strokeWidth: 1.1,
-                strokeDasharray: "4,4",
-              }),
-            ]
-          : []),
-        Plot.dot(usPlaces, {
-          x: "lon",
-          y: "lat",
-          r: (d: TravelPlace) => getDotRadius(d, dotSizeMode, compact) + 4.5,
-          fill: (d: TravelPlace) => getDotColor(d),
-          fillOpacity: 0.2,
-          stroke: "none",
-        }),
-        Plot.dot(usPlaces, {
-          x: "lon",
-          y: "lat",
-          r: (d: TravelPlace) => getDotRadius(d, dotSizeMode, compact) + 0.6,
-          fill: (d: TravelPlace) => getDotColor(d),
-          fillOpacity: 0.94,
-          stroke: "var(--color-base-100)",
-          strokeWidth: 1.4,
-        }),
-        Plot.text(
-          usPlaces.length <= 12
-            ? usPlaces
-            : usPlaces.filter((d) => d.status === "home" || d.favorite),
-          {
-            x: "lon",
-            y: "lat",
-            text: (d: TravelPlace) => d.city,
-            dy: -11,
-            fill: "var(--color-base-content)",
-            fontSize: compact ? 10 : 11,
-            fontWeight: 500,
-            stroke: "var(--color-base-100)",
-            strokeWidth: 3,
-          },
-        ),
-        Plot.tip(
-          usPlaces,
-          Plot.pointer({
-            x: "lon",
-            y: "lat",
-            maxRadius: 32,
-            fill: "var(--color-base-100)",
-            stroke: "var(--color-primary)",
-            strokeWidth: 1.25,
-            title: (d: TravelPlace) => formatTooltip(d, homeBase),
-          }),
-        ),
-      ],
-    });
-
-    stageEl.replaceChildren(svg);
+    stageEl.replaceChildren(wrap);
   }
 
   function renderCharts(filtered: readonly TravelPlace[]): void {
@@ -523,16 +500,15 @@ function initTravelModal(): void {
     const twoCol = containerWidth >= 660;
     const halfWidth = twoCol ? Math.floor((containerWidth - 16) / 2) : containerWidth;
 
-    const continents = computeContinentBreakdown(filtered);
-    const timeline = computeYearTimeline(filtered);
-    const tags = computeTagBreakdown(filtered);
+    const regions = computeRegionBreakdown(filtered, filters.continent === "all");
+    const countries = computeCountryBreakdown(filtered);
 
     const grid = document.createElement("div");
     grid.className = "grid grid-cols-1 gap-4 md:grid-cols-2";
 
-    const makeCard = (heading: string, sublabel: string, fullSpan = false) => {
+    const makeCard = (heading: string, sublabel: string) => {
       const card = document.createElement("section");
-      card.className = `rounded-xl border border-base-content/10 bg-base-200/40 p-4 ${fullSpan ? "md:col-span-2" : ""}`;
+      card.className = "rounded-xl border border-base-content/10 bg-base-200/40 p-4";
       const header = document.createElement("div");
       header.className = "mb-2.5 flex items-baseline justify-between gap-2";
       const h3 = document.createElement("h3");
@@ -546,14 +522,12 @@ function initTravelModal(): void {
       return card;
     };
 
-    // 1. Cities by Continent
-    const continentCard = makeCard(
-      "Stops by Continent",
-      `${continents.length} ${continents.length === 1 ? "region" : "regions"}`,
-    );
-    const continentSvg = Plot.plot({
+    const visitedRegionsCount = regions.filter((r) => r.cities > 0).length;
+    const regionCard = makeCard("Places by Region", `${visitedRegionsCount} / 6 regions`);
+    const regionMax = Math.max(1, ...regions.map((r) => r.cities));
+    const regionSvg = Plot.plot({
       width: Math.max(240, halfWidth - 32),
-      height: Math.max(130, continents.length * 32 + 32),
+      height: Math.max(160, regions.length * 32 + 32),
       marginLeft: 102,
       marginRight: 36,
       marginTop: 8,
@@ -565,246 +539,118 @@ function initTravelModal(): void {
         fontSize: "10.5px",
         overflow: "visible",
       },
-      x: { label: null, ticks: 4 },
-      y: { label: null, domain: continents.map((c) => c.label), padding: 0.28 },
+      x: { label: null, domain: [0, Math.ceil(regionMax * 1.15)], ticks: 4 },
+      y: { label: null, domain: regions.map((r) => r.region), padding: 0.28 },
       marks: [
-        Plot.barX(continents, {
+        Plot.barX(regions, {
           x: "cities",
-          y: "label",
+          y: "region",
           rx: 4,
-          fill: "var(--color-primary)",
-          fillOpacity: 0.82,
+          fill: (d: (typeof regions)[number]) =>
+            d.cities > 0 ? "var(--color-primary)" : "var(--color-base-content)",
+          fillOpacity: (d: (typeof regions)[number]) => (d.cities > 0 ? 0.82 : 0.14),
         }),
-        Plot.text(continents, {
+        Plot.text(regions, {
           x: "cities",
-          y: "label",
-          text: (d: (typeof continents)[number]) => `${d.cities}`,
+          y: "region",
+          text: (d: (typeof regions)[number]) => `${d.cities}`,
           dx: 7,
           textAnchor: "start",
-          fill: "var(--color-base-content)",
+          fill: (d: (typeof regions)[number]) =>
+            d.cities > 0 ? "var(--color-base-content)" : "var(--color-base-content)",
+          fillOpacity: (d: (typeof regions)[number]) => (d.cities > 0 ? 1 : 0.45),
           fontWeight: 500,
         }),
         Plot.tip(
-          continents,
+          regions,
           Plot.pointerY({
             x: "cities",
-            y: "label",
+            y: "region",
             fill: "var(--color-base-100)",
             stroke: "var(--color-primary)",
-            title: (d: (typeof continents)[number]) =>
-              `${d.label}\n${d.cities} cities · ${d.visits} visits · ${d.days.toLocaleString("en-US")} days`,
+            title: (d: (typeof regions)[number]) =>
+              d.cities === 0
+                ? `${d.region}\nUnvisited`
+                : `${d.region}\n${d.visited} visited${d.planned > 0 ? ` · ${d.planned} planned` : ""} · ${d.countries} ${d.countries === 1 ? "country" : "countries"}`,
           }),
         ),
       ],
     });
-    continentCard.appendChild(continentSvg);
-    grid.appendChild(continentCard);
+    regionCard.appendChild(regionSvg);
+    grid.appendChild(regionCard);
 
-    // 2. Trip Vibes / Tags
-    const tagCard = makeCard("Trip Themes", `${tags.length} tags`);
-    const tagSvg = Plot.plot({
-      width: Math.max(240, halfWidth - 32),
-      height: Math.max(130, tags.length * 28 + 32),
-      marginLeft: 92,
-      marginRight: 36,
-      marginTop: 8,
-      marginBottom: 24,
-      style: {
-        background: "transparent",
-        color: "var(--color-base-content)",
-        fontFamily: "var(--font-mono)",
-        fontSize: "10.5px",
-        overflow: "visible",
-      },
-      x: { label: null, ticks: 4 },
-      y: { label: null, domain: tags.map((t) => t.tag), padding: 0.28 },
-      marks: [
-        Plot.barX(tags, {
-          x: "count",
-          y: "tag",
-          rx: 4,
-          fill: "var(--color-accent)",
-          fillOpacity: 0.8,
-        }),
-        Plot.text(tags, {
-          x: "count",
-          y: "tag",
-          text: (d: (typeof tags)[number]) => `${d.count}`,
-          dx: 7,
-          textAnchor: "start",
-          fill: "var(--color-base-content)",
-          fontWeight: 500,
-        }),
-        Plot.tip(
-          tags,
-          Plot.pointerY({
-            x: "count",
-            y: "tag",
-            fill: "var(--color-base-100)",
-            stroke: "var(--color-accent)",
-            title: (d: (typeof tags)[number]) => `#${d.tag}: ${d.count} places`,
-          }),
-        ),
-      ],
-    });
-    tagCard.appendChild(tagSvg);
-    grid.appendChild(tagCard);
-
-    // 3. Timeline by Year (full width)
-    const yearCard = makeCard(
-      "Places Visited by Year",
-      timeline.length > 0 ? `${timeline[0]?.year}–${timeline[timeline.length - 1]?.year}` : "",
-      true,
+    const countryCard = makeCard(
+      "Places by Country",
+      `${countries.length} ${countries.length === 1 ? "country" : "countries"}`,
     );
-    const yearSvg = Plot.plot({
-      width: Math.max(260, containerWidth - 32),
-      height: 180,
-      marginTop: 18,
-      marginRight: 16,
-      marginBottom: 28,
-      marginLeft: 32,
-      style: {
-        background: "transparent",
-        color: "var(--color-base-content)",
-        fontFamily: "var(--font-mono)",
-        fontSize: "10.5px",
-        overflow: "visible",
-      },
-      x: {
-        label: null,
-        type: "band",
-        tickFormat: (d: number) => String(d),
-      },
-      y: { label: null, ticks: 4 },
-      marks: [
-        Plot.gridY({
-          ticks: 4,
-          stroke: "var(--color-base-content)",
-          strokeOpacity: 0.1,
-          strokeDasharray: "3,4",
-        }),
-        Plot.barY(timeline, {
-          x: "year",
-          y: "stops",
-          rx: 4,
-          fill: "var(--color-primary)",
-          fillOpacity: 0.82,
-        }),
-        Plot.text(timeline, {
-          x: "year",
-          y: "stops",
-          text: (d: (typeof timeline)[number]) => `${d.stops}`,
-          dy: -8,
-          fill: "var(--color-base-content)",
-          fontWeight: 500,
-        }),
-        Plot.tip(
-          timeline,
-          Plot.pointerX({
-            x: "year",
-            y: "stops",
-            fill: "var(--color-base-100)",
-            stroke: "var(--color-primary)",
-            title: (d: (typeof timeline)[number]) =>
-              `${d.year}\n${d.stops} stops · ${d.countries} ${d.countries === 1 ? "country" : "countries"}`,
+    if (countries.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "py-10 text-center font-mono text-xs text-base-content/50";
+      empty.textContent = "No places in this filter yet.";
+      countryCard.appendChild(empty);
+    } else {
+      const countryMax = Math.max(1, ...countries.map((c) => c.cities));
+      const countrySvg = Plot.plot({
+        width: Math.max(240, halfWidth - 32),
+        height: Math.max(160, countries.length * 30 + 32),
+        marginLeft: 108,
+        marginRight: 36,
+        marginTop: 8,
+        marginBottom: 24,
+        style: {
+          background: "transparent",
+          color: "var(--color-base-content)",
+          fontFamily: "var(--font-mono)",
+          fontSize: "10.5px",
+          overflow: "visible",
+        },
+        x: { label: null, domain: [0, Math.ceil(countryMax * 1.15)], ticks: 4 },
+        y: { label: null, domain: countries.map((c) => c.country), padding: 0.28 },
+        marks: [
+          Plot.barX(countries, {
+            x: "cities",
+            y: "country",
+            rx: 4,
+            fill: (d: (typeof countries)[number]) =>
+              d.visited === 0 && d.planned > 0 ? "var(--color-accent)" : "var(--color-primary)",
+            fillOpacity: 0.82,
           }),
-        ),
-      ],
-    });
-    yearCard.appendChild(yearSvg);
-    grid.appendChild(yearCard);
-
-    stageEl.replaceChildren(grid);
-  }
-
-  function renderPlacesList(filtered: readonly TravelPlace[]): void {
-    if (!stageEl) return;
-    const sorted = filtered.toSorted(
-      (a, b) =>
-        (a.status === "home" ? -2 : a.status === "lived" ? -1 : 0) -
-          (b.status === "home" ? -2 : b.status === "lived" ? -1 : 0) ||
-        Number(b.favorite) - Number(a.favorite) ||
-        b.visits - a.visits ||
-        a.city.localeCompare(b.city),
-    );
-
-    const grid = document.createElement("div");
-    grid.className = "grid grid-cols-1 gap-2.5 sm:grid-cols-2";
-
-    for (const place of sorted) {
-      const card = document.createElement("article");
-      card.className =
-        "rounded-xl border border-base-content/10 bg-base-200/40 p-3.5 text-left transition-colors hover:border-base-content/20";
-
-      const topRow = document.createElement("div");
-      topRow.className = "flex items-start justify-between gap-2";
-
-      const titleWrap = document.createElement("div");
-      const h3 = document.createElement("h3");
-      h3.className = "text-sm font-semibold text-base-content";
-      h3.textContent = `${formatPlaceLocation(place)}${place.favorite ? " ★" : ""}`;
-      const sub = document.createElement("p");
-      sub.className = "font-mono text-[11px] text-base-content/50";
-      const dist =
-        homeBase && place.id !== homeBase.id
-          ? ` · ${haversineKm(homeBase.lat, homeBase.lon, place.lat, place.lon).toLocaleString("en-US")} km`
-          : "";
-      sub.textContent = `${place.country} · ${place.continent}${dist}`;
-      titleWrap.append(h3, sub);
-
-      const badge = document.createElement("span");
-      badge.className =
-        place.status === "home"
-          ? "shrink-0 rounded-md bg-accent/18 px-1.5 py-0.5 font-mono text-[10px] font-medium text-accent uppercase"
-          : place.status === "lived"
-            ? "shrink-0 rounded-md bg-secondary/18 px-1.5 py-0.5 font-mono text-[10px] font-medium text-secondary uppercase"
-            : "shrink-0 rounded-md bg-primary/14 px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary uppercase";
-      badge.textContent = place.status;
-      topRow.append(titleWrap, badge);
-
-      const highlight = document.createElement("p");
-      highlight.className = "mt-2 text-xs leading-relaxed text-base-content/75";
-      highlight.textContent = place.highlight;
-
-      const meta = document.createElement("p");
-      meta.className = "mt-2 font-mono text-[11px] text-base-content/55";
-      const yearsLabel =
-        place.years.length > 2
-          ? `${place.years[0]}–${place.years[place.years.length - 1]}`
-          : place.years.join(", ");
-      meta.textContent = `${yearsLabel} · ${place.visits}× · ${place.days}d · ${place.season}${place.camera ? ` · ${place.camera}` : ""}`;
-
-      const tagsRow = document.createElement("div");
-      tagsRow.className = "mt-2 flex flex-wrap gap-1";
-      for (const tag of place.tags) {
-        const chip = document.createElement("span");
-        chip.className =
-          "rounded bg-base-content/6 px-1.5 py-0.5 font-mono text-[10px] text-base-content/65";
-        chip.textContent = `#${tag}`;
-        tagsRow.appendChild(chip);
-      }
-
-      card.append(topRow, highlight, meta, tagsRow);
-      grid.appendChild(card);
+          Plot.text(countries, {
+            x: "cities",
+            y: "country",
+            text: (d: (typeof countries)[number]) => `${d.cities}`,
+            dx: 7,
+            textAnchor: "start",
+            fill: "var(--color-base-content)",
+            fontWeight: 500,
+          }),
+          Plot.tip(
+            countries,
+            Plot.pointerY({
+              x: "cities",
+              y: "country",
+              fill: "var(--color-base-100)",
+              stroke: "var(--color-primary)",
+              title: (d: (typeof countries)[number]) =>
+                `${d.country}\n${d.visited} visited${d.planned > 0 ? ` · ${d.planned} planned` : ""}`,
+            }),
+          ),
+        ],
+      });
+      countryCard.appendChild(countrySvg);
     }
+    grid.appendChild(countryCard);
 
     stageEl.replaceChildren(grid);
   }
 
   function renderCurrentView(): void {
     syncControlStates();
-    const filtered = filterTravels(allPlaces, filters);
+    const filtered = filterTravels(allPlaces, {
+      continent: effectiveContinent(),
+      status: filters.status,
+    });
     updateKpis(filtered);
-
-    if (filtered.length === 0) {
-      renderEmptyState("No places match the current filters.");
-      return;
-    }
-
-    if (activeView === "list") {
-      renderPlacesList(filtered);
-      return;
-    }
 
     if (!deps) {
       if (stageEl) {
@@ -825,9 +671,9 @@ function initTravelModal(): void {
     }
 
     if (activeView === "world") {
-      renderWorldMap(filtered);
-    } else if (activeView === "us") {
-      renderUsMap(filtered);
+      renderMapPlot(filtered, "world", activeRegion);
+    } else if (activeView === "region") {
+      renderMapPlot(filtered, "region", activeRegion);
     } else {
       renderCharts(filtered);
     }
@@ -836,7 +682,7 @@ function initTravelModal(): void {
   function resetFilters(): void {
     filters.continent = "all";
     filters.status = "all";
-    filters.tag = "all";
+    activeRegion = "North America";
     renderCurrentView();
   }
 
@@ -844,6 +690,9 @@ function initTravelModal(): void {
     btn.addEventListener("click", () => {
       const next = btn.dataset.travelView as ViewMode | undefined;
       if (!next || next === activeView) return;
+      if (next === "region" && filters.continent !== "all") {
+        activeRegion = filters.continent;
+      }
       activeView = next;
       renderCurrentView();
     });
@@ -852,7 +701,16 @@ function initTravelModal(): void {
   for (const btn of continentButtons) {
     btn.addEventListener("click", () => {
       const next = (btn.dataset.travelContinent ?? "all") as "all" | TravelContinent;
-      filters.continent = filters.continent === next && next !== "all" ? "all" : next;
+      if (activeView === "region") {
+        if (next === "all") return;
+        activeRegion = next;
+        filters.continent = next;
+      } else {
+        filters.continent = filters.continent === next && next !== "all" ? "all" : next;
+        if (filters.continent !== "all") {
+          activeRegion = filters.continent;
+        }
+      }
       renderCurrentView();
     });
   }
@@ -864,28 +722,6 @@ function initTravelModal(): void {
       renderCurrentView();
     });
   }
-
-  for (const btn of tagButtons) {
-    btn.addEventListener("click", () => {
-      const next = (btn.dataset.travelTag ?? "all") as "all" | TravelTag;
-      filters.tag = filters.tag === next && next !== "all" ? "all" : next;
-      renderCurrentView();
-    });
-  }
-
-  for (const btn of sizeButtons) {
-    btn.addEventListener("click", () => {
-      const next = btn.dataset.travelSize as DotSizeMode | undefined;
-      if (!next || next === dotSizeMode) return;
-      dotSizeMode = next;
-      renderCurrentView();
-    });
-  }
-
-  arcsBtn?.addEventListener("click", () => {
-    showArcs = !showArcs;
-    renderCurrentView();
-  });
 
   resetBtn?.addEventListener("click", resetFilters);
 
@@ -926,7 +762,7 @@ function initTravelModal(): void {
     let lastWidth = 0;
     let rafId = 0;
     const observer = new ResizeObserver(() => {
-      if (!dialog.open || activeView === "list") return;
+      if (!dialog.open) return;
       const nextWidth = Math.round(stageEl.clientWidth);
       if (nextWidth === 0 || nextWidth === lastWidth) return;
       lastWidth = nextWidth;

@@ -62,8 +62,8 @@ src/
 │   ├── glass.ts                # Build-time Glass profile photo loader
 │   ├── journal.ts              # Journal sorting, transitions, TOC, date & reading-time helpers
 │   ├── json.ts                 # Safe JSON serializer for embedded script tags
-│   ├── travel-modal-client.ts  # Lazy-loaded interactive world/U.S./chart modal controller
-│   ├── travels.ts              # Travel filtering, stats, Haversine arcs & aggregation helpers
+│   ├── travel-modal-client.ts  # Lazy-loaded interactive world/region/chart modal controller
+│   ├── travels.ts              # Travel filtering, stats, and region/country aggregation helpers
 │   └── weather.ts              # Client-side Open-Meteo weather helper
 ├── pages/
 │   ├── journal/
@@ -83,7 +83,7 @@ tests/
 ├── glass.test.ts               # Glass profile parser and EXIF helpers
 ├── journal.test.ts             # Journal filtering, UTC dates, reading time
 ├── json.test.ts                # Safe JSON script serialization checks
-├── travels.test.ts             # Travel filtering, Haversine arcs, stats & breakdowns
+├── travels.test.ts             # Travel filtering, stats, breakdowns & schema checks
 ├── vercel-config.test.ts       # Security headers and CSP verification
 └── weather.test.ts             # Open-Meteo client and WMO code mapping
 .github/workflows/

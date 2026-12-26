@@ -8,13 +8,7 @@
     "continent": "North America",
     "lat": 47.6062,
     "lon": -122.3321,
-    "status": "home",
-    "years": [2027],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food", "nature"],
-    "favorite": true,
-    "season": "Winter",
+    "status": "visited",
     "highlight": "Home base featuring a weekend itinerary with 8 saved spots in Seattle."
   },
   {
@@ -26,14 +20,7 @@
     "continent": "North America",
     "lat": 49.1666,
     "lon": -123.1336,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Richmond in British Columbia, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "vancouver",
@@ -44,14 +31,7 @@
     "continent": "North America",
     "lat": 49.2827,
     "lon": -123.1207,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food", "nature"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Vancouver in British Columbia, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "victoria",
@@ -62,14 +42,7 @@
     "continent": "North America",
     "lat": 48.4284,
     "lon": -123.3656,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "nature"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Victoria on Vancouver Island, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "hong-kong",
@@ -79,14 +52,7 @@
     "continent": "Asia",
     "lat": 22.3193,
     "lon": 114.1694,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 3,
-    "tags": ["city", "food", "photography"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Hong Kong, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "macau",
@@ -96,14 +62,7 @@
     "continent": "Asia",
     "lat": 22.1987,
     "lon": 113.5439,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Macau, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "beppu",
@@ -113,14 +72,7 @@
     "continent": "Asia",
     "lat": 33.2846,
     "lon": 131.4912,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Beppu, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "fukuoka",
@@ -130,14 +82,7 @@
     "continent": "Asia",
     "lat": 33.5904,
     "lon": 130.4017,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Fukuoka, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "hakodate",
@@ -147,14 +92,7 @@
     "continent": "Asia",
     "lat": 41.7687,
     "lon": 140.7288,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "food", "photography"],
-    "favorite": false,
-    "season": "Winter",
-    "highlight": "Visited Hakodate, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "himeji",
@@ -164,14 +102,7 @@
     "continent": "Asia",
     "lat": 34.8151,
     "lon": 134.6853,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "photography"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Himeji, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "hiroshima",
@@ -181,14 +112,7 @@
     "continent": "Asia",
     "lat": 34.3853,
     "lon": 132.4553,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Hiroshima, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "kagoshima",
@@ -198,14 +122,7 @@
     "continent": "Asia",
     "lat": 31.5966,
     "lon": 130.5571,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Kagoshima, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "kamakura",
@@ -215,14 +132,7 @@
     "continent": "Asia",
     "lat": 35.3192,
     "lon": 139.5467,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature", "photography"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Kamakura, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "karuizawa-machi",
@@ -232,14 +142,7 @@
     "continent": "Asia",
     "lat": 36.3483,
     "lon": 138.597,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Karuizawa-machi, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "kobe",
@@ -249,14 +152,7 @@
     "continent": "Asia",
     "lat": 34.6901,
     "lon": 135.1955,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Kobe, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "kumamoto",
@@ -266,14 +162,7 @@
     "continent": "Asia",
     "lat": 32.8031,
     "lon": 130.7079,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "nature"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Kumamoto, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "kyoto",
@@ -283,14 +172,7 @@
     "continent": "Asia",
     "lat": 35.0116,
     "lon": 135.7681,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 3,
-    "tags": ["city", "food", "photography", "language"],
-    "favorite": true,
-    "season": "Fall",
-    "highlight": "Visited Kyoto, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "nagoya",
@@ -300,14 +182,7 @@
     "continent": "Asia",
     "lat": 35.1815,
     "lon": 136.9066,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Nagoya, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "nara",
@@ -317,14 +192,7 @@
     "continent": "Asia",
     "lat": 34.6851,
     "lon": 135.8048,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature", "photography"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Nara, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "oita",
@@ -334,14 +202,7 @@
     "continent": "Asia",
     "lat": 33.2382,
     "lon": 131.6126,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Oita, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "osaka",
@@ -351,14 +212,7 @@
     "continent": "Asia",
     "lat": 34.6937,
     "lon": 135.5023,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 3,
-    "tags": ["city", "food", "photography"],
-    "favorite": true,
-    "season": "Fall",
-    "highlight": "Visited Osaka, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "otaru",
@@ -368,14 +222,7 @@
     "continent": "Asia",
     "lat": 43.1907,
     "lon": 140.9947,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "photography"],
-    "favorite": false,
-    "season": "Winter",
-    "highlight": "Visited Otaru, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "sapporo",
@@ -385,14 +232,7 @@
     "continent": "Asia",
     "lat": 43.0618,
     "lon": 141.3545,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Winter",
-    "highlight": "Visited Sapporo, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "sendai",
@@ -402,14 +242,7 @@
     "continent": "Asia",
     "lat": 38.2682,
     "lon": 140.8694,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Sendai, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "tokyo",
@@ -420,12 +253,6 @@
     "lat": 35.6762,
     "lon": 139.6503,
     "status": "visited",
-    "years": [2027],
-    "visits": 1,
-    "days": 14,
-    "tags": ["city", "food", "photography", "language"],
-    "favorite": true,
-    "season": "Winter",
     "highlight": "Two-week winter Japan itinerary spanning 43 saved places."
   },
   {
@@ -436,14 +263,7 @@
     "continent": "Asia",
     "lat": 35.4437,
     "lon": 139.638,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Yokohama, Japan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "singapore",
@@ -453,14 +273,7 @@
     "continent": "Asia",
     "lat": 1.3521,
     "lon": 103.8198,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 3,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Singapore, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "busan",
@@ -470,14 +283,7 @@
     "continent": "Asia",
     "lat": 35.1796,
     "lon": 129.0756,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food", "nature"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Busan, South Korea, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "incheon",
@@ -487,14 +293,7 @@
     "continent": "Asia",
     "lat": 37.4563,
     "lon": 126.7052,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Incheon, South Korea, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "seoul",
@@ -504,14 +303,7 @@
     "continent": "Asia",
     "lat": 37.5665,
     "lon": 126.978,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 4,
-    "tags": ["city", "food", "photography", "language"],
-    "favorite": true,
-    "season": "Fall",
-    "highlight": "Visited Seoul, South Korea, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "taipei",
@@ -521,14 +313,7 @@
     "continent": "Asia",
     "lat": 25.033,
     "lon": 121.5654,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 3,
-    "tags": ["city", "food", "language"],
-    "favorite": true,
-    "season": "Fall",
-    "highlight": "Visited Taipei, Taiwan, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "london",
@@ -538,13 +323,7 @@
     "continent": "Europe",
     "lat": 51.5072,
     "lon": -0.1276,
-    "status": "visited",
-    "years": [2027],
-    "visits": 1,
-    "days": 8,
-    "tags": ["city", "food", "photography"],
-    "favorite": false,
-    "season": "Fall",
+    "status": "planned",
     "highlight": "Planned late-November trip covering 29 saved places across London."
   },
   {
@@ -556,12 +335,6 @@
     "lat": 41.9028,
     "lon": 12.4964,
     "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 8,
-    "tags": ["city", "food", "photography"],
-    "favorite": true,
-    "season": "Fall",
     "highlight": "Italy trip with Emily featuring 72 saved places across the itinerary."
   },
   {
@@ -573,14 +346,7 @@
     "continent": "North America",
     "lat": 32.8995,
     "lon": -105.9603,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Alamogordo, New Mexico, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "albuquerque",
@@ -591,14 +357,7 @@
     "continent": "North America",
     "lat": 35.0844,
     "lon": -106.6504,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Albuquerque, New Mexico, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "asheville",
@@ -609,14 +368,7 @@
     "continent": "North America",
     "lat": 35.5951,
     "lon": -82.5515,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["nature", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Asheville, North Carolina, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "astoria",
@@ -627,14 +379,7 @@
     "continent": "North America",
     "lat": 46.1879,
     "lon": -123.8313,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature", "photography"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Astoria, Oregon, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "atlanta",
@@ -645,14 +390,7 @@
     "continent": "North America",
     "lat": 33.749,
     "lon": -84.388,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Atlanta, Georgia, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "austin",
@@ -664,12 +402,6 @@
     "lat": 30.2672,
     "lon": -97.7431,
     "status": "visited",
-    "years": [2026],
-    "visits": 2,
-    "days": 7,
-    "tags": ["city", "food", "nature"],
-    "favorite": true,
-    "season": "Spring",
     "highlight": "Repeat Texas trips featuring 21 saved Austin spots plus a combined Houston and Austin itinerary."
   },
   {
@@ -681,14 +413,7 @@
     "continent": "North America",
     "lat": 47.6262,
     "lon": -122.5212,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Bainbridge Island, Washington, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "bellevue",
@@ -699,14 +424,7 @@
     "continent": "North America",
     "lat": 47.6101,
     "lon": -122.2015,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Bellevue, Washington, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "bellingham",
@@ -717,14 +435,7 @@
     "continent": "North America",
     "lat": 48.7519,
     "lon": -122.4787,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Bellingham, Washington, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "boise",
@@ -735,14 +446,7 @@
     "continent": "North America",
     "lat": 43.615,
     "lon": -116.2023,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Boise, Idaho, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "boston",
@@ -753,14 +457,7 @@
     "continent": "North America",
     "lat": 42.3601,
     "lon": -71.0589,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Boston, Massachusetts, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "boulder-city",
@@ -771,14 +468,7 @@
     "continent": "North America",
     "lat": 35.9786,
     "lon": -114.8325,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Boulder City, Nevada, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "cambridge",
@@ -789,14 +479,7 @@
     "continent": "North America",
     "lat": 42.3736,
     "lon": -71.1097,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Cambridge, Massachusetts, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "carlsbad",
@@ -807,14 +490,7 @@
     "continent": "North America",
     "lat": 32.4207,
     "lon": -104.2288,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Carlsbad, New Mexico, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "charlotte",
@@ -825,14 +501,7 @@
     "continent": "North America",
     "lat": 35.2271,
     "lon": -80.8431,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Charlotte, North Carolina, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "chicago",
@@ -843,14 +512,7 @@
     "continent": "North America",
     "lat": 41.8781,
     "lon": -87.6298,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 3,
-    "tags": ["city", "food", "photography"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Chicago, Illinois, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "colorado-springs",
@@ -861,14 +523,7 @@
     "continent": "North America",
     "lat": 38.8339,
     "lon": -104.8214,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Colorado Springs, Colorado, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "corpus-christi",
@@ -879,14 +534,7 @@
     "continent": "North America",
     "lat": 27.8006,
     "lon": -97.3964,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Corpus Christi, Texas, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "dallas",
@@ -897,14 +545,7 @@
     "continent": "North America",
     "lat": 32.7767,
     "lon": -96.797,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Dallas, Texas, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "denver",
@@ -915,14 +556,7 @@
     "continent": "North America",
     "lat": 39.7392,
     "lon": -104.9903,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "nature"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Denver, Colorado, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "durango",
@@ -933,14 +567,7 @@
     "continent": "North America",
     "lat": 37.2753,
     "lon": -107.8801,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Durango, Colorado, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "everett",
@@ -951,14 +578,7 @@
     "continent": "North America",
     "lat": 47.979,
     "lon": -122.2021,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Everett, Washington, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "galveston",
@@ -969,14 +589,7 @@
     "continent": "North America",
     "lat": 29.3013,
     "lon": -94.7977,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Galveston, Texas, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "gatlinburg",
@@ -987,14 +600,7 @@
     "continent": "North America",
     "lat": 35.7143,
     "lon": -83.5102,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Gatlinburg, Tennessee, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "grand-canyon-national-park",
@@ -1005,14 +611,7 @@
     "continent": "North America",
     "lat": 36.1069,
     "lon": -112.1129,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["nature", "photography"],
-    "favorite": true,
-    "season": "Fall",
-    "highlight": "Visited Grand Canyon National Park in Arizona, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "great-smoky-mountains-national-park",
@@ -1023,14 +622,7 @@
     "continent": "North America",
     "lat": 35.6118,
     "lon": -83.4895,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["nature", "photography"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Great Smoky Mountains National Park, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "houston",
@@ -1042,12 +634,6 @@
     "lat": 29.7604,
     "lon": -95.3698,
     "status": "visited",
-    "years": [2026],
-    "visits": 2,
-    "days": 9,
-    "tags": ["city", "food"],
-    "favorite": true,
-    "season": "Fall",
     "highlight": "Combined Houston trips covering 20 standalone stops and part of a 25-place Houston and Austin itinerary."
   },
   {
@@ -1059,14 +645,7 @@
     "continent": "North America",
     "lat": 39.0997,
     "lon": -94.5786,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Kansas City, Missouri, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "lake-charles",
@@ -1077,14 +656,7 @@
     "continent": "North America",
     "lat": 30.2266,
     "lon": -93.2174,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Lake Charles, Louisiana, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "las-vegas",
@@ -1095,14 +667,7 @@
     "continent": "North America",
     "lat": 36.1699,
     "lon": -115.1398,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Las Vegas, Nevada, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "los-angeles",
@@ -1113,14 +678,7 @@
     "continent": "North America",
     "lat": 34.0522,
     "lon": -118.2437,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 3,
-    "tags": ["city", "food", "photography"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Los Angeles, California, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "lubbock",
@@ -1131,14 +689,7 @@
     "continent": "North America",
     "lat": 33.5779,
     "lon": -101.8552,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Lubbock, Texas, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "moab",
@@ -1149,14 +700,7 @@
     "continent": "North America",
     "lat": 38.5733,
     "lon": -109.5498,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["nature", "photography"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Moab, Utah, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "mount-vernon",
@@ -1168,12 +712,6 @@
     "lat": 48.4212,
     "lon": -122.3341,
     "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["nature", "photography"],
-    "favorite": false,
-    "season": "Summer",
     "highlight": "Quick two-day June trip with 4 saved stops in Mount Vernon."
   },
   {
@@ -1186,12 +724,6 @@
     "lat": 40.7128,
     "lon": -74.006,
     "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 4,
-    "tags": ["city", "food", "photography"],
-    "favorite": false,
-    "season": "Fall",
     "highlight": "Four-day Labor Day weekend trip featuring 18 saved places in NYC."
   },
   {
@@ -1203,14 +735,7 @@
     "continent": "North America",
     "lat": 41.223,
     "lon": -111.9738,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Ogden, Utah, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "olympia",
@@ -1221,14 +746,7 @@
     "continent": "North America",
     "lat": 47.0379,
     "lon": -122.9007,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Olympia, Washington, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "olympic-national-park",
@@ -1239,14 +757,7 @@
     "continent": "North America",
     "lat": 47.8021,
     "lon": -123.6044,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["nature", "photography"],
-    "favorite": true,
-    "season": "Summer",
-    "highlight": "Visited Olympic National Park in Washington, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "orlando",
@@ -1257,14 +768,7 @@
     "continent": "North America",
     "lat": 28.5383,
     "lon": -81.3792,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Orlando, Florida, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "otsego",
@@ -1275,14 +779,7 @@
     "continent": "North America",
     "lat": 45.2761,
     "lon": -93.6094,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Otsego, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "palm-springs",
@@ -1293,14 +790,7 @@
     "continent": "North America",
     "lat": 33.8303,
     "lon": -116.5453,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Palm Springs, California, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "philadelphia",
@@ -1311,14 +801,7 @@
     "continent": "North America",
     "lat": 39.9526,
     "lon": -75.1652,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Philadelphia, Pennsylvania, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "phoenix",
@@ -1329,14 +812,7 @@
     "continent": "North America",
     "lat": 33.4484,
     "lon": -112.074,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "nature"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Phoenix, Arizona, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "portland",
@@ -1348,12 +824,6 @@
     "lat": 45.5152,
     "lon": -122.6784,
     "status": "visited",
-    "years": [2027],
-    "visits": 1,
-    "days": 3,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Spring",
     "highlight": "Three-day spring getaway with 14 saved stops in Portland."
   },
   {
@@ -1365,14 +835,7 @@
     "continent": "North America",
     "lat": 47.4829,
     "lon": -122.2171,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Renton, Washington, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "salt-lake-city",
@@ -1384,12 +847,6 @@
     "lat": 40.7608,
     "lon": -111.891,
     "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "nature"],
-    "favorite": false,
-    "season": "Spring",
     "highlight": "Two-day spring visit covering 13 saved places in Salt Lake City."
   },
   {
@@ -1401,14 +858,7 @@
     "continent": "North America",
     "lat": 29.4241,
     "lon": -98.4936,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "food"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited San Antonio, Texas, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "san-francisco",
@@ -1420,12 +870,6 @@
     "lat": 37.7749,
     "lon": -122.4194,
     "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 3,
-    "tags": ["city", "food", "photography"],
-    "favorite": false,
-    "season": "Summer",
     "highlight": "Late-August weekend trip with 10 saved stops around San Francisco."
   },
   {
@@ -1437,14 +881,7 @@
     "continent": "North America",
     "lat": 35.687,
     "lon": -105.9378,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "nature"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Santa Fe, New Mexico, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "sedona",
@@ -1455,14 +892,7 @@
     "continent": "North America",
     "lat": 34.8697,
     "lon": -111.761,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["nature", "photography"],
-    "favorite": false,
-    "season": "Fall",
-    "highlight": "Visited Sedona, Arizona, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "springdale",
@@ -1473,14 +903,7 @@
     "continent": "North America",
     "lat": 37.1889,
     "lon": -112.9986,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Springdale, Utah, gateway to Zion, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "st-george",
@@ -1491,14 +914,7 @@
     "continent": "North America",
     "lat": 37.0965,
     "lon": -113.5684,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited St. George, Utah, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "tacoma",
@@ -1509,14 +925,7 @@
     "continent": "North America",
     "lat": 47.2529,
     "lon": -122.4443,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Tacoma, Washington, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "vashon",
@@ -1527,14 +936,7 @@
     "continent": "North America",
     "lat": 47.4473,
     "lon": -122.46,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["nature"],
-    "favorite": false,
-    "season": "Summer",
-    "highlight": "Visited Vashon Island, Washington, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "waco",
@@ -1545,14 +947,7 @@
     "continent": "North America",
     "lat": 31.5493,
     "lon": -97.1467,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 1,
-    "tags": ["city"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Waco, Texas, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "washington-dc",
@@ -1563,14 +958,7 @@
     "continent": "North America",
     "lat": 38.9072,
     "lon": -77.0369,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["city", "photography"],
-    "favorite": false,
-    "season": "Spring",
-    "highlight": "Visited Washington DC, listed on your Wanderlog map."
+    "status": "visited"
   },
   {
     "id": "zion-national-park",
@@ -1581,13 +969,6 @@
     "continent": "North America",
     "lat": 37.2982,
     "lon": -113.0263,
-    "status": "visited",
-    "years": [2026],
-    "visits": 1,
-    "days": 2,
-    "tags": ["nature", "photography"],
-    "favorite": true,
-    "season": "Spring",
-    "highlight": "Visited Zion National Park in Utah, listed on your Wanderlog map."
+    "status": "visited"
   }
 ]

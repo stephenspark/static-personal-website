@@ -4,37 +4,13 @@ import { serializeJsonForScript } from "../lib/json";
 import {
   computeTravelStats,
   formatPlaceLocation,
-  type TravelContinent,
+  TRAVEL_CONTINENTS,
   type TravelPlace,
-  type TravelTag,
 } from "../lib/travels";
 import Icon from "./Icon.astro";
 
 const places = travelsData as TravelPlace[];
 const initialStats = computeTravelStats(places);
-const hasLivedPlaces = places.some((place) => place.status === "lived");
-
-const ALL_CONTINENTS: readonly TravelContinent[] = [
-  "North America",
-  "Europe",
-  "Asia",
-  "Oceania",
-  "South America",
-];
-const continents = ALL_CONTINENTS.filter((continent) =>
-  places.some((place) => place.continent === continent),
-);
-
-const ALL_TAGS: readonly TravelTag[] = [
-  "photography",
-  "food",
-  "bouldering",
-  "nature",
-  "city",
-  "language",
-  "work",
-];
-const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes(tag)));
 ---
 
 <dialog
@@ -53,7 +29,7 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
         </h2>
       </div>
       <p class="mt-0.5 text-xs text-base-content/55">
-        Cities &amp; parks from my travel log — switch views or filter by region and theme.
+        Visited and planned stops — switch between world, region, and chart views.
       </p>
     </div>
 
@@ -71,9 +47,9 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
   <!-- Scrollable Modal Body -->
   <div class="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
     <!-- Live KPI Strip -->
-    <dl class="grid grid-cols-3 gap-2 sm:grid-cols-6">
+    <dl class="grid grid-cols-3 gap-2">
       <div class="rounded-xl border border-base-content/8 bg-base-200/45 px-3 py-2">
-        <dt class="font-mono text-[10px] tracking-wide text-base-content/50 uppercase">Cities</dt>
+        <dt class="font-mono text-[10px] tracking-wide text-base-content/50 uppercase">Places</dt>
         <dd id="travel-kpi-cities" class="mt-0.5 font-mono text-base font-semibold tabular-nums">
           {initialStats.cities}
         </dd>
@@ -92,36 +68,12 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
           id="travel-kpi-continents"
           class="mt-0.5 font-mono text-base font-semibold tabular-nums"
         >
-          {initialStats.continents}
-        </dd>
-      </div>
-      <div class="rounded-xl border border-base-content/8 bg-base-200/45 px-3 py-2">
-        <dt class="font-mono text-[10px] tracking-wide text-base-content/50 uppercase">Visits</dt>
-        <dd id="travel-kpi-visits" class="mt-0.5 font-mono text-base font-semibold tabular-nums">
-          {initialStats.totalVisits}
-        </dd>
-      </div>
-      <div class="rounded-xl border border-base-content/8 bg-base-200/45 px-3 py-2">
-        <dt class="font-mono text-[10px] tracking-wide text-base-content/50 uppercase">Days</dt>
-        <dd id="travel-kpi-days" class="mt-0.5 font-mono text-base font-semibold tabular-nums">
-          {initialStats.totalDays.toLocaleString("en-US")}
-        </dd>
-      </div>
-      <div class="rounded-xl border border-base-content/8 bg-base-200/45 px-3 py-2">
-        <dt class="font-mono text-[10px] tracking-wide text-base-content/50 uppercase">Farthest</dt>
-        <dd
-          id="travel-kpi-farthest"
-          title={initialStats.farthestCity ? `Farthest stop: ${initialStats.farthestCity}` : ""}
-          class="mt-0.5 font-mono text-base font-semibold tabular-nums"
-        >
-          {initialStats.farthestKm > 0
-            ? `${initialStats.farthestKm.toLocaleString("en-US")} km`
-            : "—"}
+          {initialStats.continents} / 6
         </dd>
       </div>
     </dl>
 
-    <!-- View Mode Tabs + Map Display Controls -->
+    <!-- View Mode Tabs -->
     <div class="flex flex-wrap items-center justify-between gap-2.5">
       <div
         role="group"
@@ -138,11 +90,11 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
         </button>
         <button
           type="button"
-          data-travel-view="us"
+          data-travel-view="region"
           aria-pressed="false"
           class="cursor-pointer rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65 aria-[pressed=false]:hover:text-base-content"
         >
-          U.S. Map
+          Region Map
         </button>
         <button
           type="button"
@@ -152,57 +104,6 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
         >
           Charts
         </button>
-        <button
-          type="button"
-          data-travel-view="list"
-          aria-pressed="false"
-          class="cursor-pointer rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65 aria-[pressed=false]:hover:text-base-content"
-        >
-          Places Log
-        </button>
-      </div>
-
-      <div id="travel-map-options" class="flex flex-wrap items-center gap-2">
-        <button
-          id="travel-toggle-arcs"
-          type="button"
-          aria-pressed="false"
-          class="cursor-pointer rounded-lg border border-base-content/12 px-2.5 py-1 font-mono text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary/40 aria-pressed:bg-primary/12 aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content"
-        >
-          Flight arcs
-        </button>
-
-        <div
-          role="group"
-          aria-label="Pin sizing metric"
-          class="inline-flex items-center gap-0.5 rounded-lg border border-base-content/12 p-0.5 font-mono text-[11px]"
-        >
-          <span class="px-1.5 text-base-content/45">Size:</span>
-          <button
-            type="button"
-            data-travel-size="uniform"
-            aria-pressed="false"
-            class="cursor-pointer rounded-md px-1.5 py-0.5 transition-colors aria-pressed:bg-primary/16 aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content"
-          >
-            Equal
-          </button>
-          <button
-            type="button"
-            data-travel-size="visits"
-            aria-pressed="true"
-            class="cursor-pointer rounded-md px-1.5 py-0.5 transition-colors aria-pressed:bg-primary/16 aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content"
-          >
-            Visits
-          </button>
-          <button
-            type="button"
-            data-travel-size="days"
-            aria-pressed="false"
-            class="cursor-pointer rounded-md px-1.5 py-0.5 transition-colors aria-pressed:bg-primary/16 aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:text-base-content"
-          >
-            Days
-          </button>
-        </div>
       </div>
     </div>
 
@@ -217,22 +118,12 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] text-base-content/60">
           <span class="inline-flex items-center gap-1.5">
-            <span class="inline-block h-2.5 w-2.5 rounded-full bg-accent"></span>
-            Home
-          </span>
-          {hasLivedPlaces && (
-            <span class="inline-flex items-center gap-1.5">
-              <span class="inline-block h-2.5 w-2.5 rounded-full bg-secondary"></span>
-              Lived
-            </span>
-          )}
-          <span class="inline-flex items-center gap-1.5">
             <span class="inline-block h-2.5 w-2.5 rounded-full bg-primary"></span>
             Visited
           </span>
           <span class="inline-flex items-center gap-1.5">
-            <span class="inline-block h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-primary/45 ring-offset-1 ring-offset-base-100"></span>
-            Favorite
+            <span class="inline-block h-2.5 w-2.5 rounded-full border-2 border-accent bg-base-100"></span>
+            Planned
           </span>
         </div>
 
@@ -246,7 +137,7 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
         </button>
       </div>
 
-      <!-- Continent & Status Filters -->
+      <!-- Region Filters -->
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="mr-1 font-mono text-[10px] tracking-wide text-base-content/45 uppercase">
           Region
@@ -259,7 +150,7 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
         >
           All
         </button>
-        {continents.map((continent) => (
+        {TRAVEL_CONTINENTS.map((continent) => (
           <button
             type="button"
             data-travel-continent={continent}
@@ -274,55 +165,33 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
           |
         </span>
 
+        <span class="mr-1 font-mono text-[10px] tracking-wide text-base-content/45 uppercase">
+          Status
+        </span>
         <button
           type="button"
           data-travel-status="all"
           aria-pressed="true"
           class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
         >
-          Any status
-        </button>
-        <button
-          type="button"
-          data-travel-status="favorites"
-          aria-pressed="false"
-          class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
-        >
-          Favorites ★
-        </button>
-        <button
-          type="button"
-          data-travel-status="home-lived"
-          aria-pressed="false"
-          class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
-        >
-          Lived &amp; Home
-        </button>
-      </div>
-
-      <!-- Tag Filters -->
-      <div class="flex flex-wrap items-center gap-1.5">
-        <span class="mr-1 font-mono text-[10px] tracking-wide text-base-content/45 uppercase">
-          Theme
-        </span>
-        <button
-          type="button"
-          data-travel-tag="all"
-          aria-pressed="true"
-          class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
-        >
           All
         </button>
-        {tags.map((tag) => (
-          <button
-            type="button"
-            data-travel-tag={tag}
-            aria-pressed="false"
-            class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
-          >
-            #{tag}
-          </button>
-        ))}
+        <button
+          type="button"
+          data-travel-status="visited"
+          aria-pressed="false"
+          class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+        >
+          Visited
+        </button>
+        <button
+          type="button"
+          data-travel-status="planned"
+          aria-pressed="false"
+          class="cursor-pointer rounded-md px-2 py-0.5 font-mono text-[11px] transition-colors aria-pressed:bg-primary/16 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/60 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+        >
+          Planned
+        </button>
       </div>
     </div>
 
@@ -330,14 +199,12 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
 
     <!-- Accessible table summary for screen readers -->
     <table class="sr-only">
-      <caption>Places visited by Stephen Park</caption>
+      <caption>Places visited and planned by Stephen Park</caption>
       <thead>
         <tr>
           <th scope="col">Location</th>
-          <th scope="col">Continent</th>
+          <th scope="col">Region</th>
           <th scope="col">Status</th>
-          <th scope="col">Visits</th>
-          <th scope="col">Days</th>
           <th scope="col">Notes</th>
         </tr>
       </thead>
@@ -347,9 +214,7 @@ const tags = ALL_TAGS.filter((tag) => places.some((place) => place.tags.includes
             <td>{formatPlaceLocation(place)}</td>
             <td>{place.continent}</td>
             <td>{place.status}</td>
-            <td>{place.visits}</td>
-            <td>{place.days}</td>
-            <td>{place.highlight}</td>
+            <td>{place.highlight ?? ""}</td>
           </tr>
         ))}
       </tbody>
