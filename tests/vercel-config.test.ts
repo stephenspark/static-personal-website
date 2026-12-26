@@ -21,18 +21,6 @@ function loadVercelConfig(): VercelConfig {
   return JSON.parse(readFileSync(configUrl, "utf-8")) as VercelConfig;
 }
 
-function parseCspDirectives(csp: string): Map<string, string[]> {
-  const directives = new Map<string, string[]>();
-  for (const rawDirective of csp.split(";")) {
-    const trimmed = rawDirective.trim();
-    if (!trimmed) continue;
-    const [name, ...values] = trimmed.split(/\s+/);
-    if (!name) continue;
-    directives.set(name, values);
-  }
-  return directives;
-}
-
 describe("vercel.json security headers", () => {
   it("parses cleanly with the Vercel JSON schema", () => {
     const config = loadVercelConfig();
@@ -40,7 +28,7 @@ describe("vercel.json security headers", () => {
     expect(Array.isArray(config.headers)).toBe(true);
   });
 
-  it("defines baseline security headers for all routes", () => {
+  it("defines baseline security headers for all routes without overriding Astro CSP", () => {
     const config = loadVercelConfig();
     const globalRule = config.headers?.find((rule) => rule.source === "/(.*)");
 
@@ -52,53 +40,8 @@ describe("vercel.json security headers", () => {
     expect(headerMap.get("X-Content-Type-Options")).toBe("nosniff");
     expect(headerMap.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
     expect(headerMap.get("X-Frame-Options")).toBe("DENY");
-    expect(headerMap.get("Permissions-Policy")).toBe(
-      "camera=(), microphone=(), geolocation=(), browsing-topics=()",
-    );
-  });
-
-  it("enforces a CSP covering site origins and Vercel Toolbar", () => {
-    const config = loadVercelConfig();
-    const globalRule = config.headers?.find((rule) => rule.source === "/(.*)");
-    const csp = globalRule?.headers.find((h) => h.key === "Content-Security-Policy")?.value;
-
-    expect(csp).toBeDefined();
-    const directives = parseCspDirectives(csp ?? "");
-
-    expect(directives.get("default-src")).toEqual(["'self'"]);
-    expect(directives.get("script-src")).toEqual([
-      "'self'",
-      "'unsafe-inline'",
-      "https://vercel.live",
-    ]);
-    expect(directives.get("style-src")).toEqual([
-      "'self'",
-      "'unsafe-inline'",
-      "https://vercel.live",
-    ]);
-    expect(directives.get("img-src")).toEqual([
-      "'self'",
-      "data:",
-      "blob:",
-      "https://vercel.live",
-      "https://vercel.com",
-    ]);
-    expect(directives.get("font-src")).toEqual([
-      "'self'",
-      "https://vercel.live",
-      "https://assets.vercel.com",
-    ]);
-    expect(directives.get("connect-src")).toEqual([
-      "'self'",
-      "https://api.open-meteo.com",
-      "https://vercel.live",
-      "wss://ws-us3.pusher.com",
-    ]);
-    expect(directives.get("frame-src")).toEqual(["https://vercel.live"]);
-    expect(directives.get("frame-ancestors")).toEqual(["'none'"]);
-    expect(directives.get("base-uri")).toEqual(["'self'"]);
-    expect(directives.get("object-src")).toEqual(["'none'"]);
-    expect(directives.get("form-action")).toEqual(["'self'"]);
-    expect(directives.has("upgrade-insecure-requests")).toBe(true);
+    expect(headerMap.get("Permissions-Policy")).toBe("camera=(), microphone=(), geolocation=()");
+    // CSP is generated per-route by Astro security.csp + @astrojs/vercel staticHeaders
+    expect(headerMap.has("Content-Security-Policy")).toBe(false);
   });
 });

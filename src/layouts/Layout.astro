@@ -4,6 +4,7 @@ import SpeedInsights from "@vercel/speed-insights/astro";
 import Analytics from "@vercel/analytics/astro";
 import Icon from "../components/Icon.astro";
 import ScrollToTop from "../components/ScrollToTop.astro";
+import { THEME_INIT_SCRIPT, THEME_INIT_SCRIPT_HASH } from "../lib/theme-init";
 import "../styles/global.css";
 
 interface Props {
@@ -25,6 +26,8 @@ const isHome = pathname === "/";
 const isPhotos = pathname === "/photos" || pathname === "/photos/";
 const isJournalIndex = pathname === "/journal" || pathname === "/journal/";
 const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
+
+Astro.csp?.insertScriptHash(THEME_INIT_SCRIPT_HASH);
 ---
 
 <!doctype html>
@@ -48,22 +51,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
     <meta property="og:type" content={ogType} />
     <meta property="og:url" content={canonicalURL} />
     <!-- Restore theme & contrast before render to prevent flash -->
-    <script is:inline>
-      try {
-        const savedTheme = localStorage.getItem("theme");
-        if (savedTheme === "silk" || savedTheme === "dark") {
-          document.documentElement.setAttribute("data-theme", savedTheme);
-          const themeMeta = document.querySelector('meta[name="theme-color"]');
-          if (themeMeta) {
-            themeMeta.setAttribute("content", savedTheme === "silk" ? "#f9f6f2" : "#0c0c0c");
-          }
-        }
-        const savedContrast = localStorage.getItem("contrast");
-        if (savedContrast === "high" || savedContrast === "normal") {
-          document.documentElement.setAttribute("data-contrast", savedContrast);
-        }
-      } catch {}
-    </script>
+    <script is:inline set:html={THEME_INIT_SCRIPT} />
   </head>
   <body class="relative flex min-h-screen flex-col bg-base-100 text-base-content">
     <header class="sticky top-0 z-40 border-b border-base-content/6 bg-base-100/80 backdrop-blur-md">
