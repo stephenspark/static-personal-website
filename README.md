@@ -2,14 +2,14 @@
 
 Personal website for Stephen Park — Senior Software Engineer based in Seattle, WA.
 
-Built with [Astro](https://astro.build), [Tailwind CSS v4](https://tailwindcss.com), and [DaisyUI](https://daisyui.com). Deployed on [Vercel](https://vercel.com).
+Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcss.com). Deployed on [Vercel](https://vercel.com).
 
 ## Stack
 
 | Layer                | Technology                                                       |
 | :------------------- | :--------------------------------------------------------------- |
 | Framework            | Astro 7 + MDX + Sitemap                                          |
-| Styling              | Tailwind CSS v4 + DaisyUI v5 + `@tailwindcss/typography`         |
+| Styling              | Tailwind CSS v4 + `@tailwindcss/typography`                      |
 | Data Viz             | Observable Plot + `us-atlas` / `topojson-client`                 |
 | Analytics            | Vercel Analytics + Speed Insights                                |
 | Testing              | Vitest                                                           |
@@ -71,7 +71,8 @@ src/
 │   └── robots.txt.ts           # Dynamic robots.txt referencing sitemap-index.xml
 ├── content.config.ts           # Astro Content Collections schema
 └── styles/
-    └── global.css              # Tailwind + DaisyUI config, animations
+    ├── global.css              # Tailwind v4 OKLCH themes, high-contrast rules, animations
+    └── journal.css             # Route-scoped @tailwindcss/typography & journal prose styles
 public/
 └── favicon.svg
 tests/
