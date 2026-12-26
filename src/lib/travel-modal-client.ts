@@ -226,11 +226,7 @@ function createTopLayerHelpers(dialog: HTMLDialogElement) {
 
 function formatTooltip(place: TravelPlace): string {
   const statusLabel = place.status === "planned" ? "Planned" : "Visited";
-  const lines = [formatPlaceLocation(place), statusLabel];
-  if (place.highlight) {
-    lines.push(place.highlight);
-  }
-  return lines.join("\n");
+  return `${formatPlaceLocation(place)}\n${statusLabel}`;
 }
 
 function getDotColor(place: TravelPlace): string {

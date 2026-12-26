@@ -21,7 +21,6 @@ export interface TravelPlace {
   lat: number;
   lon: number;
   status: TravelStatus;
-  highlight?: string;
 }
 
 export type TravelStatusFilter = "all" | TravelStatus;

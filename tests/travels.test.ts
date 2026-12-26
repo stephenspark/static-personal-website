@@ -21,7 +21,6 @@ const FIXTURE_TRAVELS: readonly TravelPlace[] = [
     lat: 47.6062,
     lon: -122.3321,
     status: "visited",
-    highlight: "Pacific Northwest.",
   },
   {
     id: "vancouver",
@@ -53,7 +52,6 @@ const FIXTURE_TRAVELS: readonly TravelPlace[] = [
     lat: 51.5072,
     lon: -0.1276,
     status: "planned",
-    highlight: "Planned fall trip.",
   },
   {
     id: "rome",

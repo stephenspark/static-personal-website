@@ -8,8 +8,7 @@
     "continent": "North America",
     "lat": 47.6062,
     "lon": -122.3321,
-    "status": "visited",
-    "highlight": "Home base featuring a weekend itinerary with 8 saved spots in Seattle."
+    "status": "visited"
   },
   {
     "id": "richmond",
@@ -252,8 +251,7 @@
     "continent": "Asia",
     "lat": 35.6762,
     "lon": 139.6503,
-    "status": "visited",
-    "highlight": "Two-week winter Japan itinerary spanning 43 saved places."
+    "status": "visited"
   },
   {
     "id": "yokohama",
@@ -323,8 +321,7 @@
     "continent": "Europe",
     "lat": 51.5072,
     "lon": -0.1276,
-    "status": "planned",
-    "highlight": "Planned late-November trip covering 29 saved places across London."
+    "status": "planned"
   },
   {
     "id": "rome",
@@ -334,8 +331,7 @@
     "continent": "Europe",
     "lat": 41.9028,
     "lon": 12.4964,
-    "status": "visited",
-    "highlight": "Italy trip with Emily featuring 72 saved places across the itinerary."
+    "status": "visited"
   },
   {
     "id": "alamogordo",
@@ -401,8 +397,7 @@
     "continent": "North America",
     "lat": 30.2672,
     "lon": -97.7431,
-    "status": "visited",
-    "highlight": "Repeat Texas trips featuring 21 saved Austin spots plus a combined Houston and Austin itinerary."
+    "status": "visited"
   },
   {
     "id": "bainbridge-island",
@@ -633,8 +628,7 @@
     "continent": "North America",
     "lat": 29.7604,
     "lon": -95.3698,
-    "status": "visited",
-    "highlight": "Combined Houston trips covering 20 standalone stops and part of a 25-place Houston and Austin itinerary."
+    "status": "visited"
   },
   {
     "id": "kansas-city",
@@ -711,8 +705,7 @@
     "continent": "North America",
     "lat": 48.4212,
     "lon": -122.3341,
-    "status": "visited",
-    "highlight": "Quick two-day June trip with 4 saved stops in Mount Vernon."
+    "status": "visited"
   },
   {
     "id": "new-york-city",
@@ -723,8 +716,7 @@
     "continent": "North America",
     "lat": 40.7128,
     "lon": -74.006,
-    "status": "visited",
-    "highlight": "Four-day Labor Day weekend trip featuring 18 saved places in NYC."
+    "status": "visited"
   },
   {
     "id": "ogden",
@@ -823,8 +815,7 @@
     "continent": "North America",
     "lat": 45.5152,
     "lon": -122.6784,
-    "status": "visited",
-    "highlight": "Three-day spring getaway with 14 saved stops in Portland."
+    "status": "visited"
   },
   {
     "id": "renton",
@@ -846,8 +837,7 @@
     "continent": "North America",
     "lat": 40.7608,
     "lon": -111.891,
-    "status": "visited",
-    "highlight": "Two-day spring visit covering 13 saved places in Salt Lake City."
+    "status": "visited"
   },
   {
     "id": "san-antonio",
@@ -869,8 +859,7 @@
     "continent": "North America",
     "lat": 37.7749,
     "lon": -122.4194,
-    "status": "visited",
-    "highlight": "Late-August weekend trip with 10 saved stops around San Francisco."
+    "status": "visited"
   },
   {
     "id": "santa-fe",
