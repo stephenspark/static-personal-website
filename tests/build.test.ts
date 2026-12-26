@@ -83,23 +83,25 @@ test("astro build exits with code 0 and emits verified per-route hashed CSP head
 
     const directives = parseCspDirectives(csp ?? "");
     expect(directives.get("default-src")).toEqual(["'self'"]);
+    expect(directives.get("img-src")).toEqual(["'self'", "data:", "blob:"]);
+    expect(directives.get("font-src")).toEqual(["'self'"]);
+    expect(directives.get("connect-src")).toEqual(["'self'", "https://api.open-meteo.com"]);
+    expect(directives.get("frame-src")).toEqual(["'none'"]);
     expect(directives.get("frame-ancestors")).toEqual(["'none'"]);
     expect(directives.get("base-uri")).toEqual(["'self'"]);
     expect(directives.get("object-src")).toEqual(["'none'"]);
     expect(directives.get("form-action")).toEqual(["'self'"]);
     expect(directives.has("upgrade-insecure-requests")).toBe(true);
-    expect(directives.get("connect-src")).toContain("https://api.open-meteo.com");
-    expect(directives.get("frame-src")).toEqual(["https://vercel.live"]);
 
     const scriptSrc = directives.get("script-src") ?? [];
     expect(scriptSrc).toContain("'self'");
-    expect(scriptSrc).toContain("https://vercel.live");
     expect(scriptSrc).not.toContain("'unsafe-inline'");
+    expect(scriptSrc).not.toContain("https://vercel.live");
 
     const styleSrcElem = directives.get("style-src-elem") ?? [];
     expect(styleSrcElem).toContain("'self'");
-    expect(styleSrcElem).toContain("https://vercel.live");
     expect(styleSrcElem).not.toContain("'unsafe-inline'");
+    expect(styleSrcElem).not.toContain("https://vercel.live");
     expect(directives.get("style-src-attr")).toEqual(["'unsafe-inline'"]);
 
     // Verify no <meta http-equiv="content-security-policy"> fallback and every inline <script>/<style> is hashed

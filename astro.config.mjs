@@ -23,10 +23,10 @@ export default defineConfig({
       algorithm: "SHA-256",
       directives: [
         "default-src 'self'",
-        "img-src 'self' data: blob: https://vercel.live https://vercel.com",
-        "font-src 'self' https://vercel.live https://assets.vercel.com",
-        "connect-src 'self' https://api.open-meteo.com https://vercel.live wss://ws-us3.pusher.com",
-        "frame-src https://vercel.live",
+        "img-src 'self' data: blob:",
+        "font-src 'self'",
+        "connect-src 'self' https://api.open-meteo.com",
+        "frame-src 'none'",
         "frame-ancestors 'none'",
         "base-uri 'self'",
         "object-src 'none'",
@@ -34,12 +34,11 @@ export default defineConfig({
         "upgrade-insecure-requests",
       ],
       scriptDirective: {
-        resources: ["'self'", "https://vercel.live"],
+        resources: ["'self'"],
       },
       styleDirective: {
         resources: [
           { resource: "'self'", kind: "element" },
-          { resource: "https://vercel.live", kind: "element" },
           { resource: "'unsafe-inline'", kind: "attribute" },
         ],
       },
