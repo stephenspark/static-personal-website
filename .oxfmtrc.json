@@ -11,6 +11,9 @@
     ".vercel/**",
     "patches/**",
     "pnpm-lock.yaml",
-    "src/data/us-climbing-gyms.json"
+    "src/data/us-climbing-gyms.json",
+    "playwright-report/**",
+    "test-results/**",
+    "screenshots/**"
   ]
 }

@@ -1,0 +1,99 @@
+import {
+  captureVisual,
+  expect,
+  expectNoA11yViolations,
+  setThemeAndContrast,
+  test,
+  waitForPageReady,
+} from "./fixtures";
+
+interface RouteCheck {
+  slug: string;
+  path: string;
+  expectedStatus?: number;
+  mobile?: boolean;
+  afterLoad?: (page: Parameters<typeof waitForPageReady>[0]) => Promise<void>;
+}
+
+const ROUTES: readonly RouteCheck[] = [
+  {
+    slug: "home",
+    path: "/",
+    mobile: true,
+    afterLoad: async (page) => {
+      await expect(page.locator("[data-location-weather]")).toContainText("48°F Partly cloudy");
+    },
+  },
+  {
+    slug: "photos",
+    path: "/photos",
+    mobile: true,
+    afterLoad: async (page) => {
+      await expect(page.locator("#photo-gallery figure[data-photo-lens]")).toHaveCount(9);
+    },
+  },
+  {
+    slug: "journal",
+    path: "/journal",
+    mobile: true,
+  },
+  {
+    slug: "journal-bouldering",
+    path: "/journal/indoor-bouldering-by-the-numbers",
+    mobile: true,
+  },
+  {
+    slug: "404",
+    path: "/does-not-exist",
+    expectedStatus: 404,
+    mobile: false,
+  },
+];
+
+for (const route of ROUTES) {
+  test(`${route.slug} renders cleanly in dark mode`, async ({ page, diagnostics }, testInfo) => {
+    const project = testInfo.project.name;
+    test.skip(project === "mobile" && !route.mobile, "Route only snapshotted on desktop");
+    if (route.expectedStatus === 404) diagnostics.allow404 = true;
+
+    const response = await page.goto(route.path);
+    expect(response?.status()).toBe(route.expectedStatus ?? 200);
+    expect(response?.headers()["content-security-policy"]).toBeTruthy();
+    await route.afterLoad?.(page);
+    await waitForPageReady(page);
+    await expectNoA11yViolations(page);
+    await captureVisual(page, `${route.slug}-${project}-dark`);
+  });
+
+  test(`${route.slug} renders cleanly in silk light mode`, async ({
+    page,
+    diagnostics,
+  }, testInfo) => {
+    const project = testInfo.project.name;
+    test.skip(project !== "desktop", "Light theme matrix runs on desktop");
+    if (route.expectedStatus === 404) diagnostics.allow404 = true;
+
+    await setThemeAndContrast(page, { theme: "silk" });
+    const response = await page.goto(route.path);
+    expect(response?.status()).toBe(route.expectedStatus ?? 200);
+    expect(response?.headers()["content-security-policy"]).toBeTruthy();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "silk");
+    await route.afterLoad?.(page);
+    await waitForPageReady(page);
+    await expectNoA11yViolations(page);
+    await captureVisual(page, `${route.slug}-${project}-silk`);
+  });
+}
+
+test("home renders cleanly in high-contrast dark mode", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "High-contrast snapshot runs on desktop");
+
+  await setThemeAndContrast(page, { theme: "dark", contrast: "high" });
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
+  await expect(page.locator("html")).toHaveAttribute("data-contrast", "high");
+  await expect(page.locator("[data-location-weather]")).toContainText("48°F Partly cloudy");
+  await waitForPageReady(page);
+  await expectNoA11yViolations(page);
+  await captureVisual(page, "home-desktop-dark-high-contrast");
+});
