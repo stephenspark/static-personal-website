@@ -296,22 +296,44 @@ const searchId = `us-dot-map-search-${mapSlug}`;
       dot.setAttribute("stroke-width", "2");
       activeOverlay.appendChild(dot);
 
-      const lines = point.place ? [point.name, point.place] : [point.name];
-      const maxChars = Math.max(...lines.map((line) => line.length));
-      const padX = 9;
-      const padY = 6;
-      const lineHeight = 14;
-      const boxW = Math.min(Math.max(96, Math.round(maxChars * 6.8 + padX * 2)), currentWidth - 16);
-      const boxH = lines.length * lineHeight + padY * 2;
-      const placeBelow = coords.y < boxH + 16;
-      const boxX = Math.max(8, Math.min(coords.x - boxW / 2, currentWidth - boxW - 8));
-      const boxY = placeBelow ? coords.y + 12 : coords.y - boxH - 12;
+      const wrapTooltipLine = (value: string, maxChars: number): string[] => {
+        if (value.length <= maxChars) return [value];
+        const words = value.split(/\s+/);
+        const wrapped: string[] = [];
+        let current = "";
+        for (const word of words) {
+          if (!current) {
+            current = word;
+          } else if (current.length + 1 + word.length <= maxChars) {
+            current = `${current} ${word}`;
+          } else {
+            wrapped.push(current);
+            current = word;
+          }
+        }
+        if (current) wrapped.push(current);
+        return wrapped;
+      };
+
+      const maxCharsPerLine = currentWidth < 440 ? 28 : 40;
+      const styledLines = [
+        ...wrapTooltipLine(point.name, maxCharsPerLine).map((line) => ({
+          text: line,
+          muted: false,
+        })),
+        ...(point.place
+          ? wrapTooltipLine(point.place, maxCharsPerLine).map((line) => ({
+              text: line,
+              muted: true,
+            }))
+          : []),
+      ];
+
+      const padX = 10;
+      const padY = 7;
+      const lineHeight = 15;
 
       const rect = document.createElementNS(SVG_NS, "rect");
-      rect.setAttribute("x", String(boxX));
-      rect.setAttribute("y", String(boxY));
-      rect.setAttribute("width", String(boxW));
-      rect.setAttribute("height", String(boxH));
       rect.setAttribute("rx", "6");
       rect.setAttribute("fill", "var(--color-base-100)");
       rect.setAttribute("stroke", "var(--color-primary)");
@@ -319,22 +341,47 @@ const searchId = `us-dot-map-search-${mapSlug}`;
       activeOverlay.appendChild(rect);
 
       const text = document.createElementNS(SVG_NS, "text");
-      text.setAttribute("x", String(boxX + padX));
-      text.setAttribute("y", String(boxY + padY + 10));
+      text.setAttribute("x", "0");
+      text.setAttribute("y", "0");
+      text.setAttribute("text-anchor", "start");
+      text.style.textAnchor = "start";
       text.setAttribute("fill", "var(--color-base-content)");
       text.setAttribute("font-family", "var(--font-mono)");
       text.setAttribute("font-size", "11");
-      lines.forEach((line, lineIdx) => {
+      styledLines.forEach((line, lineIdx) => {
         const tspan = document.createElementNS(SVG_NS, "tspan");
-        tspan.setAttribute("x", String(boxX + padX));
+        tspan.setAttribute("x", "0");
         if (lineIdx > 0) {
           tspan.setAttribute("dy", String(lineHeight));
+        }
+        if (line.muted) {
           tspan.setAttribute("fill-opacity", "0.75");
         }
-        tspan.textContent = line;
+        tspan.textContent = line.text;
         text.appendChild(tspan);
       });
       activeOverlay.appendChild(text);
+
+      const bbox = text.getBBox();
+      const fallbackW = Math.max(...styledLines.map((line) => line.text.length)) * 7.5;
+      const fallbackH = styledLines.length * lineHeight;
+      const textW = bbox.width > 0 ? bbox.width : fallbackW;
+      const textH = bbox.height > 0 ? bbox.height : fallbackH;
+
+      const boxW = Math.ceil(textW + padX * 2);
+      const boxH = Math.ceil(textH + padY * 2);
+      const placeBelow = coords.y < boxH + 18;
+      const boxX = Math.max(8, Math.min(coords.x - boxW / 2, currentWidth - boxW - 8));
+      const boxY = Math.max(6, placeBelow ? coords.y + 12 : coords.y - boxH - 12);
+
+      rect.setAttribute("x", String(boxX));
+      rect.setAttribute("y", String(boxY));
+      rect.setAttribute("width", String(boxW));
+      rect.setAttribute("height", String(boxH));
+
+      const offsetX = boxX + padX - (bbox.width > 0 ? bbox.x : 0);
+      const offsetY = boxY + padY - (bbox.height > 0 ? bbox.y : -10);
+      text.setAttribute("transform", `translate(${offsetX}, ${offsetY})`);
     };
 
     const syncSelectionUi = (): void => {
