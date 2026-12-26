@@ -1,0 +1,251 @@
+---
+title: "The Rise of Indoor Bouldering, by the Numbers"
+description: "A few surprising facts and industry trends behind indoor bouldering’s rapid growth over the last decade."
+pubDate: 2026-12-25
+tags:
+  - bouldering
+---
+
+import BarChart from "../../components/BarChart.astro";
+import LineChart from "../../components/LineChart.astro";
+import UsDotMap from "../../components/UsDotMap.astro";
+import usClimbingGyms from "../../data/us-climbing-gyms.json";
+
+Spending more time at local climbing gyms recently made me curious about how quickly indoor bouldering has grown—and what the data says about how the sport is changing.
+
+What started as a niche way for outdoor climbers to train during the off-season has quietly turned into one of the fastest-growing indoor sports in North America.
+
+## What Makes Bouldering Different
+
+For anyone unfamiliar with the format, indoor bouldering differs from traditional roped climbing in a few practical ways that also help explain its popularity:
+
+- **No ropes, harnesses, or belay partners.** Bouldering takes place on shorter walls—typically 12 to 15 feet tall—over thick padded mats. All you need to get started at a gym is a pair of climbing shoes (chalk is optional).
+- **Short attempts with fast feedback.** Routes (called “problems”) usually take under a minute to try, which makes it easy to test a sequence, adjust your footing or body position, and try again. There is rarely a single rigid solution—different climbers often find different sequences (“beta”) that fit their reach and style.
+- **Clear progression.** Most gyms group climbs by difficulty using color-coded circuits or the V-scale (`V0` and up), giving beginners and experienced climbers alike a straightforward way to track progress over time.
+- **Built-in pacing.** Because bouldering relies on short bursts of effort followed by rest between attempts, it naturally lends itself to a relaxed, social gym environment.
+
+## A Decade of Rapid Growth
+
+According to [_Climbing Business Journal_’s annual _Gyms and Trends_ reports](https://climbingbusinessjournal.com/gyms-and-trends-2025/), the number of commercial climbing gyms in the U.S. nearly doubled in a single decade—from **353** in 2014 to **537** in 2020, and **nearly 700** heading into 2026 (with more than 900 across North America).
+
+A few trends have driven that expansion:
+
+- **Bouldering accounts for most new gyms.** Roped facilities require tall ceilings, belay checks, and higher staffing overhead just to get a newcomer off the ground. Bouldering gyms are simpler to build and let first-time visitors start climbing within minutes. In both 2024 and 2025, **73% of all new U.S. climbing gyms** were bouldering-focused, and roughly **95% of the ~270 bouldering gyms** in the country opened within the last 15 years.
+- **Mainstream visibility.** _Free Solo_’s Academy Award win in 2018 coincided with a then-record 50 new U.S. gym openings, and sport climbing’s Olympic debut in Tokyo (2021)—followed by Paris 2024 and Los Angeles 2028—introduced the sport to a much broader audience.
+- **Scale and consolidation.** The global climbing gym market is estimated at $3.6B–$3.9B and growing roughly 9% annually. Alongside independent local gyms, multi-location networks have expanded through new builds and acquisitions—including **Movement** (formed from Earth Treks, Planet Granite, Movement, and Summit), **Central Rock Gym**, **Touchstone**, and **Bouldering Project** (which began in Seattle and expanded nationwide).
+
+<LineChart
+  title="U.S. Commercial Climbing Gyms (2014–2025)"
+  badge="~2× in a decade"
+  xLabel="Year"
+  yLabel="U.S. Gyms"
+  valueUnit="gyms"
+  yMax={800}
+  caption="Published U.S. commercial climbing gym totals (selected milestone years)."
+  sourceLabel="Climbing Business Journal, Gyms & Trends"
+  sourceUrl="https://climbingbusinessjournal.com/gyms-and-trends-2025/"
+  markers={[{ x: 2021, label: "Tokyo Olympics" }]}
+  data={[
+    { x: 2014, y: 353 },
+    { x: 2015, y: 388, note: "+10% YoY growth" },
+    { x: 2016, y: 415 },
+    { x: 2020, y: 537, note: "Pandemic year" },
+    { x: 2021, y: 591, note: "Olympic debut & post-lockdown surge" },
+    { x: 2023, y: 622, note: "+76% vs. 2014" },
+    { x: 2024, y: 665, note: "73% of new builds were bouldering" },
+    { x: 2025, y: 698, label: "~700", note: "900+ gyms across North America" },
+  ]}
+/>
+
+<BarChart
+  title="Bouldering’s Share of New U.S. Climbing Gym Openings"
+  badge="73% record high"
+  categoryLabel="Year"
+  valueLabel="Bouldering Share"
+  valueSuffix="%"
+  xMax={100}
+  referenceLine={{ value: 50, label: "50% majority" }}
+  caption="Share of newly opened U.S. climbing gyms focused on bouldering. ~95% of all U.S. bouldering gyms opened in the last 15 years."
+  sourceLabel="Climbing Business Journal, Gyms & Trends"
+  sourceUrl="https://climbingbusinessjournal.com/gyms-and-trends-2025/"
+  data={[
+    { label: "2018", value: 48, valueLabel: "~48%", note: "Nearly half of 50 new openings" },
+    {
+      label: "2020",
+      value: 51,
+      valueLabel: ">50%",
+      note: "First year bouldering crossed half of new builds",
+    },
+    {
+      label: "2024",
+      value: 73,
+      valueLabel: "73%",
+      highlight: true,
+      note: "All-time calendar-year high",
+    },
+    {
+      label: "2025",
+      value: 73,
+      valueLabel: "73%",
+      highlight: true,
+      note: "Tied record high for bouldering builds",
+    },
+  ]}
+/>
+
+<BarChart
+  title="Largest U.S. Climbing Gym Chains"
+  badge="Consolidation"
+  categoryLabel="Chain"
+  valueLabel="Locations"
+  valueSuffix=" gyms"
+  xMax={40}
+  caption="Approximate active U.S. locations across major multi-facility climbing networks (Seattle-founded Bouldering Project highlighted)."
+  sourceLabel="Climbing Business Journal"
+  sourceUrl="https://climbingbusinessjournal.com/gyms-and-trends-2025/"
+  data={[
+    {
+      label: "Movement",
+      value: 34,
+      note: "Multi-brand network (Earth Treks, Planet Granite, Movement, Summit)",
+    },
+    {
+      label: "Central Rock Gym",
+      value: 29,
+      valueLabel: "29+",
+      note: "East Coast & South — primarily organic builds plus Stone Summit",
+    },
+    {
+      label: "Touchstone",
+      value: 18,
+      valueLabel: "18+",
+      note: "Major California operator (Bay Area, LA, San Diego)",
+    },
+    {
+      label: "Bouldering Project",
+      value: 13,
+      highlight: true,
+      note: "Founded in Seattle; expanded nationwide (incl. Oso & former BKB gyms)",
+    },
+  ]}
+/>
+
+<UsDotMap
+  title="Mapped U.S. Climbing Gyms"
+  badge={`${usClimbingGyms.length} mapped`}
+  caption="Hover, tap, or use the controls below to inspect gyms. Notice the dense hubs in the Pacific Northwest, California, Colorado’s Front Range, Salt Lake City, Texas metros, and the Northeast corridor."
+  sourceLabel="OpenStreetMap contributors"
+  sourceUrl="https://www.openstreetmap.org/copyright"
+  summary="U.S. Albers map plotting 526 indoor climbing gyms from OpenStreetMap, clustered heavily around Seattle, California, Colorado, Salt Lake City, Texas metros, and the Northeast."
+  points={usClimbingGyms}
+/>
+
+## From Training Spaces to Full-Service Gyms
+
+Another notable shift is what a modern climbing gym looks like inside. Early indoor facilities—like Seattle’s Vertical World, America’s first commercial climbing gym—were focused primarily on climbing walls and training boards.
+
+Many newer gyms operate more like full-service athletic clubs, pairing bouldering walls with weight rooms, yoga studios, saunas, and coworking areas. In cities like Seattle, that puts monthly climbing memberships in a middle tier between traditional fitness chains and luxury athletic clubs.
+
+<BarChart
+  title="Seattle Monthly Gym Memberships: Climbing vs. Traditional Gyms"
+  badge="Climbing gyms highlighted"
+  categoryLabel="Gym"
+  valueLabel="Monthly Rate"
+  valuePrefix="$"
+  valueSuffix="/mo"
+  xMax={280}
+  caption="Standard single-adult recurring monthly rates in Seattle (excluding one-time sign-up/annual fees and tax)."
+  data={[
+    { label: "Planet Fitness", value: 15, note: "Single-club membership (+ $49/yr annual fee)" },
+    { label: "LA Fitness", value: 35, note: "Standard single-club (+ annual fee)" },
+    {
+      label: "Edgeworks",
+      value: 86,
+      highlight: true,
+      note: "All 4 Puget Sound gyms (ropes, bouldering, yoga)",
+    },
+    {
+      label: "Vertical World",
+      value: 92,
+      highlight: true,
+      note: "America’s first climbing gym (all-access + yoga)",
+    },
+    {
+      label: "Bouldering Project",
+      value: 105,
+      highlight: true,
+      note: "All Seattle locations + saunas, yoga & fitness",
+    },
+    {
+      label: "Equinox (Rainier Sq)",
+      value: 250,
+      valueLabel: "~$250/mo",
+      note: "Single-club luxury fitness downtown",
+    },
+  ]}
+/>
+
+Larger facilities also bring higher operating overhead. Even as major operators continue adding locations, **73% of gym owners** in CBJ’s 2025 survey reported tighter margins due to rising operating costs and broader economic conditions—shifting the industry’s focus from rapid expansion toward scale and retention.
+
+## Who Climbs Indoors Today?
+
+Survey data from the [Climbing Wall Association (CWA)](https://www.cwapro.org/) and the Outdoor Foundation highlights how broad and routine indoor climbing has become:
+
+- **It’s a regular weekly workout.** Roughly **75%** of indoor climbers visit a gym two or more times a week, up from about 60% in earlier surveys.
+- **Most participants are relatively new.** About **50%** have been climbing for two years or less, and **~65%** fall in the 18–35 age bracket (with 25–34 as the core group and 35–54 growing steadily).
+- **Participation is more balanced.** Women now make up roughly **45%** of indoor climbers, narrowing from an earlier ~60/40 split.
+- **Indoor climbing is increasingly its own sport.** Roughly **one-third** of indoor climbers have never climbed outdoors, and the share who report **no interest** in outdoor climbing more than tripled—from **5%** in CWA’s 2019 survey to **16%** in the follow-up survey.
+
+<BarChart
+  title="Inside the Modern Climbing Gym (CWA & Outdoor Foundation)"
+  badge="Indoor-only rising"
+  categoryLabel="Metric"
+  valueLabel="Share of Climbers"
+  valueSuffix="%"
+  xMax={100}
+  caption="Selected U.S. indoor climber demographics and habits. Zero-interest-in-outdoors jumped from 5% (2019) to 16% in the follow-up CWA survey."
+  sourceLabel="Climbing Wall Association (CWA) & Outdoor Foundation"
+  sourceUrl="https://www.cwapro.org/"
+  data={[
+    {
+      label: "Climb 2+ times/week",
+      value: 75,
+      valueLabel: "~75%",
+      note: "Up from ~60% — a regular weekly workout for most",
+    },
+    {
+      label: "Ages 18–35",
+      value: 65,
+      valueLabel: "~65%",
+      note: "25–34 is the core bracket (35–54 growing steadily)",
+    },
+    {
+      label: "Climbing ≤2 years",
+      value: 50,
+      valueLabel: "~50%",
+      note: "Large wave of newer participants",
+    },
+    {
+      label: "Women in gyms",
+      value: 45,
+      valueLabel: "~45%",
+      note: "Narrowed from ~60/40 toward a 55/45 split",
+    },
+    {
+      label: "Never climbed outdoors",
+      value: 33,
+      valueLabel: "~33%",
+      highlight: true,
+      note: "Roughly one-third climb exclusively indoors",
+    },
+    {
+      label: "Zero interest outdoors",
+      value: 16,
+      valueLabel: "16%",
+      highlight: true,
+      note: "More than tripled from 5% in CWA’s 2019 survey",
+    },
+  ]}
+/>
+
+Taken together, the numbers point to a clear shift: indoor bouldering is no longer just a stepping stone to climbing outdoors. With more gyms, stronger route setting, and a broader community than ever, it has grown into a standalone sport in its own right.
