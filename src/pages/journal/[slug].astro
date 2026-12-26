@@ -1,11 +1,16 @@
 ---
 import { getCollection, render } from "astro:content";
 import Icon from "../../components/Icon.astro";
+import JournalToc from "../../components/JournalToc.astro";
+import ProseH2 from "../../components/ProseH2.astro";
+import ProseH3 from "../../components/ProseH3.astro";
 import Layout from "../../layouts/Layout.astro";
 import {
   estimateReadingMinutes,
   formatJournalDate,
+  getJournalTransitionId,
   getPublishedJournalEntries,
+  getTocHeadings,
 } from "../../lib/journal";
 
 export async function getStaticPaths() {
@@ -21,14 +26,18 @@ export async function getStaticPaths() {
 }
 
 const { entry, newerEntry, olderEntry } = Astro.props;
-const { Content } = await render(entry);
+const { Content, headings } = await render(entry);
 const formattedDate = formatJournalDate(entry.data.pubDate);
 const readMinutes = estimateReadingMinutes(entry.body);
+const transitionId = getJournalTransitionId(entry.id);
+const tocHeadings = getTocHeadings(headings);
 ---
 
 <Layout title={entry.data.title} description={entry.data.description} ogType="article">
-  <main class="mx-auto w-full max-w-5xl flex-1 px-6 py-12 sm:py-16">
-    <article class="animate-fade-up">
+  <main class="mx-auto w-full flex-1 px-6 py-12 min-[1440px]:grid min-[1440px]:grid-cols-[1fr_minmax(0,64rem)_1fr] min-[1440px]:items-start min-[1440px]:gap-x-8 sm:py-16">
+    <div class="hidden min-[1440px]:block" aria-hidden="true"></div>
+
+    <article class="mx-auto w-full max-w-5xl animate-fade-up min-[1440px]:mx-0 min-[1440px]:max-w-none">
       <div class="mx-auto mb-8 max-w-2xl">
         <a
           href="/journal"
@@ -40,7 +49,10 @@ const readMinutes = estimateReadingMinutes(entry.body);
       </div>
 
       <header class="mx-auto max-w-2xl border-b border-base-content/10 pb-8">
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/55">
+        <div
+          style={`view-transition-name: journal-meta-${transitionId}`}
+          class="flex w-fit flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/55"
+        >
           <time datetime={entry.data.pubDate.toISOString()}>{formattedDate}</time>
           <span aria-hidden="true" class="text-base-content/25">
             &middot;
@@ -56,15 +68,21 @@ const readMinutes = estimateReadingMinutes(entry.body);
           ))}
         </div>
 
-        <h1 class="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{entry.data.title}</h1>
+        <h1 class="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
+          <span style={`view-transition-name: journal-title-${transitionId}`} class="inline-block">
+            {entry.data.title}
+          </span>
+        </h1>
 
         <p class="mt-3 text-[15px] leading-relaxed text-base-content/65 sm:text-base">
           {entry.data.description}
         </p>
       </header>
 
+      <JournalToc headings={tocHeadings} variant="inline" />
+
       <div class="prose-journal prose mt-8 max-w-none dark:prose-invert">
-        <Content />
+        <Content components={{ h2: ProseH2, h3: ProseH3 }} />
       </div>
 
       {(newerEntry || olderEntry) && (
@@ -107,5 +125,7 @@ const readMinutes = estimateReadingMinutes(entry.body);
         </nav>
       )}
     </article>
+
+    <JournalToc headings={tocHeadings} variant="margin" />
   </main>
 </Layout>

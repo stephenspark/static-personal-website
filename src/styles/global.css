@@ -194,6 +194,11 @@ html {
   @view-transition {
     navigation: auto;
   }
+
+  ::view-transition-group(*) {
+    animation-duration: 0.28s;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }
 
 @keyframes fade-up {
@@ -270,6 +275,7 @@ html {
   & h2,
   & h3 {
     letter-spacing: -0.02em;
+    scroll-margin-top: 6rem;
   }
 
   & img {

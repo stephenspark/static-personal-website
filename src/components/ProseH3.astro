@@ -1,0 +1,21 @@
+---
+interface Props {
+  id?: string;
+  class?: string;
+}
+
+const { id, class: className, ...rest } = Astro.props;
+---
+
+<h3 id={id} class:list={["group scroll-mt-24", className]} {...rest}>
+  <slot />
+  {id && (
+    <a
+      href={`#${id}`}
+      aria-label="Link to this section"
+      class="not-prose ml-2 inline-flex align-baseline font-mono text-[0.72em] font-normal text-base-content/35 no-underline opacity-0 transition-opacity group-hover:opacity-100 hover:text-primary focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      #
+    </a>
+  )}
+</h3>

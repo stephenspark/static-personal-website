@@ -12,6 +12,12 @@ export interface JournalEntryLike {
   data: JournalMeta;
 }
 
+export interface JournalHeading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
 export function getPublishedJournalEntries<T extends JournalEntryLike>(entries: readonly T[]): T[] {
   return entries
     .filter((entry) => !entry.data.draft)
@@ -26,6 +32,15 @@ export function formatJournalDate(date: Date): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(date);
+}
+
+export function getJournalTransitionId(slug: string): string {
+  const sanitized = slug.replace(/[^a-zA-Z0-9_-]/g, "-").replace(/^-+/, "");
+  return sanitized || "entry";
+}
+
+export function getTocHeadings(headings: readonly JournalHeading[]): JournalHeading[] {
+  return headings.filter((heading) => heading.depth >= 2 && heading.depth <= 3);
 }
 
 export function estimateReadingMinutes(body = ""): number {

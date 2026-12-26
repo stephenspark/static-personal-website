@@ -5,6 +5,7 @@ import Layout from "../../layouts/Layout.astro";
 import {
   estimateReadingMinutes,
   formatJournalDate,
+  getJournalTransitionId,
   getPublishedJournalEntries,
 } from "../../lib/journal";
 
@@ -75,13 +76,17 @@ const tagFilters = Array.from(tagCounts.entries())
           {entries.map((entry) => {
             const formattedDate = formatJournalDate(entry.data.pubDate);
             const readMinutes = estimateReadingMinutes(entry.body);
+            const transitionId = getJournalTransitionId(entry.id);
             return (
               <li data-entry-tags={entry.data.tags.join(",")}>
                 <a
                   href={`/journal/${entry.id}`}
                   class="group -mx-3 block rounded-xl px-3 py-6 transition-colors hover:bg-base-content/4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
-                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/50">
+                  <div
+                    style={`view-transition-name: journal-meta-${transitionId}`}
+                    class="flex w-fit flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-base-content/50"
+                  >
                     <time datetime={entry.data.pubDate.toISOString()}>{formattedDate}</time>
                     <span aria-hidden="true" class="text-base-content/25">
                       &middot;
@@ -98,7 +103,12 @@ const tagFilters = Array.from(tagCounts.entries())
                   </div>
 
                   <h2 class="mt-2 flex items-center gap-1.5 text-lg font-semibold tracking-tight text-base-content transition-colors group-hover:text-primary">
-                    <span>{entry.data.title}</span>
+                    <span
+                      style={`view-transition-name: journal-title-${transitionId}`}
+                      class="inline-block"
+                    >
+                      {entry.data.title}
+                    </span>
                     <Icon
                       name="arrow-right"
                       size={14}

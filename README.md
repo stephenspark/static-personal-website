@@ -40,11 +40,14 @@ src/
 ├── components/
 │   ├── BarChart.astro          # Reusable Observable Plot SVG horizontal bar chart
 │   ├── Icon.astro              # Shared inline SVG UI icons
+│   ├── JournalToc.astro        # Responsive inline & sticky margin TOC for journal posts
 │   ├── LineChart.astro         # Reusable Observable Plot SVG line/area chart
 │   ├── LocationStatus.astro    # Location label, live clock, and weather toggle
 │   ├── PhotoGallery.astro      # Lens filters and row-first masonry gallery
 │   ├── PhotoLightbox.astro     # Native <dialog> lightbox with progressive loading
 │   ├── PhotosUnavailable.astro # Glass sync unavailable fallback state
+│   ├── ProseH2.astro           # MDX h2 component with clickable # anchor link
+│   ├── ProseH3.astro           # MDX h3 component with clickable # anchor link
 │   ├── ScrollToTop.astro       # Floating back-to-top button for long pages
 │   └── UsDotMap.astro          # Reusable Observable Plot U.S. Albers dot map
 ├── content/
@@ -55,7 +58,7 @@ src/
 │   └── Layout.astro            # Root layout: nav, theme/contrast toggles, meta, analytics
 ├── lib/
 │   ├── glass.ts                # Build-time Glass profile photo loader
-│   ├── journal.ts              # Journal sorting, date, and reading-time helpers
+│   ├── journal.ts              # Journal sorting, transitions, TOC, date & reading-time helpers
 │   ├── json.ts                 # Safe JSON serializer for embedded script tags
 │   └── weather.ts              # Client-side Open-Meteo weather helper
 ├── pages/
