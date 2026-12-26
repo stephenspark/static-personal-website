@@ -149,5 +149,12 @@ test("astro build exits with code 0 and emits verified per-route hashed CSP head
     const utilitiesIdx = layerOrder.indexOf("utilities");
     expect(baseIdx, `Missing @layer base on ${route}`).toBeGreaterThanOrEqual(0);
     expect(utilitiesIdx, `Missing @layer utilities on ${route}`).toBeGreaterThan(baseIdx);
+
+    if (route === "/journal/indoor-bouldering-by-the-numbers") {
+      // Map directory rows must be rendered lazily on expand rather than bloating static HTML
+      expect(html).toContain("data-map-row-template");
+      expect(html).not.toContain("data-map-row=");
+      expect(html.length).toBeLessThan(120_000);
+    }
   }
 }, 125000);

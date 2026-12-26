@@ -15,14 +15,7 @@ interface Props {
 }
 
 const { title, badge, caption, sourceLabel, sourceUrl, summary, points } = Astro.props;
-
-const normalizedPoints = points.map(([lon, lat, name, place], index) => ({
-  index,
-  lon: Number(lon),
-  lat: Number(lat),
-  name: String(name ?? ""),
-  place: place ? String(place) : "",
-}));
+const pointCount = points.length;
 
 const mapSlug =
   title
@@ -30,6 +23,7 @@ const mapSlug =
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "") || "map";
 const searchId = `us-dot-map-search-${mapSlug}`;
+const tableCaptionId = `us-dot-map-caption-${mapSlug}`;
 ---
 
 <figure
@@ -47,11 +41,9 @@ const searchId = `us-dot-map-search-${mapSlug}`;
     class="aspect-[100/62] w-full text-base-content [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:overflow-visible"
   ></div>
 
-  <p class="sr-only">
-    {summary ?? `${title}: U.S. map showing ${normalizedPoints.length} plotted locations.`}
-  </p>
+  <p class="sr-only">{summary ?? `${title}: U.S. map showing ${pointCount} plotted locations.`}</p>
 
-  {normalizedPoints.length > 0 && (
+  {pointCount > 0 && (
     <div class="mt-3 space-y-2.5 border-t border-base-content/10 pt-3">
       <div
         role="group"
@@ -85,7 +77,7 @@ const searchId = `us-dot-map-search-${mapSlug}`;
           aria-live="polite"
           class="min-w-0 flex-1 truncate font-mono text-xs text-base-content/70"
         >
-          Step through {normalizedPoints.length} mapped locations (west to east) or browse below.
+          Step through {pointCount} mapped locations (west to east) or browse below.
         </p>
 
         <button
@@ -100,7 +92,7 @@ const searchId = `us-dot-map-search-${mapSlug}`;
 
       <details data-map-directory class="rounded-xl border border-base-content/10 bg-base-100/50">
         <summary class="cursor-pointer rounded-xl px-3 py-2 font-mono text-xs text-base-content/70 select-none hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-          Browse &amp; filter all {normalizedPoints.length} mapped locations
+          Browse &amp; filter all {pointCount} mapped locations
         </summary>
 
         <div class="border-t border-base-content/10 p-3">
@@ -120,14 +112,19 @@ const searchId = `us-dot-map-search-${mapSlug}`;
               aria-live="polite"
               class="font-mono text-[11px] text-base-content/65"
             >
-              Showing {normalizedPoints.length} of {normalizedPoints.length}
+              Showing {pointCount} of {pointCount}
             </p>
           </div>
 
-          <div class="mt-2.5 max-h-60 overflow-auto rounded-lg border border-base-content/10 bg-base-100/80">
+          <div
+            tabindex="0"
+            role="region"
+            aria-labelledby={tableCaptionId}
+            class="mt-2.5 max-h-60 overflow-auto rounded-lg border border-base-content/10 bg-base-100/80"
+          >
             <table class="w-full border-collapse text-left text-xs">
-              <caption class="sr-only">
-                {title}: {normalizedPoints.length} mapped locations
+              <caption id={tableCaptionId} class="sr-only">
+                {title}: {pointCount} mapped locations
               </caption>
               <thead class="sticky top-0 bg-base-200/95 font-mono text-[11px] text-base-content/70 backdrop-blur-xs">
                 <tr>
@@ -139,31 +136,29 @@ const searchId = `us-dot-map-search-${mapSlug}`;
                   </th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-base-content/8">
-                {normalizedPoints.map((point) => (
-                  <tr
-                    data-map-row={point.index}
-                    data-search-text={`${point.name} ${point.place}`.toLowerCase()}
-                  >
-                    <td class="px-3 py-1.5">
-                      <button
-                        type="button"
-                        data-map-select={point.index}
-                        aria-pressed="false"
-                        class="cursor-pointer rounded-xs text-left font-medium text-base-content underline decoration-base-content/50 underline-offset-3 transition-colors hover:text-primary hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:text-primary aria-pressed:decoration-primary"
-                      >
-                        {point.name}
-                      </button>
-                    </td>
-                    <td class="px-3 py-1.5 font-mono text-[11px] text-base-content/65">
-                      {point.place || "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
+              <tbody data-map-tbody class="divide-y divide-base-content/8"></tbody>
             </table>
           </div>
+
+          <noscript>
+            <p class="mt-2 font-mono text-[11px] text-base-content/65">
+              Enable JavaScript to browse and filter all {pointCount} mapped locations.
+            </p>
+          </noscript>
         </div>
+
+        <template data-map-row-template>
+          <tr>
+            <td class="px-3 py-1.5">
+              <button
+                type="button"
+                aria-pressed="false"
+                class="cursor-pointer rounded-xs text-left font-medium text-base-content underline decoration-base-content/50 underline-offset-3 transition-colors hover:text-primary hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:text-primary aria-pressed:decoration-primary"
+              ></button>
+            </td>
+            <td data-map-place class="px-3 py-1.5 font-mono text-[11px] text-base-content/65"></td>
+          </tr>
+        </template>
       </details>
     </div>
   )}
@@ -201,6 +196,7 @@ const searchId = `us-dot-map-search-${mapSlug}`;
     lat: number;
     name: string;
     place: string;
+    searchText: string;
   }
 
   interface MapCoords {
@@ -246,6 +242,7 @@ const searchId = `us-dot-map-search-${mapSlug}`;
       lat,
       name,
       place,
+      searchText: `${name} ${place}`.toLowerCase(),
     }));
     if (points.length === 0) return async () => {};
 
@@ -254,21 +251,54 @@ const searchId = `us-dot-map-search-${mapSlug}`;
     const nextBtn = figure.querySelector<HTMLButtonElement>("[data-map-next]");
     const clearBtn = figure.querySelector<HTMLButtonElement>("[data-map-clear]");
     const readoutEl = figure.querySelector<HTMLElement>("[data-map-readout]");
+    const directoryEl = figure.querySelector<HTMLDetailsElement>("[data-map-directory]");
     const searchInput = figure.querySelector<HTMLInputElement>("[data-map-search]");
     const filterCountEl = figure.querySelector<HTMLElement>("[data-map-filter-count]");
-    const tableRows = Array.from(figure.querySelectorAll<HTMLTableRowElement>("tr[data-map-row]"));
-    const selectButtons = Array.from(
-      figure.querySelectorAll<HTMLButtonElement>("button[data-map-select]"),
-    );
+    const tbodyEl = figure.querySelector<HTMLTableSectionElement>("[data-map-tbody]");
+    const rowTemplate = figure.querySelector<HTMLTemplateElement>("[data-map-row-template]");
 
     const defaultReadout =
       readoutEl?.textContent?.trim() ??
       `Step through ${points.length} mapped locations (west to east) or browse below.`;
 
     let selectedIndex: number | null = null;
+    let renderedSelectedIndex: number | null = null;
+    let filteredIndices: number[] = points.map((p) => p.index);
+    let tableBuilt = false;
     let currentWidth = 580;
     let activeOverlay: SVGGElement | null = null;
     const pointCoords = new Map<number, MapCoords>();
+    const rowsByIndex = new Map<number, HTMLTableRowElement>();
+    const buttonsByIndex = new Map<number, HTMLButtonElement>();
+
+    const ensureTableBuilt = (): void => {
+      if (tableBuilt || !tbodyEl || !rowTemplate) return;
+      tableBuilt = true;
+
+      const visibleSet = new Set(filteredIndices);
+      const fragment = document.createDocumentFragment();
+      for (const point of points) {
+        const clone = rowTemplate.content.cloneNode(true) as DocumentFragment;
+        const row = clone.querySelector<HTMLTableRowElement>("tr");
+        const btn = clone.querySelector<HTMLButtonElement>("button");
+        const placeCell = clone.querySelector<HTMLTableCellElement>("[data-map-place]");
+        if (!row || !btn || !placeCell) continue;
+
+        row.dataset.mapRow = String(point.index);
+        row.hidden = !visibleSet.has(point.index);
+        btn.dataset.mapSelect = String(point.index);
+        btn.textContent = point.name;
+        btn.setAttribute("aria-pressed", point.index === selectedIndex ? "true" : "false");
+        placeCell.textContent = point.place || "—";
+
+        rowsByIndex.set(point.index, row);
+        buttonsByIndex.set(point.index, btn);
+        fragment.appendChild(clone);
+      }
+
+      tbodyEl.appendChild(fragment);
+      renderedSelectedIndex = selectedIndex;
+    };
 
     const updateSvgSelection = (): void => {
       if (!activeOverlay) return;
@@ -385,10 +415,13 @@ const searchId = `us-dot-map-search-${mapSlug}`;
     };
 
     const syncSelectionUi = (): void => {
-      for (const btn of selectButtons) {
-        const idx = Number(btn.dataset.mapSelect ?? "-1");
-        btn.setAttribute("aria-pressed", idx === selectedIndex ? "true" : "false");
+      if (renderedSelectedIndex !== null && renderedSelectedIndex !== selectedIndex) {
+        buttonsByIndex.get(renderedSelectedIndex)?.setAttribute("aria-pressed", "false");
       }
+      if (selectedIndex !== null) {
+        buttonsByIndex.get(selectedIndex)?.setAttribute("aria-pressed", "true");
+      }
+      renderedSelectedIndex = selectedIndex;
 
       if (clearBtn) {
         clearBtn.hidden = selectedIndex === null;
@@ -420,12 +453,7 @@ const searchId = `us-dot-map-search-${mapSlug}`;
     };
 
     const stepVisible = (delta: number): void => {
-      const visibleIndices = tableRows
-        .filter((row) => !row.hidden)
-        .map((row) => Number(row.dataset.mapRow ?? "-1"))
-        .filter((idx) => idx >= 0);
-
-      const pool = visibleIndices.length > 0 ? visibleIndices : points.map((p) => p.index);
+      const pool = filteredIndices.length > 0 ? filteredIndices : points.map((p) => p.index);
       if (pool.length === 0) return;
 
       if (selectedIndex === null) {
@@ -465,30 +493,43 @@ const searchId = `us-dot-map-search-${mapSlug}`;
       }
     });
 
-    for (const btn of selectButtons) {
-      btn.addEventListener("click", () => {
-        const idx = Number(btn.dataset.mapSelect ?? "-1");
-        if (idx < 0) return;
-        selectIndex(idx);
-      });
+    directoryEl?.addEventListener("toggle", () => {
+      if (directoryEl.open) {
+        ensureTableBuilt();
+      }
+    });
+    if (directoryEl?.open) {
+      ensureTableBuilt();
     }
+
+    tbodyEl?.addEventListener("click", (event) => {
+      const btn = (event.target as Element | null)?.closest<HTMLButtonElement>(
+        "button[data-map-select]",
+      );
+      if (!btn) return;
+      const idx = Number(btn.dataset.mapSelect ?? "-1");
+      if (idx < 0) return;
+      selectIndex(idx);
+    });
 
     if (searchInput) {
       let filterTimer = 0;
       const applyFilter = (): void => {
+        ensureTableBuilt();
         const query = searchInput.value.trim().toLowerCase();
-        let visibleCount = 0;
-        for (const row of tableRows) {
-          const haystack = row.dataset.searchText ?? "";
-          const matches = query === "" || haystack.includes(query);
-          row.hidden = !matches;
-          if (matches) visibleCount += 1;
+        const nextFiltered: number[] = [];
+        for (const point of points) {
+          const matches = query === "" || point.searchText.includes(query);
+          if (matches) nextFiltered.push(point.index);
+          const row = rowsByIndex.get(point.index);
+          if (row) row.hidden = !matches;
         }
+        filteredIndices = nextFiltered;
         if (filterCountEl) {
           filterCountEl.textContent =
-            visibleCount === 0
+            nextFiltered.length === 0
               ? `No locations matching "${searchInput.value.trim()}"`
-              : `Showing ${visibleCount} of ${points.length}`;
+              : `Showing ${nextFiltered.length} of ${points.length}`;
         }
       };
 

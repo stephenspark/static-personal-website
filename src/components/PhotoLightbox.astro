@@ -69,7 +69,6 @@ const { photos, profileUrl } = Astro.props;
 
     <img
       id="lightbox-image"
-      src=""
       alt=""
       class="h-auto max-h-[75dvh] w-auto max-w-[min(88vw,68rem)] rounded-lg object-contain"
     />
@@ -93,7 +92,12 @@ const { photos, profileUrl } = Astro.props;
 <script id="photos-data" type="application/json" set:html={serializeJsonForScript(photos)} />
 
 <script>
-  import type { LightboxPhoto } from "../lib/glass";
+  import {
+    getLightboxTargetWidth,
+    sanitizeGlassColor,
+    selectLightboxSource,
+    type LightboxPhoto,
+  } from "../lib/glass";
 
   const dataEl = document.getElementById("photos-data");
   const dialog = document.getElementById("photo-lightbox") as HTMLDialogElement | null;
@@ -110,10 +114,46 @@ const { photos, profileUrl } = Astro.props;
 
   if (dataEl && dialog && imgEl && titleEl && counterEl && exifEl && glassLinkEl) {
     const photos = JSON.parse(dataEl.textContent || "[]") as LightboxPhoto[];
-    const loadedFullSrcs = new Set<string>();
+    const fallbackProfileUrl = glassLinkEl.href;
+    const loadedSrcs = new Set<string>();
     const previewSrcByIndex = new Map<number, string>();
     let visiblePhotos: LightboxPhoto[] = photos;
     let activeVisibleIndex = 0;
+    let renderToken = 0;
+
+    function getSafeShareUrl(candidate: string): string {
+      try {
+        const parsed = new URL(candidate);
+        const host = parsed.hostname.toLowerCase();
+        if (
+          parsed.protocol === "https:" &&
+          (host === "glass.photo" || host === "www.glass.photo") &&
+          !parsed.username &&
+          !parsed.password
+        ) {
+          return parsed.href;
+        }
+      } catch {
+        // Fall through to fallback
+      }
+      return fallbackProfileUrl;
+    }
+
+    function pickTargetSrc(photo: LightboxPhoto): string {
+      const targetWidth = getLightboxTargetWidth(
+        photo.width,
+        photo.height,
+        window.innerWidth || 1024,
+        window.innerHeight || 768,
+        window.devicePixelRatio || 1,
+      );
+      return selectLightboxSource(photo.sources, targetWidth)?.src ?? photo.sources[0]?.src ?? "";
+    }
+
+    function shouldPreload(): boolean {
+      const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+      return !nav.connection?.saveData;
+    }
 
     let supportsDisplayTransition: boolean | undefined;
     function canTransitionDisplay(): boolean {
@@ -160,17 +200,19 @@ const { photos, profileUrl } = Astro.props;
     }
 
     function preloadPhoto(visibleIndex: number): void {
-      if (visiblePhotos.length <= 1) return;
+      if (!shouldPreload() || visiblePhotos.length <= 1) return;
       const target = visiblePhotos[normalizeVisibleIndex(visibleIndex)];
-      if (!target || loadedFullSrcs.has(target.fullSrc)) return;
+      if (!target) return;
+      const targetSrc = pickTargetSrc(target);
+      if (!targetSrc || loadedSrcs.has(targetSrc)) return;
       const preloader = new Image();
       preloader.onload = () => {
-        loadedFullSrcs.add(target.fullSrc);
+        loadedSrcs.add(targetSrc);
       };
-      preloader.src = target.fullSrc;
+      preloader.src = targetSrc;
     }
 
-    function renderPhoto(visibleIndex: number): void {
+    function renderPhoto(visibleIndex: number, direction: 1 | -1 = 1): void {
       if (
         visiblePhotos.length === 0 ||
         !imgEl ||
@@ -181,43 +223,68 @@ const { photos, profileUrl } = Astro.props;
       ) {
         return;
       }
+      const token = ++renderToken;
       activeVisibleIndex = normalizeVisibleIndex(visibleIndex);
       const photo = visiblePhotos[activeVisibleIndex];
       if (!photo) return;
 
-      imgEl.style.backgroundColor = photo.prominentColor;
+      const targetSrc = pickTargetSrc(photo);
+      const previewSrc = previewSrcByIndex.get(photo.index) ?? "";
+
+      imgEl.style.backgroundColor = sanitizeGlassColor(photo.prominentColor);
       imgEl.alt = photo.alt;
       imgEl.width = photo.width;
       imgEl.height = photo.height;
 
-      if (loadedFullSrcs.has(photo.fullSrc)) {
-        imgEl.src = photo.fullSrc;
-      } else {
-        const previewSrc = previewSrcByIndex.get(photo.index) || photo.thumbSrc;
+      const onActiveReady = () => {
+        if (token !== renderToken || !dialog?.open) return;
+        if (targetSrc) loadedSrcs.add(targetSrc);
+        preloadPhoto(activeVisibleIndex + direction);
+      };
+
+      if (!targetSrc) {
+        imgEl.onload = null;
+        imgEl.removeAttribute("src");
+      } else if (loadedSrcs.has(targetSrc) || previewSrc === targetSrc) {
+        imgEl.onload = null;
+        loadedSrcs.add(targetSrc);
+        imgEl.src = targetSrc;
+        requestAnimationFrame(onActiveReady);
+      } else if (previewSrc) {
+        imgEl.onload = null;
         imgEl.src = previewSrc;
 
         const hiRes = new Image();
-        hiRes.src = photo.fullSrc;
-        const swapToFull = () => {
-          loadedFullSrcs.add(photo.fullSrc);
-          if (visiblePhotos[activeVisibleIndex]?.fullSrc === photo.fullSrc) {
-            imgEl.src = photo.fullSrc;
+        const swapToTarget = () => {
+          loadedSrcs.add(targetSrc);
+          if (token === renderToken) {
+            imgEl.src = targetSrc;
+            onActiveReady();
           }
         };
 
         if (typeof hiRes.decode === "function") {
-          hiRes.decode().then(swapToFull, () => {
-            hiRes.onload = swapToFull;
+          hiRes.src = targetSrc;
+          hiRes.decode().then(swapToTarget, () => {
+            if (hiRes.complete && hiRes.naturalWidth > 0) {
+              swapToTarget();
+            }
           });
         } else {
-          hiRes.onload = swapToFull;
+          hiRes.onload = swapToTarget;
+          hiRes.src = targetSrc;
         }
+      } else {
+        imgEl.onload = () => {
+          onActiveReady();
+        };
+        imgEl.src = targetSrc;
       }
 
       titleEl.textContent = photo.title;
       counterEl.textContent = `${activeVisibleIndex + 1} / ${visiblePhotos.length}`;
       if (pinnedBadgeEl) pinnedBadgeEl.hidden = !photo.isPinned;
-      glassLinkEl.href = photo.shareUrl;
+      glassLinkEl.href = getSafeShareUrl(photo.shareUrl);
 
       const hasMultiple = visiblePhotos.length > 1;
       if (prevBtn) prevBtn.hidden = !hasMultiple;
@@ -236,14 +303,11 @@ const { photos, profileUrl } = Astro.props;
         span.textContent = part;
         exifEl.appendChild(span);
       });
-
-      preloadPhoto(activeVisibleIndex + 1);
-      preloadPhoto(activeVisibleIndex - 1);
     }
 
     function stepPhoto(delta: number): void {
       if (visiblePhotos.length <= 1) return;
-      renderPhoto(activeVisibleIndex + delta);
+      renderPhoto(activeVisibleIndex + delta, delta >= 0 ? 1 : -1);
     }
 
     document.addEventListener("gallery:filter-change", (event) => {
@@ -260,9 +324,9 @@ const { photos, profileUrl } = Astro.props;
       }
       const visibleIdx = visiblePhotos.findIndex((photo) => photo.index === detail.photoIndex);
       if (visibleIdx === -1) return;
-      renderPhoto(visibleIdx);
       dialog.removeAttribute("data-closing");
       dialog.showModal();
+      renderPhoto(visibleIdx, 1);
     });
 
     closeBtn?.addEventListener("click", () => {
@@ -285,6 +349,8 @@ const { photos, profileUrl } = Astro.props;
     });
 
     dialog.addEventListener("close", () => {
+      renderToken += 1;
+      imgEl.onload = null;
       dialog.returnValue = "";
     });
 
