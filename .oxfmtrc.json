@@ -8,6 +8,7 @@
   "ignorePatterns": [
     "dist/**",
     ".astro/**",
+    ".vercel/**",
     "patches/**",
     "pnpm-lock.yaml",
     "src/data/us-climbing-gyms.json"
