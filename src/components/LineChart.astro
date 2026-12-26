@@ -54,7 +54,7 @@ const chartPayload = {
 
 <figure
   data-line-chart
-  class="journal-wide not-prose my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
+  class="journal-wide not-prose relative my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
 >
   <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
     <p class="text-sm font-semibold text-base-content">{title}</p>
@@ -67,28 +67,30 @@ const chartPayload = {
     class="min-h-[240px] w-full text-base-content sm:min-h-[280px] lg:min-h-[340px] [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:overflow-visible"
   ></div>
 
-  <table class="sr-only">
-    <caption>{title}</caption>
-    <thead>
-      <tr>
-        <th scope="col">{xLabel}</th>
-        <th scope="col">{yLabel}</th>
-        <th scope="col">Notes</th>
-      </tr>
-    </thead>
-    <tbody>
-      {data.map((point) => (
+  <div class="sr-only">
+    <table>
+      <caption>{title}</caption>
+      <thead>
         <tr>
-          <td>{point.x}</td>
-          <td>{point.label ?? point.y}</td>
-          <td>{point.note ?? ""}</td>
+          <th scope="col">{xLabel}</th>
+          <th scope="col">{yLabel}</th>
+          <th scope="col">Notes</th>
         </tr>
-      ))}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {data.map((point) => (
+          <tr>
+            <td>{point.x}</td>
+            <td>{point.label ?? point.y}</td>
+            <td>{point.note ?? ""}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
 
   {(caption || (sourceLabel && sourceUrl)) && (
-    <figcaption class="mt-3 font-mono text-[11px] leading-relaxed text-base-content/50">
+    <figcaption class="mt-3 font-mono text-[11px] leading-relaxed text-base-content/65">
       {caption && <span>{caption}</span>}
       {caption && sourceLabel && sourceUrl && <span> </span>}
       {sourceLabel && sourceUrl && (
@@ -98,7 +100,7 @@ const chartPayload = {
             href={sourceUrl}
             target="_blank"
             rel="noreferrer"
-            class="underline decoration-base-content/30 underline-offset-3 transition-colors hover:text-base-content hover:decoration-primary"
+            class="underline decoration-base-content/50 underline-offset-3 transition-colors hover:text-base-content hover:decoration-primary"
           >
             {sourceLabel}
           </a>

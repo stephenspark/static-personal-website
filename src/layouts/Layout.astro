@@ -76,7 +76,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
               "rounded-lg px-3 py-1.5 text-sm transition-colors",
               isHome
                 ? "bg-base-content/8 font-medium text-base-content"
-                : "text-base-content/60 hover:bg-base-content/5 hover:text-base-content",
+                : "text-base-content/70 hover:bg-base-content/5 hover:text-base-content",
             ]}
           >
             Home
@@ -88,7 +88,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
               "rounded-lg px-3 py-1.5 text-sm transition-colors",
               isPhotos
                 ? "bg-base-content/8 font-medium text-base-content"
-                : "text-base-content/60 hover:bg-base-content/5 hover:text-base-content",
+                : "text-base-content/70 hover:bg-base-content/5 hover:text-base-content",
             ]}
           >
             Photos
@@ -100,7 +100,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
               "rounded-lg px-3 py-1.5 text-sm transition-colors",
               isJournalSection
                 ? "bg-base-content/8 font-medium text-base-content"
-                : "text-base-content/60 hover:bg-base-content/5 hover:text-base-content",
+                : "text-base-content/70 hover:bg-base-content/5 hover:text-base-content",
             ]}
           >
             Journal
@@ -119,26 +119,27 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
             <Icon name="contrast" size={17} />
           </button>
 
-          <label
+          <button
+            id="theme-toggle"
+            type="button"
+            aria-pressed="false"
+            title="Switch to light theme"
             class="btn swap btn-circle swap-rotate btn-ghost btn-sm"
-            for="theme-toggle"
-            title="Toggle color theme"
           >
-            <span class="sr-only">Toggle theme</span>
-            <input type="checkbox" id="theme-toggle" />
-            <!-- sun: shown when unchecked (dark mode) -->
+            <span class="sr-only">Light theme</span>
+            <!-- sun: shown when inactive (dark mode) -->
             <Icon name="sun" size={18} class="swap-off" />
-            <!-- moon: shown when checked (light mode) -->
+            <!-- moon: shown when active (light mode) -->
             <Icon name="moon" size={18} class="swap-on" />
-          </label>
+          </button>
         </div>
       </div>
     </header>
     <slot />
     <ScrollToTop />
     <footer class="mt-auto footer footer-center border-t border-base-content/6 bg-base-100/80 py-4">
-      <aside>
-        <p class="font-mono text-[11px] text-base-content/45">
+      <div>
+        <p class="font-mono text-[11px] text-base-content/65">
           Built with{" "}
           <a href="https://astro.build/" target="_blank" rel="noreferrer" class="link link-hover">
             {Astro.generator}
@@ -153,7 +154,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
             Vercel
           </a>
         </p>
-      </aside>
+      </div>
     </footer>
     <script>
       const root = document.documentElement;
@@ -163,14 +164,23 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
           themeMeta.setAttribute("content", theme === "silk" ? "#f9f6f2" : "#0c0c0c");
         }
       };
-      const toggle = document.getElementById("theme-toggle") as HTMLInputElement | null;
-      if (toggle) {
-        toggle.checked = root.getAttribute("data-theme") === "silk";
+      const themeToggle = document.getElementById("theme-toggle") as HTMLButtonElement | null;
+      const syncThemeButton = (theme: string): void => {
+        if (!themeToggle) return;
+        const isLight = theme === "silk";
+        themeToggle.classList.toggle("swap-active", isLight);
+        themeToggle.setAttribute("aria-pressed", isLight ? "true" : "false");
+        themeToggle.title = isLight ? "Switch to dark theme" : "Switch to light theme";
+      };
 
-        toggle.addEventListener("change", () => {
-          const next = toggle.checked ? "silk" : "dark";
+      if (themeToggle) {
+        syncThemeButton(root.getAttribute("data-theme") ?? "dark");
+
+        themeToggle.addEventListener("click", () => {
+          const next = root.getAttribute("data-theme") === "silk" ? "dark" : "silk";
           root.setAttribute("data-theme", next);
           syncThemeColor(next);
+          syncThemeButton(next);
           try {
             localStorage.setItem("theme", next);
           } catch {}
@@ -220,7 +230,7 @@ const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
           const next = event.newValue === "silk" ? "silk" : "dark";
           root.setAttribute("data-theme", next);
           syncThemeColor(next);
-          if (toggle) toggle.checked = next === "silk";
+          syncThemeButton(next);
         } else if (event.key === "contrast") {
           if (event.newValue === "high" || event.newValue === "normal") {
             root.setAttribute("data-contrast", event.newValue);
