@@ -1,12 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_PROMINENT_COLOR,
   formatExifParts,
   formatLensName,
   formatTakenDate,
   getGlassPhotos,
+  getLightboxTargetWidth,
   getPinnedGlassPhotos,
   parseGalleryPhotosFromHtml,
+  planPhotoWidths,
+  sanitizeGlassColor,
+  sanitizeGlassImageUrl,
+  sanitizeGlassShareUrl,
   selectGalleryPhotos,
+  selectLightboxSource,
   type RawGlassPost,
 } from "../src/lib/glass";
 
@@ -272,5 +279,142 @@ describe("EXIF formatting helpers", () => {
         dateTaken: "2026-01-15T10:00:00Z",
       }),
     ).toEqual(["Fujifilm X-S20", "Sigma 23mm f/1.4", "ƒ/2.0", "1/500s", "ISO 160", "Jan 2026"]);
+  });
+});
+
+describe("Glass input sanitization", () => {
+  it("validates prominent colors as 3- or 6-digit hex and blocks CSS injection", () => {
+    expect(sanitizeGlassColor("12AB34")).toBe("#12ab34");
+    expect(sanitizeGlassColor("#abc")).toBe("#abc");
+    expect(sanitizeGlassColor("  #00ff88  ")).toBe("#00ff88");
+    expect(sanitizeGlassColor("123456; background-image: url(https://evil.example/x)")).toBe(
+      DEFAULT_PROMINENT_COLOR,
+    );
+    expect(sanitizeGlassColor("red")).toBe(DEFAULT_PROMINENT_COLOR);
+    expect(sanitizeGlassColor("#12345")).toBe(DEFAULT_PROMINENT_COLOR);
+    expect(sanitizeGlassColor("")).toBe(DEFAULT_PROMINENT_COLOR);
+    expect(sanitizeGlassColor(undefined)).toBe(DEFAULT_PROMINENT_COLOR);
+  });
+
+  it("restricts share URLs to https://glass.photo and falls back with encoded friendlyId", () => {
+    expect(sanitizeGlassShareUrl("https://glass.photo/stephen-park/abc", "abc")).toBe(
+      "https://glass.photo/stephen-park/abc",
+    );
+    expect(sanitizeGlassShareUrl("https://www.glass.photo/stephen-park/abc", "abc")).toBe(
+      "https://www.glass.photo/stephen-park/abc",
+    );
+    expect(sanitizeGlassShareUrl("javascript:alert(1)", "abc")).toBe(
+      "https://glass.photo/stephen-park/abc",
+    );
+    expect(sanitizeGlassShareUrl("data:text/html,<script>alert(1)</script>", "abc")).toBe(
+      "https://glass.photo/stephen-park/abc",
+    );
+    expect(sanitizeGlassShareUrl("http://glass.photo/stephen-park/abc", "abc")).toBe(
+      "https://glass.photo/stephen-park/abc",
+    );
+    expect(sanitizeGlassShareUrl("https://evil.example/stephen-park/abc", "abc")).toBe(
+      "https://glass.photo/stephen-park/abc",
+    );
+    expect(sanitizeGlassShareUrl("https://user:pass@glass.photo/stephen-park/abc", "abc")).toBe(
+      "https://glass.photo/stephen-park/abc",
+    );
+    expect(sanitizeGlassShareUrl(undefined, "a/b?c=1#d")).toBe(
+      "https://glass.photo/stephen-park/a%2Fb%3Fc%3D1%23d",
+    );
+  });
+
+  it("validates Glass image URLs and drops posts with malicious or invalid image/dimension fields", () => {
+    expect(sanitizeGlassImageUrl("https://cdn.glass.photo/abc/2048")).toBe(
+      "https://cdn.glass.photo/abc/2048",
+    );
+    expect(sanitizeGlassImageUrl("http://cdn.glass.photo/abc/2048")).toBeNull();
+    expect(sanitizeGlassImageUrl("https://evil.example/abc.jpg")).toBeNull();
+    expect(sanitizeGlassImageUrl("javascript:alert(1)")).toBeNull();
+
+    const posts: RawGlassPost[] = [
+      makePost("bad-img", {
+        image2048x2048: "https://evil.example/x.jpg",
+        image1656x0: undefined,
+        image828x0: undefined,
+      }),
+      makePost("bad-dims", { width: -100, height: 200 }),
+      makePost("sanitized", {
+        prominent_color: "000; position: fixed",
+        share_url: "javascript:alert(1)",
+        image2048x2048: "https://evil.example/x.jpg",
+        image1656x0: "https://cdn.glass.photo/sanitized/1656",
+      }),
+    ];
+
+    const result = selectGalleryPhotos(posts);
+    expect(result).toHaveLength(1);
+    expect(result[0]?.id).toBe("sanitized");
+    expect(result[0]?.prominentColor).toBe(DEFAULT_PROMINENT_COLOR);
+    expect(result[0]?.shareUrl).toBe("https://glass.photo/stephen-park/sanitized");
+    expect(result[0]?.imageUrl).toBe("https://cdn.glass.photo/sanitized/1656");
+  });
+});
+
+describe("Responsive photo width planning and lightbox source selection", () => {
+  it("plans capped thumbnail and lightbox widths for landscape, portrait, square, and small photos", () => {
+    const landscape = planPhotoWidths(6000, 4000);
+    expect(landscape.thumbWidths).toEqual([320, 640, 960]);
+    expect(landscape.lightboxWidths).toEqual([320, 640, 960, 1600]);
+    expect(landscape.defaultThumbWidth).toBe(640);
+    expect(landscape.fullWidth).toBe(1600);
+
+    const portrait = planPhotoWidths(4000, 6000);
+    expect(portrait.thumbWidths).toEqual([320, 640, 1067]);
+    expect(portrait.lightboxWidths).toEqual([320, 640, 1067]);
+    expect(portrait.defaultThumbWidth).toBe(640);
+    expect(portrait.fullWidth).toBe(1067);
+
+    const tall = planPhotoWidths(2250, 4000);
+    expect(tall.thumbWidths).toEqual([320, 640, 900]);
+    expect(tall.lightboxWidths).toEqual([320, 640, 900]);
+    expect(tall.fullWidth).toBe(900);
+
+    const small = planPhotoWidths(500, 500);
+    expect(small.thumbWidths).toEqual([320, 500]);
+    expect(small.lightboxWidths).toEqual([320, 500]);
+    expect(small.defaultThumbWidth).toBe(500);
+  });
+
+  it("selects viewport-sized lightbox sources without over-fetching full resolution", () => {
+    const portraitSources = [
+      { src: "/320.webp", width: 320 },
+      { src: "/640.webp", width: 640 },
+      { src: "/1067.webp", width: 1067 },
+    ];
+    const landscapeSources = [
+      { src: "/320.webp", width: 320 },
+      { src: "/640.webp", width: 640 },
+      { src: "/960.webp", width: 960 },
+      { src: "/1600.webp", width: 1600 },
+    ];
+
+    // 1x desktop (1440x900): portrait renders ~450px wide -> 640w, landscape ~1012px -> 960w
+    expect(
+      selectLightboxSource(portraitSources, getLightboxTargetWidth(1067, 1600, 1440, 900, 1))?.src,
+    ).toBe("/640.webp");
+    expect(
+      selectLightboxSource(landscapeSources, getLightboxTargetWidth(1600, 1067, 1440, 900, 1))?.src,
+    ).toBe("/960.webp");
+
+    // 2x Retina desktop (1440x900): portrait renders 900 device px -> 1067w, landscape -> 1600w
+    expect(
+      selectLightboxSource(portraitSources, getLightboxTargetWidth(1067, 1600, 1440, 900, 2))?.src,
+    ).toBe("/1067.webp");
+    expect(
+      selectLightboxSource(landscapeSources, getLightboxTargetWidth(1600, 1067, 1440, 900, 2))?.src,
+    ).toBe("/1600.webp");
+
+    // 2x/3x mobile (390x844, DPR capped at 2): renders 686 device px -> reuses 640w thumbnail
+    expect(
+      selectLightboxSource(portraitSources, getLightboxTargetWidth(1067, 1600, 390, 844, 3))?.src,
+    ).toBe("/640.webp");
+    expect(
+      selectLightboxSource(landscapeSources, getLightboxTargetWidth(1600, 1067, 390, 844, 2))?.src,
+    ).toBe("/640.webp");
   });
 });

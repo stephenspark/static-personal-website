@@ -20,15 +20,20 @@ export interface GlassPhoto {
   exif: GlassPhotoExif;
 }
 
+export interface PhotoSource {
+  src: string;
+  width: number;
+}
+
 export interface GalleryPhoto extends GlassPhoto {
   aspectRatio: number;
   defaultRowSpan: number;
   lens: string;
-  thumbSmallSrc: string;
   thumbSrc: string;
+  thumbSrcset: string;
   thumbWidth: number;
   thumbHeight: number;
-  fullSrc: string;
+  lightboxSources: PhotoSource[];
   fullWidth: number;
   fullHeight: number;
   cardMeta: string;
@@ -47,8 +52,7 @@ export interface LightboxPhoto {
   isPinned: boolean;
   title: string;
   alt: string;
-  thumbSrc: string;
-  fullSrc: string;
+  sources: PhotoSource[];
   width: number;
   height: number;
   prominentColor: string;
@@ -92,6 +96,139 @@ interface GlassNextData {
 }
 
 export const GLASS_PROFILE_URL = "https://glass.photo/stephen-park";
+export const DEFAULT_PROMINENT_COLOR = "#262626";
+
+const HEX_COLOR_PATTERN = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const ALLOWED_SHARE_HOSTS = new Set(["glass.photo", "www.glass.photo"]);
+const GLASS_MAX_SOURCE_EDGE = 2048;
+const LIGHTBOX_MAX_LONG_EDGE = 1600;
+const BASE_THUMB_WIDTHS = [320, 640, 960] as const;
+
+export function sanitizeGlassColor(value?: string): string {
+  if (typeof value !== "string") return DEFAULT_PROMINENT_COLOR;
+  const match = value.trim().match(HEX_COLOR_PATTERN);
+  return match?.[1] ? `#${match[1].toLowerCase()}` : DEFAULT_PROMINENT_COLOR;
+}
+
+export function sanitizeGlassShareUrl(shareUrl: string | undefined, friendlyId: string): string {
+  const safeFallback = `${GLASS_PROFILE_URL}/${encodeURIComponent(friendlyId.trim())}`;
+  if (typeof shareUrl !== "string") return safeFallback;
+  const trimmed = shareUrl.trim();
+  if (!trimmed) return safeFallback;
+
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol === "https:" &&
+      ALLOWED_SHARE_HOSTS.has(parsed.hostname.toLowerCase()) &&
+      !parsed.username &&
+      !parsed.password
+    ) {
+      return parsed.href;
+    }
+  } catch {
+    // Fall through to safe fallback
+  }
+
+  return safeFallback;
+}
+
+export function sanitizeGlassImageUrl(imageUrl?: string): string | null {
+  if (typeof imageUrl !== "string") return null;
+  const trimmed = imageUrl.trim();
+  if (!trimmed) return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      parsed.protocol === "https:" &&
+      (host === "cdn.glass.photo" || host.endsWith(".glass.photo")) &&
+      !parsed.username &&
+      !parsed.password
+    ) {
+      return parsed.href;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+}
+
+export interface PhotoWidthPlan {
+  thumbWidths: number[];
+  lightboxWidths: number[];
+  allWidths: number[];
+  defaultThumbWidth: number;
+  fullWidth: number;
+}
+
+export function planPhotoWidths(width: number, height: number): PhotoWidthPlan {
+  const aspectRatio = height / width;
+  const sourceLongEdge = Math.min(Math.max(width, height), GLASS_MAX_SOURCE_EDGE);
+  const sourceWidth =
+    width >= height ? sourceLongEdge : Math.max(1, Math.round(sourceLongEdge / aspectRatio));
+  const fullWidth = Math.min(
+    sourceWidth,
+    Math.max(1, Math.round(LIGHTBOX_MAX_LONG_EDGE / Math.max(1, aspectRatio))),
+  );
+
+  const thumbSet = new Set<number>();
+  for (const w of BASE_THUMB_WIDTHS) {
+    thumbSet.add(Math.min(w, fullWidth));
+  }
+  const thumbWidths = Array.from(thumbSet).sort((a, b) => a - b);
+  const maxThumb = thumbWidths[thumbWidths.length - 1] ?? fullWidth;
+
+  let lightboxWidths: number[];
+  if (fullWidth > Math.round(maxThumb * 1.15)) {
+    lightboxWidths = [...thumbWidths, fullWidth];
+  } else if (fullWidth > maxThumb) {
+    thumbWidths[thumbWidths.length - 1] = fullWidth;
+    lightboxWidths = [...thumbWidths];
+  } else {
+    lightboxWidths = [...thumbWidths];
+  }
+
+  const allWidths = Array.from(new Set([...thumbWidths, ...lightboxWidths])).sort((a, b) => a - b);
+  const defaultThumbWidth = thumbWidths.includes(640)
+    ? 640
+    : (thumbWidths[thumbWidths.length - 1] ?? fullWidth);
+
+  return {
+    thumbWidths,
+    lightboxWidths,
+    allWidths,
+    defaultThumbWidth,
+    fullWidth: lightboxWidths[lightboxWidths.length - 1] ?? fullWidth,
+  };
+}
+
+export function getLightboxTargetWidth(
+  photoWidth: number,
+  photoHeight: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  devicePixelRatio = 1,
+): number {
+  const dpr = Math.min(Math.max(Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1, 1), 2);
+  const maxCssWidth = Math.min(viewportWidth * 0.88, 1088);
+  const maxCssHeight = viewportHeight * 0.75;
+  const aspectRatio = photoHeight / photoWidth;
+  const renderedCssWidth = Math.min(maxCssWidth, maxCssHeight / aspectRatio);
+  return Math.max(1, Math.ceil(renderedCssWidth * dpr));
+}
+
+export function selectLightboxSource(
+  sources: readonly PhotoSource[],
+  targetWidth: number,
+): PhotoSource | null {
+  if (sources.length === 0) return null;
+  const ordered = [...sources].sort((a, b) => a.width - b.width);
+  const threshold = targetWidth * 0.92;
+  return ordered.find((source) => source.width >= threshold) ?? ordered[ordered.length - 1] ?? null;
+}
 
 function parseTimestamp(value?: string): number | null {
   if (!value) return null;
@@ -100,18 +237,31 @@ function parseTimestamp(value?: string): number | null {
 }
 
 function normalizePost(post: RawGlassPost): GlassPhoto | null {
-  const imageUrl = post.image2048x2048 || post.image1656x0 || post.image828x0;
-  if (!post.friendly_id || !imageUrl || !post.width || !post.height) {
+  const friendlyId = typeof post.friendly_id === "string" ? post.friendly_id.trim() : "";
+  const imageUrl =
+    sanitizeGlassImageUrl(post.image2048x2048) ??
+    sanitizeGlassImageUrl(post.image1656x0) ??
+    sanitizeGlassImageUrl(post.image828x0);
+  if (
+    !friendlyId ||
+    !imageUrl ||
+    typeof post.width !== "number" ||
+    !Number.isFinite(post.width) ||
+    post.width <= 0 ||
+    typeof post.height !== "number" ||
+    !Number.isFinite(post.height) ||
+    post.height <= 0
+  ) {
     return null;
   }
 
   return {
-    id: post.friendly_id,
+    id: friendlyId,
     description: (post.description ?? "").trim(),
-    shareUrl: post.share_url || `${GLASS_PROFILE_URL}/${post.friendly_id}`,
+    shareUrl: sanitizeGlassShareUrl(post.share_url, friendlyId),
     width: post.width,
     height: post.height,
-    prominentColor: post.prominent_color ? `#${post.prominent_color.replace(/^#/, "")}` : "#262626",
+    prominentColor: sanitizeGlassColor(post.prominent_color),
     imageUrl,
     isPinned: Boolean(post.is_pinned),
     exif: {

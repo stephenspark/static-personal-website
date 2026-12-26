@@ -11,6 +11,7 @@ import {
   formatTakenDate,
   getGlassPhotos,
   GLASS_PROFILE_URL,
+  planPhotoWidths,
   type GalleryPhoto,
   type GlassPhoto,
   type LensFilter,
@@ -25,36 +26,44 @@ const THUMB_SIZES =
 
 async function optimizePhoto(photo: GlassPhoto): Promise<GalleryPhoto> {
   const aspectRatio = photo.height / photo.width;
-  const thumbSmallWidth = 480;
-  const thumbSmallHeight = Math.round(thumbSmallWidth * aspectRatio);
-  const thumbWidth = 900;
-  const thumbHeight = Math.round(thumbWidth * aspectRatio);
-  const fullWidth = 1800;
-  const fullHeight = Math.round(fullWidth * aspectRatio);
+  const widthPlan = planPhotoWidths(photo.width, photo.height);
 
-  const [thumbSmall, thumb, full] = await Promise.all([
-    getImage({
-      src: photo.imageUrl,
-      width: thumbSmallWidth,
-      height: thumbSmallHeight,
-      format: "webp",
-      quality: 80,
+  const generated = await Promise.all(
+    widthPlan.allWidths.map(async (targetWidth) => {
+      const targetHeight = Math.max(1, Math.round(targetWidth * aspectRatio));
+      const quality = targetWidth >= 1200 ? 84 : targetWidth <= 360 ? 78 : 80;
+      const result = await getImage({
+        src: photo.imageUrl,
+        width: targetWidth,
+        height: targetHeight,
+        format: "webp",
+        quality,
+      });
+      return [targetWidth, result.src] as const;
     }),
-    getImage({
-      src: photo.imageUrl,
-      width: thumbWidth,
-      height: thumbHeight,
-      format: "webp",
-      quality: 80,
-    }),
-    getImage({
-      src: photo.imageUrl,
-      width: fullWidth,
-      height: fullHeight,
-      format: "webp",
-      quality: 84,
-    }),
-  ]);
+  );
+
+  const srcByWidth = new Map<number, string>(generated);
+  const thumbWidth = widthPlan.defaultThumbWidth;
+  const thumbHeight = Math.max(1, Math.round(thumbWidth * aspectRatio));
+  const thumbSrc = srcByWidth.get(thumbWidth) ?? generated[0]?.[1] ?? "";
+  const thumbSrcset = widthPlan.thumbWidths
+    .map((w) => {
+      const src = srcByWidth.get(w);
+      return src ? `${src} ${w}w` : null;
+    })
+    .filter((entry): entry is string => entry !== null)
+    .join(", ");
+
+  const lightboxSources = widthPlan.lightboxWidths
+    .map((w) => {
+      const src = srcByWidth.get(w);
+      return src ? { src, width: w } : null;
+    })
+    .filter((entry): entry is { src: string; width: number } => entry !== null);
+
+  const fullWidth = widthPlan.fullWidth;
+  const fullHeight = Math.max(1, Math.round(fullWidth * aspectRatio));
 
   const shortLens = formatLensName(photo.exif.lens);
   const takenDate = formatTakenDate(photo.exif.dateTaken);
@@ -67,11 +76,11 @@ async function optimizePhoto(photo: GlassPhoto): Promise<GalleryPhoto> {
     aspectRatio,
     defaultRowSpan,
     lens: shortLens,
-    thumbSmallSrc: thumbSmall.src,
-    thumbSrc: thumb.src,
+    thumbSrc,
+    thumbSrcset,
     thumbWidth,
     thumbHeight,
-    fullSrc: full.src,
+    lightboxSources,
     fullWidth,
     fullHeight,
     cardMeta,
@@ -114,8 +123,7 @@ const lightboxPayload: LightboxPhoto[] = photos.map((p, index) => ({
   isPinned: p.isPinned,
   title: p.description || `Photo ${index + 1}`,
   alt: p.altText,
-  thumbSrc: p.thumbSrc,
-  fullSrc: p.fullSrc,
+  sources: p.lightboxSources,
   width: p.fullWidth,
   height: p.fullHeight,
   prominentColor: p.prominentColor,

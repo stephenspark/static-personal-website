@@ -45,7 +45,8 @@ const { photos, lensFilters, thumbSizes } = Astro.props;
 
 <section id="photo-gallery" aria-label="Photography gallery" class="photo-masonry">
   {photos.map((photo, index) => {
-    const isLcpCandidate = index < 3;
+    const isLcpCandidate = index === 0;
+    const isAboveFold = index < 3;
     return (
       <figure
         data-photo-lens={photo.lens}
@@ -61,14 +62,14 @@ const { photos, lensFilters, thumbSizes } = Astro.props;
         >
           <img
             src={photo.thumbSrc}
-            srcset={`${photo.thumbSmallSrc} 480w, ${photo.thumbSrc} 900w`}
+            srcset={photo.thumbSrcset}
             sizes={thumbSizes}
             alt={photo.altText}
             width={photo.thumbWidth}
             height={photo.thumbHeight}
-            loading={isLcpCandidate ? "eager" : "lazy"}
+            loading={isAboveFold ? "eager" : "lazy"}
             fetchpriority={isLcpCandidate ? "high" : undefined}
-            decoding={isLcpCandidate ? "sync" : "async"}
+            decoding={isLcpCandidate ? undefined : "async"}
             class="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.025]"
           />
 
