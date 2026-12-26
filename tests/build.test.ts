@@ -127,5 +127,27 @@ test("astro build exits with code 0 and emits verified per-route hashed CSP head
         sha256Source(content),
       );
     }
+
+    // Verify linked stylesheets never declare @layer utilities before @layer base (which would let Preflight override utilities)
+    const stylesheetHrefs = [
+      ...html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"[^>]*>/g),
+    ].map((m) => m[1] ?? "");
+    expect(stylesheetHrefs.length).toBeGreaterThan(0);
+    const combinedCss = stylesheetHrefs
+      .map((href) =>
+        readFileSync(resolve(process.cwd(), ".vercel/output/static", href.slice(1)), "utf-8"),
+      )
+      .join("\n");
+    const layerOrder: string[] = [];
+    for (const match of combinedCss.matchAll(/@layer\s+([^{;]+)/g)) {
+      for (const name of (match[1] ?? "").split(",")) {
+        const layer = name.trim();
+        if (layer && !layerOrder.includes(layer)) layerOrder.push(layer);
+      }
+    }
+    const baseIdx = layerOrder.indexOf("base");
+    const utilitiesIdx = layerOrder.indexOf("utilities");
+    expect(baseIdx, `Missing @layer base on ${route}`).toBeGreaterThanOrEqual(0);
+    expect(utilitiesIdx, `Missing @layer utilities on ${route}`).toBeGreaterThan(baseIdx);
   }
 }, 125000);

@@ -611,6 +611,8 @@ const searchId = `us-dot-map-search-${mapSlug}`;
         activeOverlay.setAttribute("pointer-events", "none");
         svg.appendChild(activeOverlay);
 
+        // Strip Plot's runtime <style> element so strict hashed style-src-elem CSP never blocks it
+        svg.querySelector("style")?.remove();
         mount.replaceChildren(svg);
         updateSvgSelection();
       };

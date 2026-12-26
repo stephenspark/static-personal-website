@@ -1,7 +1,13 @@
+@layer properties, theme, base, components, utilities;
 @import "tailwindcss/theme" reference;
 @import "tailwindcss/utilities" layer(utilities) source(none);
 @plugin "@tailwindcss/typography";
 @source inline("prose");
+
+/* Preserve whitespace in Observable Plot SVG text after stripping its runtime <style> for strict CSP */
+.journal-wide svg :is(text, tspan) {
+  white-space: pre;
+}
 
 /* Journal Markdown prose aligned with OKLCH themes & high-contrast mode */
 @layer utilities {
