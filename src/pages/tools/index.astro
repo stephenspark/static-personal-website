@@ -1,7 +1,7 @@
 ---
 import Icon from "../../components/Icon.astro";
 import Layout from "../../layouts/Layout.astro";
-import { TOOLS } from "../../lib/tools";
+import { TOOLS } from "../../tools/registry";
 ---
 
 <Layout
@@ -83,7 +83,7 @@ import { TOOLS } from "../../lib/tools";
   </main>
 
   <script>
-    import { clearAllToolStorage, getToolStorageSnapshot } from "../../lib/tool-storage";
+    import { clearAllToolStorage, getToolStorageSnapshot } from "../../tools/storage";
 
     const clearAllBtn = document.getElementById("clear-all-tools-btn") as HTMLButtonElement | null;
     const statusEl = document.getElementById("tools-storage-status");

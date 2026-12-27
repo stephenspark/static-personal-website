@@ -1,7 +1,7 @@
 ---
 import Icon from "../../components/Icon.astro";
 import Layout from "../../layouts/Layout.astro";
-import "../../styles/bill-splitter.css";
+import "../../tools/bill-splitter/styles.css";
 ---
 
 <Layout
@@ -759,7 +759,7 @@ Total: $0.00</pre>
   </main>
 
   <script>
-    import { initBillSplitter } from "../../lib/bill-splitter-controller";
+    import { initBillSplitter } from "../../tools/bill-splitter/controller";
 
     initBillSplitter();
   </script>

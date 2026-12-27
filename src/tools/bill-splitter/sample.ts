@@ -1,4 +1,4 @@
-import type { BillState, Person } from "./bill-splitter";
+import type { BillState, Person } from "./engine";
 
 export function createSampleBillState(): BillState {
   const people: Person[] = [

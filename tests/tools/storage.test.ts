@@ -6,7 +6,7 @@ import {
   getToolStorageSnapshot,
   TOOL_STORAGE_PREFIX,
   type ToolStorageEnvelope,
-} from "../src/lib/tool-storage";
+} from "../../src/tools/storage";
 
 class MemoryStorage implements Storage {
   private readonly map = new Map<string, string>();

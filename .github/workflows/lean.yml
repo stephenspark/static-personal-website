@@ -49,7 +49,7 @@ jobs:
           fi
 
           # Add any future formally verified source modules to this pattern.
-          PATTERN='^(proofs/|\.github/workflows/lean\.yml$|src/lib/bill-splitter\.ts$)'
+          PATTERN='^(proofs/|\.github/workflows/lean\.yml$|src/tools/bill-splitter/engine\.ts$)'
           MATCHED=$(echo "$CHANGED" | grep -E "$PATTERN" || true)
 
           if [ -n "$MATCHED" ]; then

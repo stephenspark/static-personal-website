@@ -1,5 +1,5 @@
 /-!
-# Formal Verification of Receipt Bill Splitter (`src/lib/bill-splitter.ts`)
+# Formal Verification of Receipt Bill Splitter (`src/tools/bill-splitter/engine.ts`)
 
 Machine-checked Lean 4 proofs (zero `sorry`, zero external dependencies) for the
 exact-integer Largest Remainder (Hamilton) cent allocation algorithm and full
@@ -19,7 +19,7 @@ Proved properties:
 
 namespace BillSplitter
 
-/-! ## Core Algorithm (1-to-1 with `allocateCents` in `src/lib/bill-splitter.ts`) -/
+/-! ## Core Algorithm (1-to-1 with `allocateCents` in `src/tools/bill-splitter/engine.ts`) -/
 
 /-- Pair each element with its 0-based index starting from `start`. -/
 def withIndices (start : Nat) : List Nat → List (Nat × Nat)

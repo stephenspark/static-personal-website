@@ -12,9 +12,9 @@ import {
   parsePercent,
   sanitizeBillState,
   type BillState,
-} from "../src/lib/bill-splitter";
-import { createSampleBillState } from "../src/lib/bill-splitter-sample";
-import { decodeBillFromHash, encodeBillToHash } from "../src/lib/bill-splitter-share";
+} from "../../src/tools/bill-splitter/engine";
+import { createSampleBillState } from "../../src/tools/bill-splitter/sample";
+import { decodeBillFromHash, encodeBillToHash } from "../../src/tools/bill-splitter/share";
 
 describe("currency and percent parsing & formatting", () => {
   test("parseCurrencyToCents parses valid amounts and rejects malformed inputs", () => {

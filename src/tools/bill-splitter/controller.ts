@@ -14,8 +14,8 @@ import {
   type RateMode,
   type SummaryDetailMode,
   type TipBasis,
-} from "./bill-splitter";
-import { createToolStore } from "./tool-storage";
+} from "./engine";
+import { createToolStore } from "../storage";
 
 const LEGACY_STORAGE_KEYS = ["stephenpark:bill-splitter:v1"] as const;
 const TIP_PRESETS = [0, 15, 18, 20, 22] as const;
@@ -1090,7 +1090,7 @@ export function initBillSplitter(): void {
 
   // Lazy-load the sample Din Tai Fung dataset only when requested
   loadSampleBtn?.addEventListener("click", () => {
-    void import("./bill-splitter-sample").then(({ createSampleBillState }) => {
+    void import("./sample").then(({ createSampleBillState }) => {
       if (state.people.length > 0 || state.items.length > 0 || state.title.trim().length > 0) {
         undoSnapshot = cloneState(state);
       }
@@ -1201,7 +1201,7 @@ export function initBillSplitter(): void {
 
   // Lazy-load URL hash serialization only when Copy link is clicked
   copyLinkBtn?.addEventListener("click", () => {
-    void import("./bill-splitter-share")
+    void import("./share")
       .then(({ encodeBillToHash }) => {
         const token = encodeBillToHash(state);
         const shareUrl = `${window.location.origin}${window.location.pathname}#s=${token}`;
@@ -1229,7 +1229,7 @@ export function initBillSplitter(): void {
     const hash = window.location.hash;
     if (!hash.startsWith("#s=")) return;
     const token = hash.slice(3);
-    void import("./bill-splitter-share").then(({ decodeBillFromHash }) => {
+    void import("./share").then(({ decodeBillFromHash }) => {
       const decoded = decodeBillFromHash(token);
       if (decoded) {
         state = decoded;

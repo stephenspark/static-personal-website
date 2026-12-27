@@ -1,4 +1,4 @@
-import { TOOLS, type ToolSlug } from "./tools";
+import { TOOLS, type ToolSlug } from "./registry";
 
 export const TOOL_STORAGE_PREFIX = "stephenpark:tool:";
 

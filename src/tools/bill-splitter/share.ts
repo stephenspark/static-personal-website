@@ -1,4 +1,4 @@
-import { sanitizeBillState, type BillState } from "./bill-splitter";
+import { sanitizeBillState, type BillState } from "./engine";
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = "";
