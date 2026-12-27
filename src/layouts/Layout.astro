@@ -26,6 +26,8 @@ const isHome = pathname === "/";
 const isPhotos = pathname === "/photos" || pathname === "/photos/";
 const isJournalIndex = pathname === "/journal" || pathname === "/journal/";
 const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
+const isToolsIndex = pathname === "/tools" || pathname === "/tools/";
+const isToolsSection = isToolsIndex || pathname.startsWith("/tools/");
 
 Astro.csp?.insertScriptHash(THEME_INIT_SCRIPT_HASH);
 ---
@@ -92,6 +94,18 @@ Astro.csp?.insertScriptHash(THEME_INIT_SCRIPT_HASH);
             ]}
           >
             Journal
+          </a>
+          <a
+            href="/tools"
+            aria-current={isToolsIndex ? "page" : undefined}
+            class:list={[
+              "rounded-lg px-3 py-1.5 text-sm transition-colors",
+              isToolsSection
+                ? "bg-base-content/8 font-medium text-base-content"
+                : "text-base-content/70 hover:bg-base-content/5 hover:text-base-content",
+            ]}
+          >
+            Tools
           </a>
         </nav>
 

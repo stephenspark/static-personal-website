@@ -1,0 +1,6 @@
+name = "proofs"
+version = "0.1.0"
+defaultTargets = ["BillSplitter"]
+
+[[lean_lib]]
+name = "BillSplitter"

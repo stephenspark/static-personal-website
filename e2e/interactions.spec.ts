@@ -142,6 +142,117 @@ test.describe("interactive behaviors", () => {
     );
   });
 
+  test("bill splitter adds people and items, calculates exact split, persists, and shares via hash", async ({
+    page,
+  }) => {
+    await page.goto("/tools/bill-splitter");
+    await waitForPageReady(page);
+
+    // Add people in a comma-separated batch
+    await page.locator("#person-name-input").fill("Alex, Sam");
+    await page.locator('#add-person-form button[type="submit"]').click();
+    await expect(page.locator("#people-count")).toHaveText("2");
+
+    // Add two receipt items
+    await page.locator("#item-name-input").fill("Ramen");
+    await page.locator("#item-price-input").fill("20.00");
+    await page.locator('#add-item-form button[type="submit"]').click();
+
+    await page.locator("#item-name-input").fill("Gyoza");
+    await page.locator("#item-price-input").fill("10.00");
+    await page.locator('#add-item-form button[type="submit"]').click();
+
+    await expect(page.locator("#items-count")).toHaveText("2");
+    await expect(page.locator("#unassigned-alert")).toBeVisible();
+
+    // Assign Ramen to Alex, split Gyoza among everyone
+    await page.getByRole("button", { name: "Alex — Ramen" }).click();
+    await page.getByRole("button", { name: "All — split Gyoza evenly" }).click();
+    await expect(page.locator("#unassigned-alert")).toBeHidden();
+
+    // Set tax to $3.00 and tip preset to 20% ($6.00) -> Grand Total $39.00
+    await page.locator("#tax-value-input").fill("3.00");
+    await page.locator('button[data-tip-preset="20"]').click();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$39.00");
+
+    // Verify localStorage persistence under shared versioned tool storage envelope
+    const storedEnvelope = await page.evaluate(() => {
+      const raw = localStorage.getItem("stephenpark:tool:bill-splitter");
+      return raw ? (JSON.parse(raw) as { schemaVersion?: number; updatedAt?: string }) : null;
+    });
+    expect(storedEnvelope?.schemaVersion).toBe(1);
+    expect(typeof storedEnvelope?.updatedAt).toBe("string");
+
+    await page.reload();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$39.00");
+    await expect(page.locator("#people-count")).toHaveText("2");
+
+    // Tools directory surfaces saved draft badge and supports clearing all tool drafts
+    await page.goto("/tools");
+    await expect(page.locator('[data-tool-saved-badge="bill-splitter"]')).toBeVisible();
+    await expect(page.locator("#clear-all-tools-btn")).toBeVisible();
+    await page.locator("#clear-all-tools-btn").click();
+    await expect(page.locator('[data-tool-saved-badge="bill-splitter"]')).toBeHidden();
+    await expect(page.locator("#clear-all-tools-btn")).toBeHidden();
+
+    // Return to bill splitter — cleared draft starts fresh
+    await page.goto("/tools/bill-splitter");
+    await expect(page.locator("#summary-grand-total")).toHaveText("$0.00");
+
+    // Header actions & save status updates must not shift the workspace vertically
+    const workspaceTopBefore = await page
+      .locator("#people-section-heading")
+      .evaluate((node) => node.getBoundingClientRect().top);
+
+    // Load sample receipt, verify itemized breakdown, and check accessibility on populated UI
+    await page.locator("#load-sample-btn").click();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$115.27");
+    await page.locator("#show-itemized-toggle").click();
+    await expectNoA11yViolations(page);
+    await captureVisual(page, "tools-bill-splitter-sample", { fullPage: true });
+
+    // Reset clears bill & storage and supports undo without shifting header height
+    await page.locator("#reset-bill-btn").click();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$0.00");
+    await expect(page.locator("#undo-action-btn")).toBeVisible();
+    const workspaceTopAfterReset = await page
+      .locator("#people-section-heading")
+      .evaluate((node) => node.getBoundingClientRect().top);
+    expect(workspaceTopAfterReset).toBe(workspaceTopBefore);
+    const afterReset = await page.evaluate(() =>
+      localStorage.getItem("stephenpark:tool:bill-splitter"),
+    );
+    expect(afterReset).toBeNull();
+    await page.locator("#undo-action-btn").click();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$115.27");
+
+    // Verify lazy-loaded URL hash hydration restores a shared receipt without touching storage
+    await page.locator("#reset-bill-btn").click();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$0.00");
+    const sampleToken = Buffer.from(
+      JSON.stringify({
+        title: "Shared Sushi",
+        people: [
+          { id: "p1", name: "Alex" },
+          { id: "p2", name: "Sam" },
+        ],
+        items: [{ id: "i1", name: "Omakase", priceCents: 10000, shares: { p1: 1, p2: 1 } }],
+        paidById: "p1",
+        taxMode: "amount",
+        taxValue: 1000,
+        tipMode: "percent",
+        tipValue: 20,
+        tipBasis: "subtotal",
+        feeCents: 0,
+        discountCents: 0,
+        extrasSplitMode: "proportional",
+      }),
+    ).toString("base64url");
+    await page.goto(`/tools/bill-splitter#s=${sampleToken}`);
+    await expect(page.locator("#shared-bill-banner")).toBeVisible();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$130.00");
+  });
+
   test("404 page links navigate back to home", async ({ page, diagnostics }) => {
     diagnostics.allow404 = true;
     const response = await page.goto("/missing-route-check");

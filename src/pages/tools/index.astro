@@ -1,0 +1,121 @@
+---
+import Icon from "../../components/Icon.astro";
+import Layout from "../../layouts/Layout.astro";
+import { TOOLS } from "../../tools/registry";
+---
+
+<Layout
+  title="Tools"
+  description="Small, client-side everyday utilities built by Stephen Park — starting with an itemized receipt bill splitter."
+>
+  <main class="mx-auto w-full max-w-5xl flex-1 px-6 py-12 sm:py-16">
+    <div class="animate-fade-up">
+      <div class="mb-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Tools</h1>
+          <p class="mt-1.5 text-sm text-base-content/70">
+            Small, client-side utilities I reach for day to day — no accounts, no servers,
+            everything runs in your browser
+          </p>
+        </div>
+
+        <button
+          id="clear-all-tools-btn"
+          type="button"
+          hidden
+          class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-lg border border-base-content/14 px-3 py-1.5 font-mono text-xs text-base-content/70 transition-colors hover:border-base-content/25 hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:self-auto"
+        >
+          <Icon name="trash" size={13} />
+          Clear saved drafts
+        </button>
+      </div>
+
+      <p id="tools-storage-status" role="status" aria-live="polite" class="sr-only"></p>
+
+      <ol class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {TOOLS.map((tool) => (
+          <li>
+            <a
+              href={`/tools/${tool.slug}`}
+              class="group flex h-full flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-6 transition-colors hover:border-base-content/20 hover:bg-base-200/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary/14 text-primary">
+                  <Icon name="receipt" size={18} />
+                </span>
+                <div class="flex items-center gap-2 font-mono text-xs">
+                  <span
+                    data-tool-saved-badge={tool.slug}
+                    hidden
+                    class="rounded-md bg-primary/14 px-2 py-0.5 text-[11px] font-medium text-primary"
+                  >
+                    Saved draft
+                  </span>
+                  <span class="text-base-content/65">{tool.category}</span>
+                </div>
+              </div>
+
+              <h2 class="mt-4 flex items-center gap-1.5 text-lg font-semibold tracking-tight text-base-content transition-colors group-hover:text-primary">
+                <span style={`view-transition-name: tool-title-${tool.slug}`} class="inline-block">
+                  {tool.title}
+                </span>
+                <Icon
+                  name="arrow-right"
+                  size={14}
+                  class="shrink-0 -translate-x-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-75"
+                />
+              </h2>
+
+              <p class="mt-1.5 text-sm leading-relaxed text-base-content/70">{tool.summary}</p>
+
+              <div class="mt-5 flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[11px] text-base-content/70">
+                {tool.capabilities.map((cap) => (
+                  <span class="rounded-md border border-base-content/10 bg-base-100/70 px-2 py-0.5">
+                    {cap}
+                  </span>
+                ))}
+              </div>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </main>
+
+  <script>
+    import { clearAllToolStorage, getToolStorageSnapshot } from "../../tools/storage";
+
+    const clearAllBtn = document.getElementById("clear-all-tools-btn") as HTMLButtonElement | null;
+    const statusEl = document.getElementById("tools-storage-status");
+
+    const syncSavedBadges = (): void => {
+      const snapshot = getToolStorageSnapshot();
+      let anySaved = false;
+
+      for (const entry of snapshot) {
+        const badge = document.querySelector<HTMLElement>(
+          `[data-tool-saved-badge="${entry.slug}"]`,
+        );
+        if (badge) {
+          badge.hidden = !entry.hasData;
+        }
+        if (entry.hasData) anySaved = true;
+      }
+
+      if (clearAllBtn) {
+        clearAllBtn.hidden = !anySaved;
+      }
+    };
+
+    syncSavedBadges();
+
+    clearAllBtn?.addEventListener("click", () => {
+      if (clearAllToolStorage()) {
+        syncSavedBadges();
+        if (statusEl) statusEl.textContent = "Cleared saved drafts for all tools.";
+      }
+    });
+
+    window.addEventListener("storage", syncSavedBadges);
+  </script>
+</Layout>

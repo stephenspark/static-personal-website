@@ -34,3 +34,6 @@ playwright-report/
 test-results/
 screenshots/
 .lighthouseci/
+
+# lean 4 build artifacts
+proofs/.lake/

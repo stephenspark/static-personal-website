@@ -71,6 +71,11 @@ test("astro build exits with code 0 and emits verified per-route hashed CSP head
       route: "/journal/indoor-bouldering-by-the-numbers",
       htmlPath: ".vercel/output/static/journal/indoor-bouldering-by-the-numbers/index.html",
     },
+    { route: "/tools", htmlPath: ".vercel/output/static/tools/index.html" },
+    {
+      route: "/tools/bill-splitter",
+      htmlPath: ".vercel/output/static/tools/bill-splitter/index.html",
+    },
     { route: "/404", htmlPath: ".vercel/output/static/404.html" },
   ];
 

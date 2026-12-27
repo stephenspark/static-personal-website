@@ -29,6 +29,8 @@ module.exports = {
         "http://127.0.0.1:4323/photos",
         "http://127.0.0.1:4323/journal",
         "http://127.0.0.1:4323/journal/indoor-bouldering-by-the-numbers",
+        "http://127.0.0.1:4323/tools",
+        "http://127.0.0.1:4323/tools/bill-splitter",
       ],
       settings: {
         chromeFlags: "--headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu",
