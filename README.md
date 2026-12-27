@@ -26,6 +26,7 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 | `pnpm install`         | Install dependencies                                                 |
 | `pnpm dev`             | Start local dev server at `localhost:4321`                           |
 | `pnpm check`           | Run `astro sync` and `tsrs` (Rust TypeScript 7.1) type-check         |
+| `pnpm run audit`       | Check dependencies for high or critical security advisories          |
 | `pnpm knip`            | Check for unused files, exports, and dependencies                    |
 | `pnpm lint`            | Run type-aware Oxlint checks (backed by `tsrs`)                      |
 | `pnpm lint:fix`        | Auto-fix Oxlint issues                                               |
@@ -44,7 +45,7 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 ## Project Structure
 
 ```
-.github/               # CI (lint, coverage, cross-browser E2E, Lighthouse), bundle size, Argos, Lean 4, CodeQL, Glass rebuild
+.github/               # CI (audit, lint, coverage, cross-browser E2E, Lighthouse), scheduled audit, Dependabot, bundle size, Argos, Lean 4, CodeQL, Glass rebuild
 e2e/                   # Local static server, Playwright/Axe/Argos specs, and deterministic fixtures
 patches/               # pnpm patches for third-party packages
 proofs/                # Lean 4 formal verification proofs for bill splitter math

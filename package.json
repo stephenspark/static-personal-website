@@ -8,6 +8,7 @@
     "build": "astro sync && tsrs --noEmit --runExternalCode && astro build",
     "build:e2e": "astro sync && tsrs --noEmit --runExternalCode && GLASS_FIXTURE=1 astro build",
     "check": "astro sync && tsrs --noEmit --runExternalCode",
+    "audit": "pnpm audit --audit-level=high",
     "knip": "knip",
     "lint": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --deny-warnings",
     "lint:fix": "TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --fix",
