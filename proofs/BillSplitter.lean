@@ -58,6 +58,13 @@ def allocateCents (total : Nat) (ws : List Nat) : List Nat :=
 
 /-! ## List & Sorting Lemmas -/
 
+private theorem sum_map_eq_zero {α : Type} {xs : List α} {f : α → Nat}
+    (h : ∀ x ∈ xs, f x = 0) : (xs.map f).sum = 0 := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp [h x (List.mem_cons_self _ _), ih (fun y hy => h y (List.mem_cons_of_mem _ hy))]
+
 private theorem withIndices_length (start : Nat) (ws : List Nat) :
     (withIndices start ws).length = ws.length := by
   induction ws generalizing start with
@@ -75,6 +82,7 @@ private theorem withIndices_getElem (start : Nat) (ws : List Nat) (i : Nat)
     | succ i =>
       simp only [withIndices, List.getElem_cons_succ]
       rw [ih (start + 1) i]
+      congr 1
       omega
 
 private theorem mem_withIndices_bounds {start : Nat} {ws : List Nat} {p : Nat × Nat}
@@ -126,7 +134,7 @@ private theorem insertBy_perm (le : α → α → Bool) (x : α) (xs : List α) 
     simp only [insertBy]
     split
     · exact List.Perm.refl _
-    · exact (List.Perm.cons y ih).trans (List.Perm.swap y x ys)
+    · exact (List.Perm.cons y ih).trans (List.Perm.swap x y ys)
 
 private theorem sortBy_perm (le : α → α → Bool) (xs : List α) :
     List.Perm (sortBy le xs) xs := by
@@ -232,24 +240,20 @@ private theorem sum_indicator_eq (start : Nat) (ws : List Nat) (a : Nat)
     (hlo : start ≤ a) (hhi : a < start + ws.length) :
     ((withIndices start ws).map (fun p => if p.1 = a then 1 else 0)).sum = 1 := by
   induction ws generalizing start with
-  | nil => simp at hhi
+  | nil =>
+    simp only [List.length_nil] at hhi
+    omega
   | cons w ws ih =>
     simp only [withIndices, List.map_cons, List.sum_cons]
     by_cases h : start = a
     · subst h
       have hzero :
           ((withIndices (start + 1) ws).map (fun p => if p.1 = start then 1 else 0)).sum = 0 := by
-        have : ∀ p ∈ withIndices (start + 1) ws, (if p.1 = start then 1 else 0) = 0 := by
-          intro p hp
-          have ⟨hge, _⟩ := mem_withIndices_bounds hp
-          have hne : p.1 ≠ start := by omega
-          simp [hne]
-        clear ih hhi
-        induction withIndices (start + 1) ws with
-        | nil => simp
-        | cons q qs ihq =>
-          simp [this q (List.mem_cons_self _ _),
-            ihq (fun r hr => this r (List.mem_cons_of_mem _ hr))]
+        apply sum_map_eq_zero
+        intro p hp
+        have ⟨hge, _⟩ := mem_withIndices_bounds hp
+        have hne : p.1 ≠ start := by omega
+        simp [hne]
       simp [hzero]
     · simp only [h, ↓reduceIte, Nat.zero_add]
       exact ih (start + 1) (by omega) (by simp only [List.length_cons] at hhi; omega)
@@ -261,9 +265,7 @@ private theorem sum_indicators_nodup (start : Nat) (ws : List Nat) (winners : Li
       winners.length := by
   induction winners with
   | nil =>
-    have hzero : ∀ l : List (Nat × Nat), (l.map (fun _ => 0)).sum = 0 := by
-      intro l; induction l with | nil => rfl | cons _ _ ih => simp [ih]
-    simpa using hzero (withIndices start ws)
+    simpa using sum_map_eq_zero (xs := withIndices start ws) (f := fun _ => 0) (fun _ _ => rfl)
   | cons a rest ih =>
     simp only [List.nodup_cons] at hnodup
     have hsplit :
@@ -319,14 +321,16 @@ private theorem sum_rems_le_posCount (total W : Nat) (hW : W > 0) (ws : List Nat
   | nil => simp
   | cons w ws ih =>
     simp only [List.map_cons, List.sum_cons, List.countP_cons]
-    by_cases hw : w > 0
-    · have hmod : (total * w) % W < W := Nat.mod_lt _ hW
-      simp only [hw, decide_true, Nat.mul_add, Nat.mul_one]
-      omega
-    · have hw0 : w = 0 := by omega
+    cases h : decide (w > 0)
+    · have hw0 : w = 0 := by
+        have : ¬ (w > 0) := of_decide_eq_false h
+        omega
       subst hw0
-      simp only [Nat.mul_zero, Nat.zero_mod, Nat.zero_add, hw, decide_false, Nat.add_zero]
+      simp only [Nat.mul_zero, Nat.zero_mod, Nat.zero_add, Bool.false_eq_true, ↓reduceIte]
       exact ih
+    · have hmod : (total * w) % W < W := Nat.mod_lt _ hW
+      simp only [↓reduceIte, Nat.mul_add, Nat.mul_one]
+      omega
 
 /-- Every positive-weight bucket receives at most +1 penny: `leftover ≤ #positive_buckets`. -/
 theorem leftover_le_ranked_length (total : Nat) (ws : List Nat) (hW : ws.sum > 0) :
@@ -363,11 +367,16 @@ private theorem rankedEntries_rem_sum (total W : Nat) (ws : List Nat) :
     | nil => simp [withIndices]
     | cons w ws ih =>
       simp only [withIndices, List.filter_cons]
-      by_cases hw : w > 0
-      · simp [hw, ih (start + 1)]
-      · have hw0 : w = 0 := by omega
+      cases h : decide (w > 0)
+      · have hw0 : w = 0 := by
+          have : ¬ (w > 0) := of_decide_eq_false h
+          omega
         subst hw0
-        simp [ih (start + 1)]
+        simp only [Bool.false_eq_true, ↓reduceIte, List.map_cons, List.sum_cons, Nat.mul_zero,
+          Nat.zero_mod, Nat.zero_add]
+        exact ih (start + 1)
+      · simp only [↓reduceIte, List.map_cons, List.sum_cons]
+        rw [ih (start + 1)]
   exact helper 0 ws
 
 private theorem sum_snd_le_of_lt (W : Nat) (hW : W > 0) (xs : List (Nat × Nat))
@@ -381,26 +390,12 @@ private theorem sum_snd_le_of_lt (W : Nat) (hW : W > 0) (xs : List (Nat × Nat))
     simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.mul_add, Nat.mul_one]
     omega
 
-private theorem zero_rem_tail_sum {xs : List (Nat × Nat)}
-    (hpw : xs.Pairwise (fun a b => b.2 ≤ a.2))
-    (hhead : ∀ a ∈ xs.head?, a.2 = 0) :
-    (xs.map Prod.snd).sum = 0 := by
-  cases xs with
-  | nil => simp
-  | cons x xs =>
-    simp only [List.head?_cons, Option.mem_def, Option.some.injEq, forall_eq] at hhead
-    rw [List.pairwise_cons] at hpw
-    have hall : ∀ y ∈ xs, y.2 = 0 := by
-      intro y hy
-      have := hpw.1 y hy
-      omega
-    have hrest : (xs.map Prod.snd).sum = 0 := by
-      clear hpw hhead
-      induction xs with
-      | nil => simp
-      | cons y ys ih =>
-        simp [hall y (List.mem_cons_self _ _), ih (fun z hz => hall z (List.mem_cons_of_mem _ hz))]
-    simp [hhead, hrest]
+private theorem zero_rem_tail_sum {x : Nat × Nat} {xs : List (Nat × Nat)}
+    (hpw : (x :: xs).Pairwise (fun a b => b.2 ≤ a.2)) (hx : x.2 = 0) :
+    ((x :: xs).map Prod.snd).sum = 0 := by
+  rw [List.pairwise_cons] at hpw
+  simp only [List.map_cons, List.sum_cons, hx, Nat.zero_add]
+  exact sum_map_eq_zero (fun y hy => by have := hpw.1 y hy; omega)
 
 /-- If `(idx, 0)` appeared among the top `leftover` winners, the total remainder sum
     would be strictly less than `W * leftover`, contradicting `rems.sum = W * leftover`. -/
@@ -409,14 +404,13 @@ private theorem winner_has_pos_rem {total : Nat} {ws : List Nat} (hW : ws.sum > 
     (hp : p ∈ (sortBy remLe (rankedEntries total ws.sum ws)).take
       (total - (ws.map (fun w => (total * w) / ws.sum)).sum)) :
     p.2 > 0 := by
-  set W := ws.sum
-  set leftover := total - (ws.map (fun w => (total * w) / W)).sum
-  set sorted := sortBy remLe (rankedEntries total W ws)
+  let W := ws.sum
+  let leftover := total - (ws.map (fun w => (total * w) / W)).sum
+  let sorted := sortBy remLe (rankedEntries total W ws)
   by_contra hnotpos
   have hp0 : p.2 = 0 := by omega
   have hpw : sorted.Pairwise (fun a b => b.2 ≤ a.2) := sortBy_rem_pairwise _
   have hperm : List.Perm sorted (rankedEntries total W ws) := sortBy_perm _ _
-  -- Find the index of p inside `sorted.take leftover`
   obtain ⟨k, hk_lt, hk_eq⟩ := List.getElem_of_mem hp
   have hk_take_len : (sorted.take leftover).length ≤ leftover := List.length_take_le _ _
   have hk_left : k < leftover := Nat.lt_of_lt_of_le hk_lt hk_take_len
@@ -425,24 +419,20 @@ private theorem winner_has_pos_rem {total : Nat} {ws : List Nat} (hW : ws.sum > 
     exact Nat.lt_of_lt_of_le hk_lt this
   have hpk : sorted[k] = p := by
     simpa [List.getElem_take] using hk_eq
-  -- Split `sorted` at `k`: `sorted = sorted.take k ++ sorted.drop k`
   have hsplit : sorted = sorted.take k ++ sorted.drop k := (List.take_append_drop k sorted).symm
   have hsum_split :
       (sorted.map Prod.snd).sum =
         ((sorted.take k).map Prod.snd).sum + ((sorted.drop k).map Prod.snd).sum := by
     conv => lhs; rw [hsplit]
     simp [List.map_append, List.sum_append]
-  -- Every element in `sorted.drop k` has remainder 0 (head is `sorted[k] = p` with `p.2 = 0`)
-  have hdrop_pw : (sorted.drop k).Pairwise (fun a b => b.2 ≤ a.2) :=
-    hpw.sublist (List.drop_sublist k sorted)
-  have hdrop_head : ∀ a ∈ (sorted.drop k).head?, a.2 = 0 := by
-    intro a ha
-    rw [List.head?_drop, List.getElem?_eq_getElem hk_sorted] at ha
-    simp only [Option.mem_def, Option.some.injEq] at ha
-    rw [← ha, hpk, hp0]
-  have hdrop_zero : ((sorted.drop k).map Prod.snd).sum = 0 :=
-    zero_rem_tail_sum hdrop_pw hdrop_head
-  -- Every element in `sorted` came from `rankedEntries`, so its remainder is `< W`
+  have hdrop_eq : sorted.drop k = p :: sorted.drop (k + 1) := by
+    rw [List.drop_eq_getElem_cons hk_sorted, hpk]
+  have hdrop_pw : (p :: sorted.drop (k + 1)).Pairwise (fun a b => b.2 ≤ a.2) := by
+    rw [← hdrop_eq]
+    exact hpw.sublist (List.drop_sublist k sorted)
+  have hdrop_zero : ((sorted.drop k).map Prod.snd).sum = 0 := by
+    rw [hdrop_eq]
+    exact zero_rem_tail_sum hdrop_pw hp0
   have hall_lt : ∀ q ∈ sorted.take k, q.2 < W := by
     intro q hq
     have hq_sorted : q ∈ sorted := List.mem_of_mem_take hq
@@ -454,18 +444,16 @@ private theorem winner_has_pos_rem {total : Nat} {ws : List Nat} (hW : ws.sum > 
     have h1 := sum_snd_le_of_lt W hW (sorted.take k) hall_lt
     have hlen_k : (sorted.take k).length = k := List.length_take_of_le (Nat.le_of_lt hk_sorted)
     simpa [hlen_k] using h1
-  -- On the other hand, `(sorted.map Prod.snd).sum = W * leftover`
   have hsum_sorted : (sorted.map Prod.snd).sum = W * leftover := by
     have h1 : (sorted.map Prod.snd).sum = ((rankedEntries total W ws).map Prod.snd).sum :=
       perm_sum_eq (hperm.map Prod.snd)
     rw [h1, rankedEntries_rem_sum]
     have hid := sum_div_add_mod total W ws
     have hfl := sum_floors_le total ws hW
-    have : W * leftover = total * W - W * (ws.map (fun w => (total * w) / W)).sum := by
-      simp only [leftover]
+    have hmul_sub : W * leftover = total * W - W * (ws.map (fun w => (total * w) / W)).sum := by
+      dsimp only [leftover]
       rw [Nat.mul_sub_left_distrib, Nat.mul_comm W total]
     omega
-  -- Contradiction: `W * leftover = (sorted.map Prod.snd).sum ≤ (W - 1) * k < W * leftover`
   have hk_mul : (W - 1) * k ≤ W * k := Nat.mul_le_mul_right k (Nat.sub_le W 1)
   have hlt_mul : W * k < W * leftover := Nat.mul_lt_mul_of_pos_left hk_left hW
   omega
@@ -476,19 +464,22 @@ private theorem winner_has_pos_rem {total : Nat} {ws : List Nat} (hW : ws.sum > 
 theorem allocateCents_length (total : Nat) (ws : List Nat) :
     (allocateCents total ws).length = ws.length := by
   unfold allocateCents
+  dsimp only
   split <;> simp [withIndices_length]
 
 /-- Theorem 2 (Exact Penny Conservation): When weights sum to > 0, allocations sum to exact `total`. -/
 theorem allocateCents_sum (total : Nat) (ws : List Nat) (hW : ws.sum > 0) :
     (allocateCents total ws).sum = total := by
   unfold allocateCents
+  dsimp only
   have hne : (ws.sum == 0) = false := by simp; omega
   simp only [hne, Bool.false_eq_true, ↓reduceIte]
-  set W := ws.sum
-  set floors := ws.map (fun w => (total * w) / W)
-  set leftover := total - floors.sum
-  set ranked := sortBy remLe (rankedEntries total W ws)
-  set winners := (ranked.take leftover).map Prod.fst
+  let W := ws.sum
+  let floors := ws.map (fun w => (total * w) / W)
+  let leftover := total - floors.sum
+  let ranked := sortBy remLe (rankedEntries total W ws)
+  let winners := (ranked.take leftover).map Prod.fst
+  change ((withIndices 0 ws).map (fun p => (total * p.2) / W + (if p.1 ∈ winners then 1 else 0))).sum = total
   rw [sum_map_add, sum_map_withIndices_snd]
   have hperm : List.Perm ranked (rankedEntries total W ws) := sortBy_perm _ _
   have hnodup_ranked : (ranked.map Prod.fst).Nodup :=
@@ -521,6 +512,7 @@ theorem allocateCents_quota_floor (total : Nat) (ws : List Nat) (hW : ws.sum > 0
     (total * ws[i]) / ws.sum ≤
       (allocateCents total ws)[i]'(by rw [allocateCents_length]; exact hi) := by
   unfold allocateCents
+  dsimp only
   have hne : (ws.sum == 0) = false := by simp; omega
   simp only [hne, Bool.false_eq_true, ↓reduceIte, List.getElem_map]
   rw [withIndices_getElem]
@@ -533,18 +525,19 @@ theorem allocateCents_quota_ceil (total : Nat) (ws : List Nat) (hW : ws.sum > 0)
     (allocateCents total ws)[i]'(by rw [allocateCents_length]; exact hi) ≤
       (total * ws[i] + ws.sum - 1) / ws.sum := by
   unfold allocateCents
+  dsimp only
   have hne : (ws.sum == 0) = false := by simp; omega
   simp only [hne, Bool.false_eq_true, ↓reduceIte, List.getElem_map]
   rw [withIndices_getElem]
   simp only [Nat.zero_add]
-  set W := ws.sum
-  set w := ws[i]
-  set leftover := total - (ws.map (fun w => (total * w) / W)).sum
-  set ranked := sortBy remLe (rankedEntries total W ws)
-  set winners := (ranked.take leftover).map Prod.fst
+  let W := ws.sum
+  let w := ws[i]
+  let leftover := total - (ws.map (fun w => (total * w) / W)).sum
+  let ranked := sortBy remLe (rankedEntries total W ws)
+  let winners := (ranked.take leftover).map Prod.fst
+  change (total * w) / W + (if i ∈ winners then 1 else 0) ≤ (total * w + W - 1) / W
   by_cases hwin : i ∈ winners
   · simp only [hwin, ↓reduceIte]
-    -- Because `i ∈ winners`, its remainder `(total * w) % W` must be strictly positive
     simp only [winners, List.mem_map] at hwin
     rcases hwin with ⟨q, hq_take, hq_fst⟩
     have hq_pos : q.2 > 0 := winner_has_pos_rem hW hq_take
@@ -552,18 +545,18 @@ theorem allocateCents_quota_ceil (total : Nat) (ws : List Nat) (hW : ws.sum > 0)
     have hq_ranked : q ∈ rankedEntries total W ws := hperm.subset (List.mem_of_mem_take hq_take)
     simp only [rankedEntries, List.mem_map, List.mem_filter] at hq_ranked
     rcases hq_ranked with ⟨p, ⟨hp_mem, _⟩, rfl⟩
-    have ⟨hp_idx, hp_val⟩ := mem_withIndices_getElem hp_mem
-    have hpi : p.1 = i := hq_fst
+    have ⟨_, hp_val⟩ := mem_withIndices_getElem hp_mem
     have hpw : p.2 = w := by
-      have : p.1 - 0 = i := by omega
-      simpa [this] using hp_val
+      have hsub : p.1 - 0 = i := by
+        dsimp only at hq_fst
+        omega
+      simpa [hsub, w] using hp_val
     have hmod_pos : (total * w) % W > 0 := by simpa [hpw] using hq_pos
-    -- Since `(total * w) % W ≥ 1`, `total * w + W - 1 ≥ W * ((total * w) / W + 1)`
     have hdm : W * ((total * w) / W) + (total * w) % W = total * w := Nat.div_add_mod (total * w) W
-    have hge : W * ((total * w) / W + 1) ≤ total * w + W - 1 := by
-      rw [Nat.mul_add, Nat.mul_one]
+    have hge : ((total * w) / W + 1) * W ≤ total * w + W - 1 := by
+      rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm ((total * w) / W) W]
       omega
-    exact (Nat.le_div_iff_mul_le hW).mpr (by rw [Nat.mul_comm]; exact hge)
+    exact (Nat.le_div_iff_mul_le hW).mpr hge
   · simp only [hwin, ↓reduceIte, Nat.add_zero]
     exact Nat.div_le_div_right (by omega)
 
@@ -587,7 +580,7 @@ def addVec : List Nat → List Nat → List Nat
   | a :: as, b :: bs => (a + b) :: addVec as bs
   | _, _ => []
 
-private theorem addVec_length {xs ys : List Nat} (h : xs.length = ys.length) :
+private theorem addVec_length (xs ys : List Nat) (h : xs.length = ys.length) :
     (addVec xs ys).length = xs.length := by
   induction xs generalizing ys with
   | nil => cases ys <;> simp [addVec] at h ⊢
@@ -596,9 +589,9 @@ private theorem addVec_length {xs ys : List Nat} (h : xs.length = ys.length) :
     | nil => simp at h
     | cons y ys =>
       simp only [List.length_cons] at h
-      simp [addVec, ih (by omega)]
+      simp [addVec, ih ys (by omega)]
 
-private theorem addVec_sum {xs ys : List Nat} (h : xs.length = ys.length) :
+private theorem addVec_sum (xs ys : List Nat) (h : xs.length = ys.length) :
     (addVec xs ys).sum = xs.sum + ys.sum := by
   induction xs generalizing ys with
   | nil => cases ys <;> simp [addVec] at h ⊢
@@ -607,7 +600,7 @@ private theorem addVec_sum {xs ys : List Nat} (h : xs.length = ys.length) :
     | nil => simp at h
     | cons y ys =>
       simp only [List.length_cons] at h
-      simp only [addVec, List.sum_cons, ih (by omega)]
+      simp only [addVec, List.sum_cons, ih ys (by omega)]
       omega
 
 /-- Accumulate each person's item subtotals across a list of `(priceCents, shareWeights)` items. -/
@@ -626,7 +619,7 @@ theorem accumulateItems_length (n : Nat) (items : List (Nat × List Nat))
     have hrest : (accumulateItems n rest).length = n :=
       ih (fun x hx => hlen x (List.mem_cons_of_mem _ hx))
     simp only [accumulateItems]
-    rw [addVec_length (by rw [allocateCents_length, h1, hrest]), allocateCents_length, h1]
+    rw [addVec_length _ _ (by rw [allocateCents_length, h1, hrest]), allocateCents_length, h1]
 
 /-- Sum of all people's item subtotals equals the exact receipt subtotal when every item is assigned. -/
 theorem accumulateItems_sum (n : Nat) (items : List (Nat × List Nat))
@@ -645,7 +638,7 @@ theorem accumulateItems_sum (n : Nat) (items : List (Nat × List Nat))
     have hrest_len : (accumulateItems n rest).length = n :=
       accumulateItems_length n rest (fun x hx => hlen x (List.mem_cons_of_mem _ hx))
     simp only [accumulateItems, List.map_cons, List.sum_cons]
-    rw [addVec_sum (by rw [allocateCents_length, h1, hrest_len])]
+    rw [addVec_sum _ _ (by rw [allocateCents_length, h1, hrest_len])]
     rw [allocateCents_sum price shares hpos]
     rw [ih (fun x hx => hlen x (List.mem_cons_of_mem _ hx))
       (fun x hx => hassigned x (List.mem_cons_of_mem _ hx))]
@@ -661,12 +654,12 @@ theorem proportionalDiscount_le_items (discount : Nat) (personItems : List Nat)
   have hmul : discount * personItems[i] ≤ personItems.sum * personItems[i] :=
     Nat.mul_le_mul_right _ hdisc
   have hnum : discount * personItems[i] + personItems.sum - 1 <
-      personItems.sum * (personItems[i] + 1) := by
-    rw [Nat.mul_add, Nat.mul_one]
+      (personItems[i] + 1) * personItems.sum := by
+    rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm personItems[i] personItems.sum]
     omega
   have hdiv : (discount * personItems[i] + personItems.sum - 1) / personItems.sum <
       personItems[i] + 1 :=
-    (Nat.div_lt_iff_lt_mul hsub).mpr (by rw [Nat.mul_comm]; exact hnum)
+    (Nat.div_lt_iff_lt_mul hsub).mpr hnum
   omega
 
 /-- Elementwise subtraction of two equal-length cent vectors (safe when `ys[i] ≤ xs[i]`). -/
@@ -674,7 +667,7 @@ def subVec : List Nat → List Nat → List Nat
   | a :: as, b :: bs => (a - b) :: subVec as bs
   | _, _ => []
 
-private theorem subVec_length {xs ys : List Nat} (h : xs.length = ys.length) :
+private theorem subVec_length (xs ys : List Nat) (h : xs.length = ys.length) :
     (subVec xs ys).length = xs.length := by
   induction xs generalizing ys with
   | nil => cases ys <;> simp [subVec] at h ⊢
@@ -683,9 +676,24 @@ private theorem subVec_length {xs ys : List Nat} (h : xs.length = ys.length) :
     | nil => simp at h
     | cons y ys =>
       simp only [List.length_cons] at h
-      simp [subVec, ih (by omega)]
+      simp [subVec, ih ys (by omega)]
 
-private theorem subVec_sum {xs ys : List Nat} (hlen : xs.length = ys.length)
+private theorem sum_le_of_pointwise (xs ys : List Nat) (hlen : xs.length = ys.length)
+    (hle : ∀ (i : Nat) (hi : i < xs.length), ys[i]'(by omega) ≤ xs[i]) :
+    ys.sum ≤ xs.sum := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> simp at hlen ⊢
+  | cons a as ih =>
+    cases ys with
+    | nil => simp at hlen
+    | cons b bs =>
+      simp only [List.length_cons] at hlen
+      have hab : b ≤ a := hle 0 (by simp)
+      have htail := ih bs (by omega) (fun j hj => hle (j + 1) (Nat.succ_lt_succ hj))
+      simp only [List.sum_cons]
+      omega
+
+private theorem subVec_sum (xs ys : List Nat) (hlen : xs.length = ys.length)
     (hle : ∀ (i : Nat) (hi : i < xs.length), ys[i]'(by omega) ≤ xs[i]) :
     (subVec xs ys).sum = xs.sum - ys.sum := by
   induction xs generalizing ys with
@@ -699,21 +707,9 @@ private theorem subVec_sum {xs ys : List Nat} (hlen : xs.length = ys.length)
       have hrest_le : ∀ (i : Nat) (hi : i < xs.length), ys[i]'(by omega) ≤ xs[i] := by
         intro i hi
         exact hle (i + 1) (Nat.succ_lt_succ hi)
-      have hsum_le : ys.sum ≤ xs.sum := by
-        clear h0 ih hle
-        induction xs generalizing ys with
-        | nil => cases ys <;> simp at hlen ⊢
-        | cons a as iha =>
-          cases ys with
-          | nil => simp at hlen
-          | cons b bs =>
-            simp only [List.length_cons] at hlen
-            have hab : b ≤ a := hrest_le 0 (by simp)
-            have htail := iha (by omega) (fun j hj => hrest_le (j + 1) (Nat.succ_lt_succ hj))
-            simp only [List.sum_cons]
-            omega
+      have hsum_le : ys.sum ≤ xs.sum := sum_le_of_pointwise xs ys (by omega) hrest_le
       simp only [subVec, List.sum_cons]
-      rw [ih (by omega) hrest_le]
+      rw [ih ys (by omega) hrest_le]
       omega
 
 /-- Complete per-person total vector under proportional extras splitting. -/
@@ -738,28 +734,32 @@ theorem proportionalBill_conserves_total (n : Nat) (items : List (Nat × List Na
     (proportionalBillTotals n items discount tax tip fee).sum =
       ((items.map Prod.fst).sum - discount) + tax + tip + fee := by
   unfold proportionalBillTotals
-  set personItems := accumulateItems n items
+  dsimp only
+  let personItems := accumulateItems n items
   have hpi_len : personItems.length = n := accumulateItems_length n items hlen
   have hpi_sum : personItems.sum = (items.map Prod.fst).sum :=
     accumulateItems_sum n items hlen hassigned
   have hpi_pos : personItems.sum > 0 := by omega
   have hdisc_le : discount ≤ personItems.sum := by omega
-  set pDisc := allocateCents discount personItems
-  set pTax := allocateCents tax personItems
-  set pTip := allocateCents tip personItems
-  set pFee := allocateCents fee personItems
+  let pDisc := allocateCents discount personItems
+  let pTax := allocateCents tax personItems
+  let pTip := allocateCents tip personItems
+  let pFee := allocateCents fee personItems
   have hd_len : pDisc.length = n := by rw [allocateCents_length, hpi_len]
   have htx_len : pTax.length = n := by rw [allocateCents_length, hpi_len]
   have htp_len : pTip.length = n := by rw [allocateCents_length, hpi_len]
   have hf_len : pFee.length = n := by rw [allocateCents_length, hpi_len]
   have hsub_len : (subVec personItems pDisc).length = n := by
-    rw [subVec_length (by omega), hpi_len]
+    rw [subVec_length _ _ (by omega), hpi_len]
   have h1_len : (addVec (subVec personItems pDisc) pTax).length = n := by
-    rw [addVec_length (by omega), hsub_len]
+    rw [addVec_length _ _ (by omega), hsub_len]
   have h2_len : (addVec (addVec (subVec personItems pDisc) pTax) pTip).length = n := by
-    rw [addVec_length (by omega), h1_len]
-  rw [addVec_sum (by omega), addVec_sum (by omega), addVec_sum (by omega)]
-  rw [subVec_sum (by omega) (fun i hi => proportionalDiscount_le_items discount personItems hpi_pos hdisc_le i hi)]
+    rw [addVec_length _ _ (by omega), h1_len]
+  change (addVec (addVec (addVec (subVec personItems pDisc) pTax) pTip) pFee).sum =
+    ((items.map Prod.fst).sum - discount) + tax + tip + fee
+  rw [addVec_sum _ _ (by omega), addVec_sum _ _ (by omega), addVec_sum _ _ (by omega)]
+  rw [subVec_sum _ _ (by omega)
+    (fun i hi => proportionalDiscount_le_items discount personItems hpi_pos hdisc_le i hi)]
   rw [allocateCents_sum discount personItems hpi_pos]
   rw [allocateCents_sum tax personItems hpi_pos]
   rw [allocateCents_sum tip personItems hpi_pos]
