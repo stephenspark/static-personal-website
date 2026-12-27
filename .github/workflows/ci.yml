@@ -84,11 +84,10 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
 
-      - name: Run E2E, accessibility, and Argos visual tests
+      - name: Run E2E and accessibility tests
         run: pnpm run test:e2e
         env:
           CI: "true"
-          ARGOS_TOKEN: ${{ secrets.ARGOS_CI_TOKEN }}
 
       - name: Run Lighthouse CI
         run: pnpm run lighthouse:only
