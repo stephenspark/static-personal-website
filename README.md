@@ -13,6 +13,7 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 | Data Viz             | Observable Plot + `us-atlas` / `topojson-client`                        |
 | Analytics            | Vercel Analytics + Speed Insights                                       |
 | Testing & Audits     | Vitest + Playwright + `@axe-core/playwright` + Argos + Lighthouse CI    |
+| Formal Verification  | Lean 4 (bill splitter rounding & conservation proofs)                   |
 | Type-checking        | TypeScript 7.1 (`tsrs`) + `@astrojs/ts-content-mapper`                  |
 | Linting & Formatting | Oxlint (`tsrs` type-aware) + Oxfmt (`.astro` + Tailwind sorting) + Knip |
 | Package Manager      | pnpm 12.30.1                                                            |
@@ -41,9 +42,10 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 ## Project Structure
 
 ```
-.github/               # CI (lint, test, E2E, Lighthouse), CodeQL, and daily Glass rebuild workflows
+.github/               # CI (lint, test, E2E, Lighthouse), Argos, Lean 4, CodeQL, and Glass rebuild workflows
 e2e/                   # Local static server, Playwright/Axe/Argos specs, and deterministic fixtures
 patches/               # pnpm patches for third-party packages
+proofs/                # Lean 4 formal verification proofs for bill splitter math
 public/                # Static assets served verbatim (favicon)
 src/
 ├── components/        # Shared Astro UI, gallery, lightbox, and Observable Plot components
@@ -51,18 +53,9 @@ src/
 ├── data/              # Static datasets powering journal visualizations
 ├── fixtures/          # Deterministic local photo fixtures for E2E & Lighthouse builds
 ├── layouts/           # Root HTML layout (nav, theme/contrast toggles, metadata, analytics)
-├── lib/               # Build-time loaders and client/shared helpers (Glass, journal, weather, theme)
-├── pages/             # File-based routes (/, /photos, /journal, /404, /robots.txt)
-└── styles/            # Tailwind v4 OKLCH themes and route-scoped journal typography
+├── lib/               # Build-time loaders and site-wide helpers (Glass, journal, weather, theme)
+├── pages/             # File-based routes (/, /photos, /journal, /tools, /404, /robots.txt)
+├── styles/            # Tailwind v4 OKLCH themes and route-scoped journal typography
+└── tools/             # Client-side utilities (bill splitter, JWT, JSON, URL/Base64) & shared storage
 tests/                 # Vitest unit tests and end-to-end build/CSP verification
-.lighthouserc.cjs      # Lighthouse CI routes, budgets, and local server config
-.oxfmtrc.json          # Oxfmt config (.astro + Tailwind v4 class sorting)
-.oxlintrc.json         # Oxlint config (type-aware via tsrs + vitest/node overrides)
-astro.config.mjs       # Astro 7 config (Vercel staticHeaders, strict SHA-256 CSP, fonts, NAPI images)
-knip.json              # Knip dead-code and unused-dependency config
-playwright.config.ts   # Playwright & Argos CI configuration (desktop + mobile)
-pnpm-workspace.yaml    # pnpm shell emulator, security overrides, and patches
-tsconfig.json          # Strict Astro TypeScript config with @astrojs/ts-content-mapper
-vercel.json            # Baseline security headers (per-route CSP emitted by Astro)
-vitest.config.ts       # Vitest test runner configuration
 ```
