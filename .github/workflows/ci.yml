@@ -62,8 +62,48 @@ jobs:
           json-summary-path: ./coverage/coverage-summary.json
           json-final-path: ./coverage/coverage-final.json
 
-  e2e:
-    name: E2E, Accessibility, Visual & Lighthouse
+  build-e2e:
+    name: Build E2E Site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Astro image assets
+        uses: actions/cache@v6
+        with:
+          path: node_modules/.astro
+          key: ${{ runner.os }}-astro-assets-${{ hashFiles('astro.config.mjs', 'src/fixtures/**') }}
+          restore-keys: |
+            ${{ runner.os }}-astro-assets-
+
+      - name: Build E2E site
+        run: pnpm run build:e2e
+
+      - name: Upload E2E build artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-build
+          path: .vercel/output/
+          include-hidden-files: true
+          retention-days: 1
+
+  playwright-e2e:
+    name: Playwright E2E & Accessibility
+    needs: [build-e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -82,6 +122,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Download E2E build artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: e2e-build
+          path: .vercel/output
+
       - name: Get Playwright version
         id: playwright-version
         run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
@@ -93,14 +139,6 @@ jobs:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-all-${{ steps.playwright-version.outputs.version }}
 
-      - name: Cache Astro image assets
-        uses: actions/cache@v6
-        with:
-          path: node_modules/.astro
-          key: ${{ runner.os }}-astro-assets-${{ hashFiles('astro.config.mjs', 'src/fixtures/**') }}
-          restore-keys: |
-            ${{ runner.os }}-astro-assets-
-
       - name: Install Playwright browsers (Chromium, Firefox, WebKit)
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium firefox webkit
@@ -110,12 +148,9 @@ jobs:
         run: pnpm exec playwright install-deps chromium firefox webkit
 
       - name: Run E2E and accessibility tests
-        run: pnpm run test:e2e
+        run: pnpm run test:e2e:only
         env:
           CI: "true"
-
-      - name: Run Lighthouse CI
-        run: pnpm run lighthouse:only
 
       - name: Upload Playwright report on failure
         if: failure()
@@ -125,10 +160,79 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  lighthouse-ci:
+    name: Lighthouse CI
+    needs: [build-e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download E2E build artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: e2e-build
+          path: .vercel/output
+
+      - name: Get Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Install Playwright OS dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Run Lighthouse CI
+        run: pnpm run lighthouse:only
+
       - name: Upload Lighthouse CI reports on failure
         if: failure()
         uses: actions/upload-artifact@v6
         with:
           name: lighthouseci-report
           path: .lighthouseci/
+          include-hidden-files: true
           retention-days: 7
+
+  e2e:
+    name: E2E, Accessibility, Visual & Lighthouse
+    needs: [playwright-e2e, lighthouse-ci]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify E2E and Lighthouse results
+        env:
+          PLAYWRIGHT_RESULT: ${{ needs.playwright-e2e.result }}
+          LIGHTHOUSE_RESULT: ${{ needs.lighthouse-ci.result }}
+        run: |
+          echo "playwright-e2e: ${PLAYWRIGHT_RESULT}"
+          echo "lighthouse-ci: ${LIGHTHOUSE_RESULT}"
+          if [ "${PLAYWRIGHT_RESULT}" != "success" ] || [ "${LIGHTHOUSE_RESULT}" != "success" ]; then
+            echo "::error::Required E2E or Lighthouse check did not succeed."
+            exit 1
+          fi
