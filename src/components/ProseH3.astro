@@ -7,7 +7,7 @@ interface Props {
 const { id, class: className, ...rest } = Astro.props;
 ---
 
-<h3 id={id} class:list={["group scroll-mt-24", className]} {...rest}>
+<h3 id={id} class:list={["group scroll-mt-6", className]} {...rest}>
   <slot />
   {id && (
     <a

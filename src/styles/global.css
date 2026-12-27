@@ -17,6 +17,8 @@
 
 /* Neutral obsidian dark (amber accent) & warm alabaster paper light */
 :root {
+  --site-header-offset: calc(3.5rem + 1px + 1rem);
+  --table-header-offset: 2.5rem;
   color-scheme: light dark;
   background-color: var(--color-base-100);
   color: var(--color-base-content);
@@ -160,6 +162,7 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   accent-color: var(--color-primary);
+  scroll-padding-top: var(--site-header-offset);
 }
 
 ::selection {
