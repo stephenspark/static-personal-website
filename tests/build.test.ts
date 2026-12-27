@@ -77,12 +77,16 @@ test("astro build exits with code 0 and emits verified per-route hashed CSP head
       htmlPath: ".vercel/output/static/tools/bill-splitter/index.html",
     },
     {
+      route: "/tools/image-compressor",
+      htmlPath: ".vercel/output/static/tools/image-compressor/index.html",
+    },
+    {
       route: "/tools/jwt-decoder",
       htmlPath: ".vercel/output/static/tools/jwt-decoder/index.html",
     },
     {
-      route: "/tools/json-formatter",
-      htmlPath: ".vercel/output/static/tools/json-formatter/index.html",
+      route: "/tools/diff-checker",
+      htmlPath: ".vercel/output/static/tools/diff-checker/index.html",
     },
     {
       route: "/tools/url-decoder",

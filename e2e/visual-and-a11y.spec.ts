@@ -53,13 +53,18 @@ const ROUTES: readonly RouteCheck[] = [
     mobile: true,
   },
   {
+    slug: "tools-image-compressor",
+    path: "/tools/image-compressor",
+    mobile: true,
+  },
+  {
     slug: "tools-jwt-decoder",
     path: "/tools/jwt-decoder",
     mobile: true,
   },
   {
-    slug: "tools-json-formatter",
-    path: "/tools/json-formatter",
+    slug: "tools-diff-checker",
+    path: "/tools/diff-checker",
     mobile: true,
   },
   {

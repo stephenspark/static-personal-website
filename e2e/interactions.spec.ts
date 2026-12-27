@@ -253,23 +253,30 @@ test.describe("interactive behaviors", () => {
     await expect(page.locator("#summary-grand-total")).toHaveText("$130.00");
   });
 
-  test("tools directory filters by category without breaking saved-draft badges", async ({
+  test("tools directory filters by category and aligns card capability tags consistently", async ({
     page,
   }) => {
     await page.goto("/tools");
     await waitForPageReady(page);
 
     const visibleCards = page.locator("li[data-tool-category]:not([hidden])");
-    await expect(visibleCards).toHaveCount(4);
+    await expect(visibleCards).toHaveCount(5);
+
+    // Every pair of cards in the same desktop grid row must share the exact same bottom tag baseline
+    const tagBottoms = await page
+      .locator("li[data-tool-category] a > div:last-child")
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().bottom)));
+    expect(Math.abs((tagBottoms[0] ?? 0) - (tagBottoms[1] ?? 0))).toBeLessThanOrEqual(1);
+    expect(Math.abs((tagBottoms[2] ?? 0) - (tagBottoms[3] ?? 0))).toBeLessThanOrEqual(1);
 
     await page.locator('button[data-tool-category-filter="Developer"]').click();
     await expect(visibleCards).toHaveCount(3);
 
     await page.locator('button[data-tool-category-filter="Everyday"]').click();
-    await expect(visibleCards).toHaveCount(1);
+    await expect(visibleCards).toHaveCount(2);
 
     await page.locator('button[data-tool-category-filter="all"]').click();
-    await expect(visibleCards).toHaveCount(4);
+    await expect(visibleCards).toHaveCount(5);
   });
 
   test("jwt decoder decodes claims, verifies HS256 locally via Web Crypto, and never writes to localStorage", async ({
@@ -308,30 +315,56 @@ test.describe("interactive behaviors", () => {
     await expect(page.locator("#jwt-empty-state")).toBeVisible();
   });
 
-  test("json formatter formats, sorts keys, minifies, unescapes log strings, and stays in-memory", async ({
+  test("diff checker compares text and JSON with key sorting, unified view, and stays in-memory", async ({
     page,
   }) => {
-    await page.goto("/tools/json-formatter");
+    await page.goto("/tools/diff-checker");
     await waitForPageReady(page);
 
-    await page.locator("#json-load-sample").click();
-    await expect(page.locator("#json-output-code")).toBeVisible();
-    await expect(page.locator("#json-root-type")).toHaveText("Object (7 keys)");
+    await page.locator("#diff-load-sample").click();
+    await expect(page.locator("#diff-output-region")).toBeVisible();
+    const rawStats = (await page.locator("#diff-stats-badge").textContent()) ?? "";
 
-    await page.locator("#json-sort-keys").click();
-    await page.locator('button[data-json-indent="minify"]').click();
-    await expect(page.locator("#json-output-code")).toContainText('{"environment":"staging"');
+    // Enabling JSON format & sort collapses key-order noise
+    await page.locator("#diff-json-normalize").click();
+    await expect(page.locator("#diff-stats-badge")).not.toHaveText(rawStats);
+    await expect(page.locator("#diff-split-tbody")).toContainText("production");
 
-    // Paste double-escaped JSON string from logs and unwrap it
-    await page.locator('button[data-json-indent="2"]').click();
-    await page.locator("#json-input").fill('"{\\"event\\":\\"deploy\\",\\"ok\\":true}"');
-    await expect(page.locator("#json-unescape-btn")).toBeVisible();
-    await page.locator("#json-unescape-btn").click();
-    await expect(page.locator("#json-unescape-btn")).toBeHidden();
-    await expect(page.locator("#json-output-code")).toContainText('"event": "deploy"');
+    // Switch to Unified & Changes only view
+    await page.locator('button[data-diff-view="unified"]').click();
+    await page.locator("#diff-changes-only").click();
+    await expect(page.locator("#diff-unified-wrap")).toBeVisible();
+    await expect(page.locator("#diff-unified-tbody")).toContainText("fraudGuardV2");
+
+    const stored = await page.evaluate(() => localStorage.getItem("stephenpark:tool:diff-checker"));
+    expect(stored).toBeNull();
+
+    await expectNoA11yViolations(page);
+  });
+
+  test("image compressor loads sample image, resizes with presets, compresses locally, and stays in-memory", async ({
+    page,
+  }) => {
+    await page.goto("/tools/image-compressor");
+    await waitForPageReady(page);
+
+    await page.locator("#img-load-sample").click();
+    await expect(page.locator("#img-workspace")).toBeVisible();
+    await expect(page.locator("#img-orig-meta")).toContainText("1600 × 1067");
+    await expect(page.locator("#img-out-meta")).toContainText("WebP");
+    await expect(page.locator("#img-download-btn")).toHaveAttribute("href", /^blob:/);
+
+    // Apply Chat / Slack (1280px) preset -> resizes proportionally to 1280 × 854
+    await page.locator('button[data-img-preset="chat"]').click();
+    await expect(page.locator("#img-out-meta")).toContainText("1280 × 854");
+
+    // Switching to PNG switches quality readout to Lossless
+    await page.locator('button[data-img-format="image/png"]').click();
+    await expect(page.locator("#img-quality-readout")).toHaveText("Lossless");
+    await expect(page.locator("#img-out-meta")).toContainText("PNG");
 
     const stored = await page.evaluate(() =>
-      localStorage.getItem("stephenpark:tool:json-formatter"),
+      localStorage.getItem("stephenpark:tool:image-compressor"),
     );
     expect(stored).toBeNull();
 
