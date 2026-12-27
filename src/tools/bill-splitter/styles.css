@@ -1,4 +1,5 @@
 /* Bill Splitter scoped control primitives & feedback states */
+@import "../shared/copy.css";
 
 :root {
   --bd: oklch(72% 0.16 25);
@@ -183,30 +184,6 @@
 
 .bill-error-text {
   color: var(--bd);
-}
-
-.copy-btn .copy-icon-check,
-.copy-btn[data-copied] .copy-icon-default {
-  display: none;
-}
-
-.copy-btn[data-copied] .copy-icon-check {
-  display: inline-flex;
-}
-
-.copy-status-tip {
-  opacity: 0;
-  transition: opacity 0.18s ease;
-}
-
-.copy-status-tip[data-visible="true"] {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .copy-status-tip {
-    transition-duration: 0.05s;
-  }
 }
 
 .receipt-divider {

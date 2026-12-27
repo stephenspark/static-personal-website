@@ -1,4 +1,5 @@
 /* Shared scoped primitives for client-side developer utilities (JWT, JSON, URL/Base64) */
+@import "./copy.css";
 
 :root {
   --dev-b: color-mix(in oklab, var(--color-base-content) 14%, transparent);
@@ -162,32 +163,14 @@
   font-style: italic;
 }
 
-/* Copy button icon swap & accessible live status tip */
-.copy-btn .copy-icon-check,
-.copy-btn[data-copied] .copy-icon-default,
+/* Secret toggle icon swap */
 .secret-toggle-btn .secret-icon-hide,
 .secret-toggle-btn[aria-pressed="true"] .secret-icon-show {
   display: none;
 }
 
-.copy-btn[data-copied] .copy-icon-check,
 .secret-toggle-btn[aria-pressed="true"] .secret-icon-hide {
   display: inline-flex;
-}
-
-.copy-status-tip {
-  opacity: 0;
-  transition: opacity 0.18s ease;
-}
-
-.copy-status-tip[data-visible="true"] {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .copy-status-tip {
-    transition-duration: 0.05s;
-  }
 }
 
 /* Diff viewer & media tool primitives */
