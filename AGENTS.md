@@ -73,3 +73,14 @@ Fully static Astro 7 site deployed to Vercel (no SSR):
 - **View Transitions Never Block Clicks**: Never remove `:root { view-transition-name: none; }`, `::view-transition* { pointer-events: none; }`, or the `pagereveal`/`pageswap` `skipTransition()` handlers — without them, Chromium/Safari's root snapshot layer swallows rapid clicks on the navbar and page controls.
 - **Deterministic Visual Snapshots**: Keep `img.loading = "eager"`, `img.decoding = "sync"`, `await img.decode()`, and a double `requestAnimationFrame` flush in `e2e/fixtures.ts` (`waitForPageReady`) — waiting only on `img.complete` causes flaky `/photos` Argos diffs where async-decoded fixtures render as flat `prominentColor` boxes.
 - **Docs & Required Checks**: Keep `README.md`'s Project Structure tree directory-only (no root-level config file enumeration), and avoid unnecessary edits to Lean-coupled modules (`src/tools/bill-splitter/engine.ts`) unless intentionally updating verified math and `proofs/`.
+
+## Definition of Done
+
+Before committing, pushing, or opening/updating a PR (skip E2E/Lighthouse only for pure docs-only edits like `README.md`/`AGENTS.md`):
+
+1. **Static & dead-code checks**: Run `pnpm format`, `pnpm check`, `pnpm lint`, `pnpm knip`, and `pnpm format:check` with zero errors and zero warnings.
+2. **Unit, build & CSP verification**: Run `pnpm test` and confirm all unit tests plus the production `astro build` and per-route SHA-256 CSP checks pass. Add/update unit tests for new logic and `tests/build.test.ts` for any added or removed routes.
+3. **E2E, accessibility & real-CSP runtime check**: Run `pnpm test:e2e` (or `pnpm run build:e2e` + `pnpm test:e2e:only`) and confirm zero Playwright failures, zero `@axe-core/playwright` violations across dark/silk/desktop/mobile, and zero console/page/CSP errors. Add/update `e2e/visual-and-a11y.spec.ts` and `e2e/interactions.spec.ts` for new routes or interactive flows.
+4. **Lighthouse CI (for route, layout, styling, media, or script changes)**: Run `pnpm lighthouse:only` against the deterministic E2E build and confirm all routes in `.lighthouserc.cjs` meet budgets (update `.lighthouserc.cjs` when adding/removing routes).
+5. **Security & formal-proof checks**: Self-review diffs against CodeQL hygiene (no untrusted `innerHTML` or `URL.createObjectURL(file)` → DOM sinks, explicit input size/count limits). If any Lean-coupled file (`proofs/**` or `src/tools/bill-splitter/engine.ts`) changed, verify `lake build` + `CheckAxioms.lean` with zero `sorryAx`.
+6. **Clean PR metadata**: When opening a PR, verify the PR body rendered intact (on Windows, pass `--body-file` to `gh pr create`), and remind the user to apply the `run-argos` label when ready for visual snapshots.
