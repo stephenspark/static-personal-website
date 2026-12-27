@@ -89,6 +89,13 @@ for (const route of ROUTES) {
     const response = await page.goto(route.path);
     expect(response?.status()).toBe(route.expectedStatus ?? 200);
     expect(response?.headers()["content-security-policy"]).toBeTruthy();
+    const scrollPaddingTop = await page.evaluate(() =>
+      Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+    );
+    expect(
+      scrollPaddingTop,
+      `Expected html scroll-padding-top >= 72px on ${route.path}`,
+    ).toBeGreaterThanOrEqual(72);
     await route.afterLoad?.(page);
     await waitForPageReady(page);
     await expectNoA11yViolations(page);

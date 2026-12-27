@@ -455,3 +455,119 @@ test.describe("interactive behaviors", () => {
     await expect(page.getByRole("heading", { name: "Stephen Park" })).toBeVisible();
   });
 });
+
+test.describe("sticky scroll container focus visibility", () => {
+  test("reverse keyboard navigation keeps focused controls below the sticky site header", async ({
+    page,
+  }) => {
+    await page.goto("/journal/indoor-bouldering-by-the-numbers");
+    await waitForPageReady(page);
+
+    const htmlScrollPaddingTop = await page.evaluate(() =>
+      Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+    );
+    expect(htmlScrollPaddingTop).toBeGreaterThanOrEqual(72);
+
+    // Start from the footer at the bottom of the long article and Shift+Tab upward
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const footerLink = page.locator("footer a").last();
+    await footerLink.focus();
+
+    let checkedInMain = 0;
+    for (let step = 0; step < 60; step += 1) {
+      await page.keyboard.press("Shift+Tab");
+
+      const state = await page.evaluate(() => {
+        const active = document.activeElement as HTMLElement | null;
+        const header = document.querySelector<HTMLElement>("body > header");
+        const main = document.querySelector<HTMLElement>("main");
+        if (!active || !header || !main) {
+          return { done: true, inMain: false, top: 0, headerBottom: 0, label: "" };
+        }
+        if (header.contains(active)) {
+          return { done: true, inMain: false, top: 0, headerBottom: 0, label: "" };
+        }
+        if (!main.contains(active)) {
+          return { done: false, inMain: false, top: 0, headerBottom: 0, label: "" };
+        }
+        const rect = active.getBoundingClientRect();
+        const headerRect = header.getBoundingClientRect();
+        return {
+          done: false,
+          inMain: true,
+          top: rect.top,
+          headerBottom: headerRect.bottom,
+          label: `${active.tagName.toLowerCase()} "${(active.textContent ?? "").trim().slice(0, 40)}"`,
+        };
+      });
+
+      if (state.done) break;
+      if (!state.inMain) continue;
+
+      checkedInMain += 1;
+      expect(
+        state.top,
+        `Reverse-tabbed element ${state.label} was obscured by sticky header (top=${state.top}, headerBottom=${state.headerBottom})`,
+      ).toBeGreaterThanOrEqual(state.headerBottom);
+    }
+
+    expect(checkedInMain).toBeGreaterThan(0);
+  });
+
+  test("reverse keyboard navigation inside UsDotMap keeps focused row buttons below sticky thead", async ({
+    page,
+  }) => {
+    await page.goto("/journal/indoor-bouldering-by-the-numbers");
+    await waitForPageReady(page);
+
+    const mapFigure = page.locator("[data-us-dot-map]");
+    await mapFigure.scrollIntoViewIfNeeded();
+
+    const directory = mapFigure.locator("[data-map-directory]");
+    await directory.locator("summary").click();
+    await expect(directory).toHaveAttribute("open", "");
+    await expect(mapFigure.locator("[data-map-tbody] tr")).toHaveCount(526);
+
+    const scrollRegion = mapFigure.locator('div[role="region"]');
+    const regionScrollPaddingTop = await scrollRegion.evaluate((el) =>
+      Number.parseFloat(getComputedStyle(el).scrollPaddingTop),
+    );
+    expect(regionScrollPaddingTop).toBeGreaterThanOrEqual(40);
+
+    // Focus a row well below the initial fold and Shift+Tab upward through sticky <thead>
+    const startButton = mapFigure.locator('button[data-map-select="25"]');
+    await startButton.scrollIntoViewIfNeeded();
+    await startButton.focus();
+
+    let checkedRows = 0;
+    for (let step = 0; step < 20; step += 1) {
+      await page.keyboard.press("Shift+Tab");
+
+      const state = await page.evaluate(() => {
+        const active = document.activeElement as HTMLElement | null;
+        const thead = document.querySelector<HTMLElement>("[data-us-dot-map] thead");
+        if (!active || !thead || !active.matches("button[data-map-select]")) {
+          return { isRowButton: false, top: 0, theadBottom: 0, label: "" };
+        }
+        const rect = active.getBoundingClientRect();
+        const theadRect = thead.getBoundingClientRect();
+        return {
+          isRowButton: true,
+          top: rect.top,
+          theadBottom: theadRect.bottom,
+          label: `${active.dataset.mapSelect ?? ""} "${(active.textContent ?? "").trim()}"`,
+        };
+      });
+
+      if (!state.isRowButton) break;
+
+      checkedRows += 1;
+      expect(
+        state.top,
+        `Reverse-tabbed UsDotMap row button ${state.label} was obscured by sticky thead (top=${state.top}, theadBottom=${state.theadBottom})`,
+      ).toBeGreaterThanOrEqual(state.theadBottom);
+    }
+
+    expect(checkedRows).toBeGreaterThanOrEqual(15);
+  });
+});
