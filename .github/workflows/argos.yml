@@ -40,12 +40,24 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Get Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright Chromium
         id: playwright-cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}
+
+      - name: Cache Astro image assets
+        uses: actions/cache@v6
+        with:
+          path: node_modules/.astro
+          key: ${{ runner.os }}-astro-assets-${{ hashFiles('astro.config.mjs', 'src/fixtures/**') }}
+          restore-keys: |
+            ${{ runner.os }}-astro-assets-
 
       - name: Install Playwright Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
@@ -56,7 +68,7 @@ jobs:
         run: pnpm exec playwright install-deps chromium
 
       - name: Run Playwright visual tests and upload to Argos
-        run: pnpm run test:e2e
+        run: pnpm run build:e2e && pnpm exec playwright test --project=desktop --project=mobile
         env:
           CI: "true"
           ARGOS_TOKEN: ${{ secrets.ARGOS_CI_TOKEN }}

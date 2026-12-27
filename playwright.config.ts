@@ -6,12 +6,16 @@ const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
 const isCI = Boolean(process.env.CI);
 const uploadToArgos = Boolean(isCI && process.env.ARGOS_TOKEN);
 
+const CHROMIUM_LAUNCH_OPTIONS = {
+  args: ["--disable-lcd-text", "--font-render-hinting=none"],
+};
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
-  workers: isCI ? 2 : undefined,
+  workers: isCI ? 4 : undefined,
   reporter: [
     isCI ? ["dot"] : ["list"],
     ["html", { open: "never" }],
@@ -27,9 +31,6 @@ export default defineConfig({
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     reducedMotion: "reduce",
-    launchOptions: {
-      args: ["--disable-lcd-text", "--font-render-hinting=none"],
-    },
   },
   projects: [
     {
@@ -38,6 +39,7 @@ export default defineConfig({
         browserName: "chromium",
         viewport: { width: 1440, height: 900 },
         deviceScaleFactor: 1,
+        launchOptions: CHROMIUM_LAUNCH_OPTIONS,
       },
     },
     {
@@ -48,6 +50,23 @@ export default defineConfig({
         deviceScaleFactor: 2,
         isMobile: true,
         hasTouch: true,
+        launchOptions: CHROMIUM_LAUNCH_OPTIONS,
+      },
+    },
+    {
+      name: "firefox",
+      testMatch: /interactions\.spec\.ts/,
+      use: {
+        browserName: "firefox",
+        viewport: { width: 1440, height: 900 },
+      },
+    },
+    {
+      name: "webkit",
+      testMatch: /interactions\.spec\.ts/,
+      use: {
+        browserName: "webkit",
+        viewport: { width: 1440, height: 900 },
       },
     },
   ],
