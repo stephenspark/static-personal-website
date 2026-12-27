@@ -73,6 +73,8 @@ const variants = [
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox={`0 0 ${model.width} ${model.height}`}
+        data-plot-top={model.plotTop}
+        data-plot-bottom={model.plotBottom}
         class={className}
         font-size="10.5"
         fill="currentColor"
@@ -145,11 +147,10 @@ const variants = [
         )}
         <g fill="var(--color-base-100)" stroke="var(--color-primary)" stroke-width="2.2">
           {model.points.map((pt) => (
-            <circle cx={pt.cx} cy={pt.cy} r="4">
-              <title>{pt.tooltip}</title>
-            </circle>
+            <circle cx={pt.cx} cy={pt.cy} r="4" data-pt-t={pt.title} data-pt-n={pt.note} />
           ))}
         </g>
+        <g data-tip-layer pointer-events="none"></g>
       </svg>
     ))}
   </div>
@@ -176,3 +177,9 @@ const variants = [
     </table>
   </div>
 </ChartFigure>
+
+<script>
+  import { initStaticChartTooltips } from "../lib/chart-tooltips";
+
+  initStaticChartTooltips();
+</script>

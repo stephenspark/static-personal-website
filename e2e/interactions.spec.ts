@@ -98,6 +98,29 @@ test.describe("interactive behaviors", () => {
     await page.goto("/journal/indoor-bouldering-by-the-numbers");
     await waitForPageReady(page);
 
+    // Interactive pointer tooltips work on static LineChart and BarChart SVGs
+    const lineSvg = page.locator("[data-line-chart] svg:visible").first();
+    await lineSvg.scrollIntoViewIfNeeded();
+    const lineBox = await lineSvg.boundingBox();
+    expect(lineBox).not.toBeNull();
+    if (lineBox) {
+      await page.mouse.move(lineBox.x + lineBox.width * 0.5, lineBox.y + lineBox.height * 0.5);
+      await expect(lineSvg.locator("[data-tip-layer] text")).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(lineSvg.locator("[data-tip-layer] text")).toHaveCount(0);
+    }
+
+    const barSvg = page.locator("[data-bar-chart] svg:visible").first();
+    await barSvg.scrollIntoViewIfNeeded();
+    const barBox = await barSvg.boundingBox();
+    expect(barBox).not.toBeNull();
+    if (barBox) {
+      await page.mouse.move(barBox.x + barBox.width * 0.5, barBox.y + barBox.height * 0.5);
+      await expect(barSvg.locator("[data-tip-layer] text")).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(barSvg.locator("[data-tip-layer] text")).toHaveCount(0);
+    }
+
     const mapFigure = page.locator("[data-us-dot-map]");
     await mapFigure.scrollIntoViewIfNeeded();
 

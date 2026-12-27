@@ -71,6 +71,7 @@ const mobile = buildMobileBarChartModel({
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox={`0 0 ${desktop.width} ${desktop.height}`}
+      data-bar-svg
       class="hidden sm:block"
       font-size="11"
       fill="currentColor"
@@ -123,10 +124,18 @@ const mobile = buildMobileBarChartModel({
       {desktop.rows.map((row) => {
         const isPrimary = !desktop.hasHighlights || row.highlight;
         const fillOpacity = !desktop.hasHighlights ? ".8" : row.highlight ? ".85" : ".25";
-        const titleText = `${row.labelLines.join(" ")}: ${row.valueLabel}${row.note ? ` — ${row.note}` : ""}`;
+        const titleText = `${row.labelLines.join(" ")}: ${row.valueLabel}`;
         return (
-          <g>
-            <title>{titleText}</title>
+          <g
+            data-bar-t={titleText}
+            data-bar-n={row.note ?? ""}
+            data-bar-x={Math.round(desktop.plotLeft + row.barWidth)}
+            data-bar-y={row.midY}
+            data-bar-left={desktop.plotLeft}
+            data-bar-top={row.y}
+            data-bar-w={row.barWidth}
+            data-bar-h={row.barHeight}
+          >
             <text
               x={desktop.plotLeft - 10}
               y={row.labelLines.length > 1 ? row.midY - 6 : row.midY}
@@ -163,11 +172,13 @@ const mobile = buildMobileBarChartModel({
           </g>
         );
       })}
+      <g data-tip-layer pointer-events="none"></g>
     </svg>
 
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox={`0 0 ${mobile.width} ${mobile.height}`}
+      data-bar-svg
       class="block sm:hidden"
       font-size="11.5"
       fill="currentColor"
@@ -220,10 +231,18 @@ const mobile = buildMobileBarChartModel({
       {mobile.rows.map((row) => {
         const isPrimary = !mobile.hasHighlights || row.highlight;
         const fillOpacity = !mobile.hasHighlights ? ".8" : row.highlight ? ".85" : ".28";
-        const titleText = `${row.label}: ${row.valueLabel}${row.note ? ` — ${row.note}` : ""}`;
+        const titleText = `${row.label}: ${row.valueLabel}`;
         return (
-          <g>
-            <title>{titleText}</title>
+          <g
+            data-bar-t={titleText}
+            data-bar-n={row.note ?? ""}
+            data-bar-x={Math.round(mobile.plotLeft + row.barWidth)}
+            data-bar-y={row.barY + row.barHeight / 2}
+            data-bar-left={mobile.plotLeft}
+            data-bar-top={row.barY}
+            data-bar-w={row.barWidth}
+            data-bar-h={row.barHeight}
+          >
             <text x={mobile.plotLeft} y={row.labelY} fill-opacity=".9">
               {row.label}
             </text>
@@ -256,6 +275,7 @@ const mobile = buildMobileBarChartModel({
           </g>
         );
       })}
+      <g data-tip-layer pointer-events="none"></g>
     </svg>
   </div>
 
@@ -281,3 +301,9 @@ const mobile = buildMobileBarChartModel({
     </table>
   </div>
 </ChartFigure>
+
+<script>
+  import { initStaticChartTooltips } from "../lib/chart-tooltips";
+
+  initStaticChartTooltips();
+</script>

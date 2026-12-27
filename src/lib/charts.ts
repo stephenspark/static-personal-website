@@ -117,6 +117,8 @@ export interface LineChartSvgModel {
     readonly y: number;
     readonly cx: number;
     readonly cy: number;
+    readonly title: string;
+    readonly note: string;
     readonly tooltip: string;
   }[];
   readonly markers: readonly {
@@ -520,12 +522,16 @@ export function buildLineChartModel(params: {
 
   const points = sorted.map((d) => {
     const suffix = valueUnit ? ` ${valueUnit}` : "";
-    const tooltip = `${d.x}: ${d.label ?? d.y}${suffix}${d.note ? ` — ${d.note}` : ""}`;
+    const title = `${d.x}: ${d.label ?? d.y}${suffix}`;
+    const note = d.note ?? "";
+    const tooltip = note ? `${title} — ${note}` : title;
     return {
       x: d.x,
       y: d.y,
       cx: round1(scaleX(d.x)),
       cy: round1(scaleY(d.y)),
+      title,
+      note,
       tooltip,
     };
   });
