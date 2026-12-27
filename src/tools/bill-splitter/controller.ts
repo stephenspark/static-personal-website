@@ -19,6 +19,8 @@ import { createToolStore } from "../storage";
 
 const LEGACY_STORAGE_KEYS = ["stephenpark:bill-splitter:v1"] as const;
 const TIP_PRESETS = [0, 15, 18, 20, 22] as const;
+const MAX_PEOPLE = 40;
+const MAX_ITEMS = 200;
 
 interface CommandEventLike extends Event {
   readonly command: string;
@@ -677,6 +679,15 @@ export function initBillSplitter(): void {
     }
 
     personNameInput.removeAttribute("aria-invalid");
+    if (state.people.length >= MAX_PEOPLE) {
+      personNameInput.setAttribute("aria-invalid", "true");
+      if (personErrorEl) {
+        personErrorEl.textContent = `Maximum of ${MAX_PEOPLE} people reached.`;
+        personErrorEl.hidden = false;
+      }
+      return;
+    }
+
     if (personErrorEl) {
       personErrorEl.textContent = "";
       personErrorEl.hidden = true;
@@ -684,7 +695,7 @@ export function initBillSplitter(): void {
 
     const added: string[] = [];
     for (const rawName of names) {
-      if (state.people.length >= 40) break;
+      if (state.people.length >= MAX_PEOPLE) break;
       const trimmed = rawName.slice(0, 60);
       state.people.push({ id: createId("p"), name: trimmed });
       added.push(trimmed);
@@ -726,6 +737,15 @@ export function initBillSplitter(): void {
       return;
     }
 
+    if (state.items.length >= MAX_ITEMS) {
+      itemNameInput.setAttribute("aria-invalid", "true");
+      if (itemErrorEl) {
+        itemErrorEl.textContent = `Maximum of ${MAX_ITEMS} receipt items reached.`;
+        itemErrorEl.hidden = false;
+      }
+      return;
+    }
+
     itemPriceInput.removeAttribute("aria-invalid");
     if (itemErrorEl) {
       itemErrorEl.textContent = "";
@@ -750,6 +770,13 @@ export function initBillSplitter(): void {
   };
 
   const duplicateItem = (itemId: string): void => {
+    if (state.items.length >= MAX_ITEMS) {
+      if (itemErrorEl) {
+        itemErrorEl.textContent = `Maximum of ${MAX_ITEMS} receipt items reached.`;
+        itemErrorEl.hidden = false;
+      }
+      return;
+    }
     const idx = state.items.findIndex((entry) => entry.id === itemId);
     const original = idx >= 0 ? state.items[idx] : undefined;
     if (!original) return;

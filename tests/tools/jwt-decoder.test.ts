@@ -4,11 +4,12 @@ import {
   decodeJwt,
   formatEpochTimestamp,
   formatRelativeDelta,
+  MAX_JWT_CHARS,
   normalizeJwtInput,
   SAMPLE_JWT,
   SAMPLE_JWT_SECRET,
 } from "../../src/tools/jwt-decoder/engine";
-import { verifyJwtSignature } from "../../src/tools/jwt-decoder/verify";
+import { MAX_VERIFY_KEY_CHARS, verifyJwtSignature } from "../../src/tools/jwt-decoder/verify";
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("base64url");
@@ -100,6 +101,10 @@ describe("jwt-decoder engine", () => {
       kind: "error",
       code: "segments",
     });
+    expect(decodeJwt("a".repeat(MAX_JWT_CHARS + 1))).toMatchObject({
+      kind: "error",
+      code: "limit",
+    });
     expect(base64UrlToBytes("a")).toBeNull();
   });
 
@@ -145,6 +150,13 @@ describe("jwt-decoder Web Crypto verification", () => {
       secretIsBase64: false,
     });
     expect(wrong.status).toBe("invalid");
+
+    const oversizedKey = await verifyJwtSignature(decoded, {
+      keyInput: "k".repeat(MAX_VERIFY_KEY_CHARS + 1),
+      secretIsBase64: false,
+    });
+    expect(oversizedKey.status).toBe("error");
+    expect(oversizedKey.message).toContain("32 KB");
   });
 
   test("rejects unsigned tokens and unsupported algorithms cleanly", async () => {

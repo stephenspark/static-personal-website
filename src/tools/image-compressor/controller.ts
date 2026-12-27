@@ -7,7 +7,10 @@ import {
   IMAGE_PRESETS,
   type OutputImageFormat,
   type ResizeMode,
+  validateImageDimensions,
+  validateImageFile,
 } from "./engine";
+import type { ImageWorkerRequest, ImageWorkerResponse } from "./worker";
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -15,36 +18,13 @@ function byId<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
-const ALLOWED_RASTER_TYPES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/gif",
-  "image/avif",
-  "image/bmp",
-]);
-
-interface LoadedImage {
+interface LoadedImageMeta {
   readonly name: string;
   readonly originalBytes: number;
   readonly width: number;
   readonly height: number;
-  readonly bitmap: ImageBitmap;
-}
-
-async function decodeImageFile(file: File): Promise<LoadedImage> {
-  if (typeof createImageBitmap !== "function") {
-    throw new Error("This browser does not support local image decoding (createImageBitmap).");
-  }
-
-  const bitmap = await createImageBitmap(file);
-  return {
-    name: file.name || "pasted-image.png",
-    originalBytes: file.size,
-    width: bitmap.width,
-    height: bitmap.height,
-    bitmap,
-  };
+  /** Set only on the main-thread fallback path when OffscreenCanvas worker is unavailable. */
+  readonly fallbackBitmap?: ImageBitmap;
 }
 
 function drawPreviewCanvas(canvas: HTMLCanvasElement, bitmap: ImageBitmap): void {
@@ -70,7 +50,6 @@ async function createSampleImageFile(): Promise<File> {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D context unavailable.");
 
-  // Sky gradient
   const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
   sky.addColorStop(0, "#1d2a44");
   sky.addColorStop(0.55, "#b35f42");
@@ -78,7 +57,6 @@ async function createSampleImageFile(): Promise<File> {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Sun glow
   const sun = ctx.createRadialGradient(1120, 460, 20, 1120, 460, 280);
   sun.addColorStop(0, "rgba(255, 244, 214, 0.95)");
   sun.addColorStop(0.45, "rgba(246, 179, 98, 0.45)");
@@ -86,7 +64,6 @@ async function createSampleImageFile(): Promise<File> {
   ctx.fillStyle = sun;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Distant ridges
   const drawRidge = (color: string, points: readonly [number, number][]): void => {
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -124,7 +101,6 @@ async function createSampleImageFile(): Promise<File> {
     [1600, 860],
   ]);
 
-  // Subtle geometric detail so PNG vs WebP/JPEG compression shows realistic savings
   ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
   ctx.lineWidth = 1;
   for (let y = 40; y < canvas.height; y += 24) {
@@ -187,10 +163,12 @@ export function initImageCompressor(): void {
   const outPreview = byId<HTMLImageElement>("img-out-preview");
   const outMeta = byId<HTMLElement>("img-out-meta");
   const savingsBadge = byId<HTMLElement>("img-savings-badge");
+  const workingBadge = byId<HTMLElement>("img-working-badge");
   const outputFilenameEl = byId<HTMLElement>("img-output-filename");
   const downloadBtn = byId<HTMLAnchorElement>("img-download-btn");
 
-  let loaded: LoadedImage | null = null;
+  let loaded: LoadedImageMeta | null = null;
+  let pendingFileMeta: { name: string; bytes: number } | null = null;
   let compressedUrl: string | null = null;
   let format: OutputImageFormat = "image/webp";
   let quality = 82;
@@ -201,8 +179,13 @@ export function initImageCompressor(): void {
   let exactHeight = 800;
   let lockAspect = true;
   let allowUpscale = false;
+
+  let loadSeq = 0;
   let encodeSeq = 0;
   let debounceTimer: number | null = null;
+  let workingTimer: number | null = null;
+  let worker: Worker | null = null;
+  let workerDisabled = false;
 
   const announce = (msg: string): void => {
     liveRegion.textContent = msg;
@@ -218,6 +201,21 @@ export function initImageCompressor(): void {
     errorText.textContent = "";
   };
 
+  const clearWorkingIndicator = (): void => {
+    if (workingTimer !== null) {
+      window.clearTimeout(workingTimer);
+      workingTimer = null;
+    }
+    workingBadge.hidden = true;
+  };
+
+  const scheduleWorkingIndicator = (): void => {
+    if (workingTimer !== null) window.clearTimeout(workingTimer);
+    workingTimer = window.setTimeout(() => {
+      workingBadge.hidden = false;
+    }, 120);
+  };
+
   const revokeCompressedUrl = (): void => {
     if (compressedUrl) {
       URL.revokeObjectURL(compressedUrl);
@@ -226,11 +224,15 @@ export function initImageCompressor(): void {
   };
 
   const cleanupLoaded = (): void => {
-    if (loaded) {
-      loaded.bitmap.close();
-      loaded = null;
+    if (loaded?.fallbackBitmap) {
+      loaded.fallbackBitmap.close();
     }
+    loaded = null;
     revokeCompressedUrl();
+    if (worker) {
+      const clearReq: ImageWorkerRequest = { type: "clear" };
+      worker.postMessage(clearReq);
+    }
   };
 
   const syncControlUi = (): void => {
@@ -260,10 +262,140 @@ export function initImageCompressor(): void {
     exactHeightInput.value = String(exactHeight);
   };
 
-  const renderCompressed = async (): Promise<void> => {
+  const applyEncodedBlob = (
+    blob: Blob,
+    width: number,
+    height: number,
+    outFormat: OutputImageFormat,
+  ): void => {
+    if (!loaded) return;
+    clearWorkingIndicator();
+    hideError();
+    revokeCompressedUrl();
+    compressedUrl = URL.createObjectURL(blob);
+
+    outPreview.src = compressedUrl;
+    outPreview.alt = `Compressed preview (${width} by ${height} pixels)`;
+    outMeta.textContent = `${width} × ${height} · ${formatShortLabel(outFormat)} · ${formatFileSize(blob.size)}`;
+
+    const savings = computeCompressionSavings(loaded.originalBytes, blob.size);
+    savingsBadge.textContent = savings.label;
+    savingsBadge.className = savings.isSmaller
+      ? "dev-badge-ok rounded-md px-2 py-0.5 font-mono text-xs font-medium"
+      : "rounded-md border border-base-content/14 bg-base-100/70 px-2 py-0.5 font-mono text-xs font-medium text-base-content/80";
+
+    const resized = width !== loaded.width || height !== loaded.height;
+    const filename = buildOutputFilename(loaded.name, outFormat, resized);
+    outputFilenameEl.textContent = filename;
+    downloadBtn.href = compressedUrl;
+    downloadBtn.download = filename;
+  };
+
+  const ensureWorker = (): Worker | null => {
+    if (workerDisabled) return null;
+    if (worker) return worker;
+    if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") {
+      workerDisabled = true;
+      return null;
+    }
+
+    try {
+      worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+      worker.addEventListener("message", (event: MessageEvent<ImageWorkerResponse>) => {
+        const msg = event.data;
+        if (msg.type === "error") {
+          clearWorkingIndicator();
+          showError(msg.message);
+          return;
+        }
+        if (msg.type === "loaded") {
+          if (msg.id !== loadSeq || !pendingFileMeta) {
+            msg.previewBitmap.close();
+            return;
+          }
+          loaded = {
+            name: pendingFileMeta.name,
+            originalBytes: pendingFileMeta.bytes,
+            width: msg.width,
+            height: msg.height,
+          };
+          exactWidth = msg.width;
+          exactHeight = msg.height;
+          syncControlUi();
+
+          drawPreviewCanvas(origPreview, msg.previewBitmap);
+          msg.previewBitmap.close();
+          origPreview.setAttribute(
+            "aria-label",
+            `Original image ${loaded.name} (${loaded.width} by ${loaded.height} pixels)`,
+          );
+          origMeta.textContent = `${loaded.width} × ${loaded.height} · ${formatFileSize(loaded.originalBytes)}`;
+          workspace.hidden = false;
+          announce(`Loaded ${loaded.name} (${loaded.width} by ${loaded.height}).`);
+          void requestEncode();
+          return;
+        }
+        if (msg.id !== encodeSeq) return;
+        applyEncodedBlob(msg.blob, msg.width, msg.height, msg.format);
+      });
+
+      worker.addEventListener("error", () => {
+        worker?.terminate();
+        worker = null;
+        workerDisabled = true;
+        clearWorkingIndicator();
+      });
+      return worker;
+    } catch {
+      workerDisabled = true;
+      return null;
+    }
+  };
+
+  const encodeFallbackMainThread = async (
+    seq: number,
+    width: number,
+    height: number,
+    outFormat: OutputImageFormat,
+    outQuality: number,
+  ): Promise<void> => {
+    if (!loaded?.fallbackBitmap) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      showError("Canvas 2D context is unavailable in this browser.");
+      return;
+    }
+
+    if (outFormat === "image/jpeg") {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(loaded.fallbackBitmap, 0, 0, width, height);
+
+    const blob = await new Promise<Blob | null>((resolve) => {
+      const q = outFormat === "image/png" ? undefined : outQuality / 100;
+      canvas.toBlob((b) => resolve(b), outFormat, q);
+    });
+
+    if (seq !== encodeSeq || !loaded) return;
+    if (!blob) {
+      clearWorkingIndicator();
+      showError(`Browser could not encode ${formatShortLabel(outFormat)} for this image.`);
+      return;
+    }
+    applyEncodedBlob(blob, width, height, outFormat);
+  };
+
+  const requestEncode = async (): Promise<void> => {
     if (!loaded) return;
     const seq = ++encodeSeq;
-
     const dims = computeTargetDimensions({
       srcWidth: loaded.width,
       srcHeight: loaded.height,
@@ -275,91 +407,87 @@ export function initImageCompressor(): void {
       allowUpscale,
     });
 
-    const canvas = document.createElement("canvas");
-    canvas.width = dims.width;
-    canvas.height = dims.height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      showError("Canvas 2D context is unavailable in this browser.");
+    scheduleWorkingIndicator();
+    const activeWorker = ensureWorker();
+    if (activeWorker && !loaded.fallbackBitmap) {
+      const req: ImageWorkerRequest = {
+        type: "encode",
+        id: seq,
+        width: dims.width,
+        height: dims.height,
+        format,
+        quality,
+      };
+      activeWorker.postMessage(req);
       return;
     }
 
-    if (format === "image/jpeg") {
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, dims.width, dims.height);
-    }
-
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(loaded.bitmap, 0, 0, dims.width, dims.height);
-
-    const blob = await new Promise<Blob | null>((resolve) => {
-      const q = format === "image/png" ? undefined : quality / 100;
-      canvas.toBlob((b) => resolve(b), format, q);
-    });
-
-    // Drop stale renders if the user adjusted a slider while encoding
-    if (seq !== encodeSeq || !loaded) return;
-
-    if (!blob) {
-      showError(`Browser could not encode ${formatShortLabel(format)} for this image.`);
-      return;
-    }
-
-    hideError();
-    revokeCompressedUrl();
-    compressedUrl = URL.createObjectURL(blob);
-
-    outPreview.src = compressedUrl;
-    outPreview.alt = `Compressed preview (${dims.width} by ${dims.height} pixels)`;
-    outMeta.textContent = `${dims.width} × ${dims.height} · ${formatShortLabel(format)} · ${formatFileSize(blob.size)}`;
-
-    const savings = computeCompressionSavings(loaded.originalBytes, blob.size);
-    savingsBadge.textContent = savings.label;
-    savingsBadge.className = savings.isSmaller
-      ? "dev-badge-ok rounded-md px-2 py-0.5 font-mono text-xs font-medium"
-      : "rounded-md border border-base-content/14 bg-base-100/70 px-2 py-0.5 font-mono text-xs font-medium text-base-content/80";
-
-    const filename = buildOutputFilename(loaded.name, format, dims.resized);
-    outputFilenameEl.textContent = filename;
-    downloadBtn.href = compressedUrl;
-    downloadBtn.download = filename;
+    await encodeFallbackMainThread(seq, dims.width, dims.height, format, quality);
   };
 
   const scheduleCompress = (): void => {
     if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+    const pixels = loaded ? loaded.width * loaded.height : 0;
+    const delay = pixels > 4_000_000 ? 200 : 90;
     debounceTimer = window.setTimeout(() => {
       debounceTimer = null;
-      void renderCompressed();
-    }, 80);
+      void requestEncode();
+    }, delay);
   };
 
   const handleFile = async (file: File): Promise<void> => {
-    if (!ALLOWED_RASTER_TYPES.has(file.type)) {
-      showError("Please choose a raster image file (PNG, JPEG, WebP, AVIF, GIF, or BMP).");
+    const validationErr = validateImageFile(file.size, file.type);
+    if (validationErr) {
+      showError(validationErr);
       return;
     }
 
     hideError();
-    try {
-      const next = await decodeImageFile(file);
-      cleanupLoaded();
-      loaded = next;
+    const id = ++loadSeq;
+    pendingFileMeta = { name: file.name || "pasted-image.png", bytes: file.size };
 
-      exactWidth = next.width;
-      exactHeight = next.height;
+    const activeWorker = ensureWorker();
+    if (activeWorker) {
+      scheduleWorkingIndicator();
+      const req: ImageWorkerRequest = { type: "load", id, file };
+      activeWorker.postMessage(req);
+      return;
+    }
+
+    // Main-thread fallback when OffscreenCanvas worker is unavailable
+    try {
+      if (typeof createImageBitmap !== "function") {
+        throw new Error("This browser does not support local image decoding.");
+      }
+      const bitmap = await createImageBitmap(file);
+      const dimErr = validateImageDimensions(bitmap.width, bitmap.height);
+      if (dimErr) {
+        bitmap.close();
+        showError(dimErr);
+        return;
+      }
+
+      cleanupLoaded();
+      loaded = {
+        name: pendingFileMeta.name,
+        originalBytes: pendingFileMeta.bytes,
+        width: bitmap.width,
+        height: bitmap.height,
+        fallbackBitmap: bitmap,
+      };
+      exactWidth = bitmap.width;
+      exactHeight = bitmap.height;
       syncControlUi();
 
-      drawPreviewCanvas(origPreview, next.bitmap);
+      drawPreviewCanvas(origPreview, bitmap);
       origPreview.setAttribute(
         "aria-label",
-        `Original image ${next.name} (${next.width} by ${next.height} pixels)`,
+        `Original image ${loaded.name} (${loaded.width} by ${loaded.height} pixels)`,
       );
-      origMeta.textContent = `${next.width} × ${next.height} · ${formatFileSize(next.originalBytes)}`;
-
+      origMeta.textContent = `${loaded.width} × ${loaded.height} · ${formatFileSize(loaded.originalBytes)}`;
       workspace.hidden = false;
-      await renderCompressed();
-      announce(`Loaded ${next.name} (${next.width} by ${next.height}).`);
+      announce(`Loaded ${loaded.name} (${loaded.width} by ${loaded.height}).`);
+      await requestEncode();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Could not load image file.";
       showError(msg);
@@ -372,7 +500,6 @@ export function initImageCompressor(): void {
     fileInput.value = "";
   });
 
-  // Drag & drop events
   const setDropActive = (active: boolean): void => {
     dropzone.classList.toggle("dropzone-active", active);
   };
@@ -397,7 +524,6 @@ export function initImageCompressor(): void {
     if (file) void handleFile(file);
   });
 
-  // Clipboard paste support for quick screenshot compression
   window.addEventListener("paste", (e) => {
     const items = e.clipboardData?.items;
     if (!items) return;
@@ -422,7 +548,7 @@ export function initImageCompressor(): void {
       resizeMode = preset.mode;
       maxWidth = preset.maxWidth;
       syncControlUi();
-      void renderCompressed();
+      void requestEncode();
       announce(`Applied ${preset.label} preset.`);
     });
   }
@@ -433,7 +559,7 @@ export function initImageCompressor(): void {
       if (!next || next === format) return;
       format = next;
       syncControlUi();
-      void renderCompressed();
+      void requestEncode();
     });
   }
 
@@ -443,7 +569,7 @@ export function initImageCompressor(): void {
       if (!next || next === resizeMode) return;
       resizeMode = next;
       syncControlUi();
-      void renderCompressed();
+      void requestEncode();
     });
   }
 
@@ -499,7 +625,7 @@ export function initImageCompressor(): void {
 
   allowUpscaleCheckbox.addEventListener("change", () => {
     allowUpscale = allowUpscaleCheckbox.checked;
-    void renderCompressed();
+    void requestEncode();
   });
 
   loadSampleBtn.addEventListener("click", () => {
@@ -507,6 +633,7 @@ export function initImageCompressor(): void {
   });
 
   clearBtn.addEventListener("click", () => {
+    clearWorkingIndicator();
     cleanupLoaded();
     hideError();
     workspace.hidden = true;
@@ -516,6 +643,11 @@ export function initImageCompressor(): void {
     announce("Cleared image.");
   });
 
-  window.addEventListener("pagehide", cleanupLoaded);
+  window.addEventListener("pagehide", () => {
+    cleanupLoaded();
+    worker?.terminate();
+    worker = null;
+  });
+
   syncControlUi();
 }

@@ -1,5 +1,8 @@
 export type TimestampDisplayMode = "local" | "utc";
 
+/** Sensible per-token limit (HTTP Authorization headers cap at 8–16 KB; 64 KB gives generous headroom). */
+export const MAX_JWT_CHARS = 65_536;
+
 export interface JwtNormalizedInput {
   readonly token: string;
   readonly strippedPrefix: string | null;
@@ -40,7 +43,7 @@ export interface DecodedJwt {
 
 export interface JwtDecodeError {
   readonly kind: "error";
-  readonly code: "jwe" | "segments" | "header" | "payload";
+  readonly code: "jwe" | "segments" | "header" | "payload" | "limit";
   readonly message: string;
   readonly strippedPrefix: string | null;
   readonly headerJson?: string;
@@ -170,6 +173,15 @@ function extractClaims(payload: unknown): JwtClaimSummary {
 
 /** Decode a JWT string into structured header, payload, claims, and byte metadata. */
 export function decodeJwt(raw: string): JwtDecodeResult {
+  if (raw.length > MAX_JWT_CHARS) {
+    return {
+      kind: "error",
+      code: "limit",
+      strippedPrefix: null,
+      message: `Input exceeds the 64 KB JWT limit (${Math.round(raw.length / 1024)} KB). Paste a single JWT token.`,
+    };
+  }
+
   const { token, strippedPrefix } = normalizeJwtInput(raw);
   if (!token) return { kind: "empty" };
 

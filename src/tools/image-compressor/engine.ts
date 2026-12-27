@@ -1,6 +1,20 @@
 export type OutputImageFormat = "image/webp" | "image/jpeg" | "image/png";
 export type ResizeMode = "original" | "max-width" | "max-height" | "exact";
 
+/** Sensible browser guardrails to reject multi-hundred-MB files and pixel decompression bombs. */
+export const MAX_IMAGE_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
+export const MAX_IMAGE_PIXELS = 50_000_000; // 50 megapixels (~200 MB uncompressed RGBA)
+export const MAX_CANVAS_EDGE = 16_384;
+
+const ALLOWED_RASTER_TYPES: ReadonlySet<string> = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/bmp",
+]);
+
 export interface ResizeInput {
   readonly srcWidth: number;
   readonly srcHeight: number;
@@ -69,20 +83,64 @@ export const IMAGE_PRESETS: readonly ImagePreset[] = [
   },
 ];
 
-const MAX_CANVAS_EDGE = 16_384;
+/** Validate file MIME type and size before reading or decoding a single pixel. */
+export function validateImageFile(fileSize: number, fileType: string): string | null {
+  if (!ALLOWED_RASTER_TYPES.has(fileType)) {
+    return "Please choose a raster image file (PNG, JPEG, WebP, AVIF, GIF, or BMP).";
+  }
+  if (fileSize <= 0) {
+    return "Selected file is empty.";
+  }
+  if (fileSize > MAX_IMAGE_FILE_BYTES) {
+    return `File exceeds the ${formatFileSize(MAX_IMAGE_FILE_BYTES)} local limit (${formatFileSize(fileSize)}). Resize or compress it with a desktop tool first.`;
+  }
+  return null;
+}
+
+/** Validate decoded image dimensions against browser canvas edge and megapixel limits. */
+export function validateImageDimensions(width: number, height: number): string | null {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {
+    return "Image has invalid dimensions.";
+  }
+  if (width > MAX_CANVAS_EDGE || height > MAX_CANVAS_EDGE) {
+    return `Image dimensions (${width.toLocaleString("en-US")} × ${height.toLocaleString("en-US")}) exceed the ${MAX_CANVAS_EDGE.toLocaleString("en-US")}px browser canvas limit.`;
+  }
+  const pixels = width * height;
+  if (pixels > MAX_IMAGE_PIXELS) {
+    const mp = (pixels / 1_000_000).toFixed(1);
+    const maxMp = Math.round(MAX_IMAGE_PIXELS / 1_000_000);
+    return `Image resolution (${mp} MP) exceeds the ${maxMp} MP browser memory limit.`;
+  }
+  return null;
+}
 
 function clampEdge(value: number, fallback: number): number {
   if (!Number.isFinite(value) || value < 1) return fallback;
   return Math.min(MAX_CANVAS_EDGE, Math.max(1, Math.round(value)));
 }
 
-/** Calculate target output dimensions while preserving aspect ratio cleanly. */
+function fitWithinPixelBudget(width: number, height: number): { width: number; height: number } {
+  const pixels = width * height;
+  if (pixels <= MAX_IMAGE_PIXELS) return { width, height };
+  const scale = Math.sqrt(MAX_IMAGE_PIXELS / pixels);
+  return {
+    width: Math.max(1, Math.floor(width * scale)),
+    height: Math.max(1, Math.floor(height * scale)),
+  };
+}
+
+/** Calculate target output dimensions while preserving aspect ratio and canvas safety bounds. */
 export function computeTargetDimensions(input: ResizeInput): TargetDimensions {
   const srcW = clampEdge(input.srcWidth, 1);
   const srcH = clampEdge(input.srcHeight, 1);
 
   if (input.mode === "original") {
-    return { width: srcW, height: srcH, resized: false };
+    const bounded = fitWithinPixelBudget(srcW, srcH);
+    return {
+      width: bounded.width,
+      height: bounded.height,
+      resized: bounded.width !== srcW || bounded.height !== srcH,
+    };
   }
 
   if (input.mode === "max-width") {
@@ -91,9 +149,14 @@ export function computeTargetDimensions(input: ResizeInput): TargetDimensions {
       return { width: srcW, height: srcH, resized: false };
     }
     const scale = targetW / srcW;
-    const width = Math.max(1, Math.round(srcW * scale));
-    const height = Math.max(1, Math.round(srcH * scale));
-    return { width, height, resized: width !== srcW || height !== srcH };
+    const rawW = clampEdge(srcW * scale, srcW);
+    const rawH = clampEdge(srcH * scale, srcH);
+    const bounded = fitWithinPixelBudget(rawW, rawH);
+    return {
+      width: bounded.width,
+      height: bounded.height,
+      resized: bounded.width !== srcW || bounded.height !== srcH,
+    };
   }
 
   if (input.mode === "max-height") {
@@ -102,14 +165,24 @@ export function computeTargetDimensions(input: ResizeInput): TargetDimensions {
       return { width: srcW, height: srcH, resized: false };
     }
     const scale = targetH / srcH;
-    const width = Math.max(1, Math.round(srcW * scale));
-    const height = Math.max(1, Math.round(srcH * scale));
-    return { width, height, resized: width !== srcW || height !== srcH };
+    const rawW = clampEdge(srcW * scale, srcW);
+    const rawH = clampEdge(srcH * scale, srcH);
+    const bounded = fitWithinPixelBudget(rawW, rawH);
+    return {
+      width: bounded.width,
+      height: bounded.height,
+      resized: bounded.width !== srcW || bounded.height !== srcH,
+    };
   }
 
-  const width = clampEdge(input.exactWidth, srcW);
-  const height = clampEdge(input.exactHeight, srcH);
-  return { width, height, resized: width !== srcW || height !== srcH };
+  const rawW = clampEdge(input.exactWidth, srcW);
+  const rawH = clampEdge(input.exactHeight, srcH);
+  const bounded = fitWithinPixelBudget(rawW, rawH);
+  return {
+    width: bounded.width,
+    height: bounded.height,
+    resized: bounded.width !== srcW || bounded.height !== srcH,
+  };
 }
 
 /** Format raw byte counts cleanly for UI readouts. */
@@ -117,7 +190,8 @@ export function formatFileSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
   if (bytes < 1024) return `${Math.round(bytes)} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
 /** Compute byte & percentage delta between original and compressed image sizes. */

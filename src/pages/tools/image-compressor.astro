@@ -81,7 +81,7 @@ import "../../tools/shared/dev-tool.css";
             Drop an image here, paste from clipboard, or click to choose
           </span>
           <span class="font-mono text-xs text-base-content/65">
-            Supports PNG, JPEG, WebP, AVIF, GIF, and BMP
+            Supports PNG, JPEG, WebP, AVIF, GIF, and BMP · Up to 50 MB / 50 MP
           </span>
           <input id="img-file-input" type="file" accept="image/*" class="sr-only" />
         </label>
@@ -306,6 +306,9 @@ import "../../tools/shared/dev-tool.css";
           <div class="flex flex-wrap items-center gap-2.5">
             <span id="img-savings-badge"></span>
             <span id="img-output-filename" class="font-mono text-xs text-base-content/75"></span>
+            <span id="img-working-badge" hidden class="font-mono text-[11px] text-primary">
+              Compressing…
+            </span>
           </div>
 
           <a
