@@ -15,56 +15,51 @@ function byId<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
+const ALLOWED_RASTER_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/bmp",
+]);
+
 interface LoadedImage {
   readonly name: string;
   readonly originalBytes: number;
-  readonly originalType: string;
   readonly width: number;
   readonly height: number;
-  readonly source: CanvasImageSource;
-  readonly objectUrl: string;
-  readonly cleanupSource: () => void;
+  readonly bitmap: ImageBitmap;
 }
 
 async function decodeImageFile(file: File): Promise<LoadedImage> {
-  const objectUrl = URL.createObjectURL(file);
-
-  if (typeof createImageBitmap === "function") {
-    try {
-      const bitmap = await createImageBitmap(file);
-      return {
-        name: file.name || "pasted-image.png",
-        originalBytes: file.size,
-        originalType: file.type || "image/png",
-        width: bitmap.width,
-        height: bitmap.height,
-        source: bitmap,
-        objectUrl,
-        cleanupSource: () => bitmap.close(),
-      };
-    } catch {
-      // Fall back to HTMLImageElement for SVG or unsupported createImageBitmap codecs
-    }
+  if (typeof createImageBitmap !== "function") {
+    throw new Error("This browser does not support local image decoding (createImageBitmap).");
   }
 
-  const img = new Image();
-  img.decoding = "async";
-  await new Promise<void>((resolve, reject) => {
-    img.onload = () => resolve();
-    img.onerror = () => reject(new Error("Could not decode image file."));
-    img.src = objectUrl;
-  });
-
+  const bitmap = await createImageBitmap(file);
   return {
     name: file.name || "pasted-image.png",
     originalBytes: file.size,
-    originalType: file.type || "image/png",
-    width: img.naturalWidth,
-    height: img.naturalHeight,
-    source: img,
-    objectUrl,
-    cleanupSource: () => {},
+    width: bitmap.width,
+    height: bitmap.height,
+    bitmap,
   };
+}
+
+function drawPreviewCanvas(canvas: HTMLCanvasElement, bitmap: ImageBitmap): void {
+  const maxPreviewEdge = 960;
+  const scale = Math.min(1, maxPreviewEdge / Math.max(bitmap.width, bitmap.height, 1));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.clearRect(0, 0, width, height);
+  ctx.drawImage(bitmap, 0, 0, width, height);
 }
 
 /** Procedurally generate a deterministic 1600×1067 sample PNG in memory (zero network). */
@@ -187,7 +182,7 @@ export function initImageCompressor(): void {
   const allowUpscaleCheckbox = byId<HTMLInputElement>("img-allow-upscale");
   const upscaleWrap = byId<HTMLElement>("img-upscale-wrap");
 
-  const origPreview = byId<HTMLImageElement>("img-orig-preview");
+  const origPreview = byId<HTMLCanvasElement>("img-orig-preview");
   const origMeta = byId<HTMLElement>("img-orig-meta");
   const outPreview = byId<HTMLImageElement>("img-out-preview");
   const outMeta = byId<HTMLElement>("img-out-meta");
@@ -232,8 +227,7 @@ export function initImageCompressor(): void {
 
   const cleanupLoaded = (): void => {
     if (loaded) {
-      loaded.cleanupSource();
-      URL.revokeObjectURL(loaded.objectUrl);
+      loaded.bitmap.close();
       loaded = null;
     }
     revokeCompressedUrl();
@@ -297,7 +291,7 @@ export function initImageCompressor(): void {
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(loaded.source, 0, 0, dims.width, dims.height);
+    ctx.drawImage(loaded.bitmap, 0, 0, dims.width, dims.height);
 
     const blob = await new Promise<Blob | null>((resolve) => {
       const q = format === "image/png" ? undefined : quality / 100;
@@ -341,8 +335,8 @@ export function initImageCompressor(): void {
   };
 
   const handleFile = async (file: File): Promise<void> => {
-    if (!file.type.startsWith("image/")) {
-      showError("Please choose an image file (PNG, JPEG, WebP, GIF, AVIF, or SVG).");
+    if (!ALLOWED_RASTER_TYPES.has(file.type)) {
+      showError("Please choose a raster image file (PNG, JPEG, WebP, AVIF, GIF, or BMP).");
       return;
     }
 
@@ -356,8 +350,11 @@ export function initImageCompressor(): void {
       exactHeight = next.height;
       syncControlUi();
 
-      origPreview.src = next.objectUrl;
-      origPreview.alt = `Original image ${next.name} (${next.width} by ${next.height} pixels)`;
+      drawPreviewCanvas(origPreview, next.bitmap);
+      origPreview.setAttribute(
+        "aria-label",
+        `Original image ${next.name} (${next.width} by ${next.height} pixels)`,
+      );
       origMeta.textContent = `${next.width} × ${next.height} · ${formatFileSize(next.originalBytes)}`;
 
       workspace.hidden = false;
@@ -513,7 +510,8 @@ export function initImageCompressor(): void {
     cleanupLoaded();
     hideError();
     workspace.hidden = true;
-    origPreview.removeAttribute("src");
+    const ctx = origPreview.getContext("2d");
+    ctx?.clearRect(0, 0, origPreview.width, origPreview.height);
     outPreview.removeAttribute("src");
     announce("Cleared image.");
   });

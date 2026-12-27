@@ -81,7 +81,7 @@ import "../../tools/shared/dev-tool.css";
             Drop an image here, paste from clipboard, or click to choose
           </span>
           <span class="font-mono text-xs text-base-content/65">
-            Supports PNG, JPEG, WebP, AVIF, GIF, and SVG
+            Supports PNG, JPEG, WebP, AVIF, GIF, and BMP
           </span>
           <input id="img-file-input" type="file" accept="image/*" class="sr-only" />
         </label>
@@ -329,11 +329,12 @@ import "../../tools/shared/dev-tool.css";
               <span id="img-orig-meta" class="font-mono text-xs text-base-content/65"></span>
             </figcaption>
             <div class="mt-3 flex aspect-[3/2] items-center justify-center overflow-hidden rounded-xl border border-base-content/10 bg-base-100/70">
-              <img
+              <canvas
                 id="img-orig-preview"
-                alt="Original image preview"
+                role="img"
+                aria-label="Original image preview"
                 class="max-h-full max-w-full object-contain"
-              />
+              ></canvas>
             </div>
           </figure>
 
