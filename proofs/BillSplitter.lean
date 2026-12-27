@@ -58,6 +58,11 @@ def allocateCents (total : Nat) (ws : List Nat) : List Nat :=
 
 /-! ## List & Sorting Lemmas -/
 
+private theorem sum_append (l₁ l₂ : List Nat) : (l₁ ++ l₂).sum = l₁.sum + l₂.sum := by
+  induction l₁ with
+  | nil => simp
+  | cons x xs ih => simp [ih]; omega
+
 private theorem sum_map_eq_zero {α : Type} {xs : List α} {f : α → Nat}
     (h : ∀ x ∈ xs, f x = 0) : (xs.map f).sum = 0 := by
   induction xs with
@@ -416,7 +421,9 @@ private theorem winner_has_pos_rem {total : Nat} {ws : List Nat} (hW : ws.sum > 
   have hk_take_len : (sorted.take leftover).length ≤ leftover := List.length_take_le _ _
   have hk_left : k < leftover := Nat.lt_of_lt_of_le hk_lt hk_take_len
   have hk_sorted : k < sorted.length := by
-    have : (sorted.take leftover).length ≤ sorted.length := by simp
+    have : (sorted.take leftover).length ≤ sorted.length := by
+      rw [List.length_take]
+      exact Nat.min_le_right _ _
     exact Nat.lt_of_lt_of_le hk_lt this
   have hpk : sorted[k] = p := by
     simpa [List.getElem_take] using hk_eq
@@ -425,7 +432,7 @@ private theorem winner_has_pos_rem {total : Nat} {ws : List Nat} (hW : ws.sum > 
       (sorted.map Prod.snd).sum =
         ((sorted.take k).map Prod.snd).sum + ((sorted.drop k).map Prod.snd).sum := by
     conv => lhs; rw [hsplit]
-    simp [List.map_append, List.sum_append]
+    rw [List.map_append, sum_append]
   have hdrop_eq : sorted.drop k = p :: sorted.drop (k + 1) := by
     rw [List.drop_eq_getElem_cons hk_sorted, hpk]
   have hdrop_pw : (p :: sorted.drop (k + 1)).Pairwise (fun a b => b.2 ≤ a.2) := by
@@ -450,10 +457,10 @@ private theorem winner_has_pos_rem {total : Nat} {ws : List Nat} (hW : ws.sum > 
       perm_sum_eq (hperm.map Prod.snd)
     rw [h1, rankedEntries_rem_sum]
     have hid := sum_div_add_mod total W ws
-    have hfl := sum_floors_le total ws hW
     have hmul_sub : W * leftover = total * W - W * (ws.map (fun w => (total * w) / W)).sum := by
       dsimp only [leftover]
       rw [Nat.mul_sub_left_distrib, Nat.mul_comm W total]
+    dsimp only [W] at hid hmul_sub ⊢
     omega
   have hk_mul : (W - 1) * k ≤ W * k := Nat.mul_le_mul_right k (Nat.sub_le W 1)
   have hlt_mul : W * k < W * leftover := Nat.mul_lt_mul_of_pos_left hk_left hW
@@ -494,17 +501,19 @@ theorem allocateCents_sum (total : Nat) (ws : List Nat) (hW : ws.sum > 0) :
     simp only [winners, List.mem_map] at hk
     rcases hk with ⟨q, hq, rfl⟩
     have hq_ranked : q ∈ rankedEntries total W ws := hperm.subset (List.mem_of_mem_take hq)
-    simp only [rankedEntries, List.mem_map, List.mem_filter] at hq_ranked
-    rcases hq_ranked with ⟨p, ⟨hp_mem, _⟩, rfl⟩
-    exact mem_withIndices_bounds hp_mem
+    simp only [rankedEntries, List.mem_map] at hq_ranked
+    rcases hq_ranked with ⟨p, hp_filt, rfl⟩
+    exact mem_withIndices_bounds (List.mem_filter.mp hp_filt).1
   rw [sum_indicators_nodup 0 ws winners hnodup_winners hbounds]
   have hle : leftover ≤ ranked.length := by
     rw [hperm.length_eq]
     exact leftover_le_ranked_length total ws hW
   have hwin_len : winners.length = leftover := by
-    simp [winners, List.length_take_of_le hle]
+    dsimp only [winners]
+    rw [List.length_map, List.length_take_of_le hle]
   rw [hwin_len]
   have hfl := sum_floors_le total ws hW
+  dsimp only [leftover, floors, W]
   omega
 
 /-- Theorem 3 (Hamilton Quota Lower Bound): Every bucket receives at least `⌊total * wᵢ / W⌋`. -/
