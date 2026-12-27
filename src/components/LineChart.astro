@@ -1,17 +1,10 @@
 ---
 import { serializeJsonForScript } from "../lib/json";
+import type * as PlotTypes from "../lib/plot-mount";
+import ChartFigure from "./ChartFigure.astro";
 
-export interface LineChartPoint {
-  x: number;
-  y: number;
-  label?: string;
-  note?: string;
-}
-
-export interface LineChartMarker {
-  x: number;
-  label: string;
-}
+export type LineChartPoint = PlotTypes.LineChartPoint;
+export type LineChartMarker = PlotTypes.LineChartMarker;
 
 interface Props {
   title: string;
@@ -52,15 +45,14 @@ const chartPayload = {
 };
 ---
 
-<figure
+<ChartFigure
   data-line-chart
-  class="journal-wide not-prose relative my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
+  title={title}
+  badge={badge}
+  caption={caption}
+  sourceLabel={sourceLabel}
+  sourceUrl={sourceUrl}
 >
-  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-    <p class="text-sm font-semibold text-base-content">{title}</p>
-    {badge && <span class="font-mono text-xs text-primary">{badge}</span>}
-  </div>
-
   <div
     data-chart-mount
     aria-hidden="true"
@@ -89,58 +81,30 @@ const chartPayload = {
     </table>
   </div>
 
-  {(caption || (sourceLabel && sourceUrl)) && (
-    <figcaption class="mt-3 font-mono text-[11px] leading-relaxed text-base-content/65">
-      {caption && <span>{caption}</span>}
-      {caption && sourceLabel && sourceUrl && <span> </span>}
-      {sourceLabel && sourceUrl && (
-        <span>
-          Source:{" "}
-          <a
-            href={sourceUrl}
-            target="_blank"
-            rel="noreferrer"
-            class="underline decoration-base-content/50 underline-offset-3 transition-colors hover:text-base-content hover:decoration-primary"
-          >
-            {sourceLabel}
-          </a>
-          .
-        </span>
-      )}
-    </figcaption>
-  )}
-
   <script
+    slot="after"
     type="application/json"
     data-chart-config
     set:html={serializeJsonForScript(chartPayload)}
   />
-</figure>
+</ChartFigure>
 
 <script>
-  type PlotModule = typeof import("@observablehq/plot");
-
-  let plotPromise: Promise<PlotModule> | undefined;
-  const loadPlot = (): Promise<PlotModule> => (plotPromise ??= import("@observablehq/plot"));
-
-  interface Point {
-    x: number;
-    y: number;
-    label?: string;
-    note?: string;
-  }
-
-  interface Marker {
-    x: number;
-    label: string;
-  }
+  import {
+    loadPlot,
+    mountPlotSvg,
+    observeLazyMount,
+    observeResize,
+    PLOT_BASE_STYLE,
+  } from "../lib/plot-mount";
+  import type * as ChartTypes from "../lib/plot-mount";
 
   interface ChartConfig {
     yMax?: number;
     xFormat?: "year" | "number";
     valueUnit?: string;
-    data: Point[];
-    markers?: Marker[];
+    data: ChartTypes.LineChartPoint[];
+    markers?: ChartTypes.LineChartMarker[];
   }
 
   async function mountLineChart(figure: HTMLElement): Promise<void> {
@@ -177,13 +141,7 @@ const chartPayload = {
         marginRight: isCompact ? 18 : 28,
         marginBottom: 34,
         marginLeft: 42,
-        style: {
-          background: "transparent",
-          color: "var(--color-base-content)",
-          fontFamily: "var(--font-mono)",
-          fontSize: "11px",
-          overflow: "visible",
-        },
+        style: PLOT_BASE_STYLE,
         x: {
           domain: [xMin, xMax],
           label: null,
@@ -266,7 +224,7 @@ const chartPayload = {
               fill: "var(--color-base-100)",
               stroke: "var(--color-primary)",
               strokeWidth: 1.25,
-              title: (d: Point) => {
+              title: (d: ChartTypes.LineChartPoint) => {
                 const suffix = config.valueUnit ? ` ${config.valueUnit}` : "";
                 return `${d.x}: ${d.label ?? d.y}${suffix}${d.note ? `\n${d.note}` : ""}`;
               },
@@ -275,40 +233,12 @@ const chartPayload = {
         ],
       });
 
-      // Strip Plot's runtime <style> element so strict hashed style-src-elem CSP never blocks it
-      svg.querySelector("style")?.remove();
-      mount.replaceChildren(svg);
+      mountPlotSvg(mount, svg);
     };
 
     render();
-
-    if (typeof ResizeObserver !== "undefined") {
-      let rafId = 0;
-      const observer = new ResizeObserver(() => {
-        if (rafId) cancelAnimationFrame(rafId);
-        rafId = requestAnimationFrame(render);
-      });
-      observer.observe(mount);
-    }
+    observeResize(mount, render);
   }
 
-  const lineCharts = Array.from(document.querySelectorAll<HTMLElement>("[data-line-chart]"));
-  if (lineCharts.length > 0) {
-    if (typeof IntersectionObserver !== "undefined") {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            const target = entry.target as HTMLElement;
-            io.unobserve(target);
-            void mountLineChart(target);
-          }
-        },
-        { rootMargin: "250px 0px" },
-      );
-      for (const figure of lineCharts) io.observe(figure);
-    } else {
-      for (const figure of lineCharts) void mountLineChart(figure);
-    }
-  }
+  observeLazyMount(document.querySelectorAll<HTMLElement>("[data-line-chart]"), mountLineChart);
 </script>

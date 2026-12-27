@@ -1,18 +1,10 @@
 ---
 import { serializeJsonForScript } from "../lib/json";
+import type * as PlotTypes from "../lib/plot-mount";
+import ChartFigure from "./ChartFigure.astro";
 
-export interface BarChartItem {
-  label: string;
-  value: number;
-  valueLabel?: string;
-  note?: string;
-  highlight?: boolean;
-}
-
-export interface BarChartReference {
-  value: number;
-  label: string;
-}
+export type BarChartItem = PlotTypes.BarChartItem;
+export type BarChartReference = PlotTypes.BarChartReference;
 
 interface Props {
   title: string;
@@ -53,15 +45,14 @@ const chartPayload = {
 };
 ---
 
-<figure
+<ChartFigure
   data-bar-chart
-  class="journal-wide not-prose relative my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
+  title={title}
+  badge={badge}
+  caption={caption}
+  sourceLabel={sourceLabel}
+  sourceUrl={sourceUrl}
 >
-  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-    <p class="text-sm font-semibold text-base-content">{title}</p>
-    {badge && <span class="font-mono text-xs text-primary">{badge}</span>}
-  </div>
-
   <div
     data-chart-mount
     aria-hidden="true"
@@ -90,59 +81,30 @@ const chartPayload = {
     </table>
   </div>
 
-  {(caption || (sourceLabel && sourceUrl)) && (
-    <figcaption class="mt-3 font-mono text-[11px] leading-relaxed text-base-content/65">
-      {caption && <span>{caption}</span>}
-      {caption && sourceLabel && sourceUrl && <span> </span>}
-      {sourceLabel && sourceUrl && (
-        <span>
-          Source:{" "}
-          <a
-            href={sourceUrl}
-            target="_blank"
-            rel="noreferrer"
-            class="underline decoration-base-content/50 underline-offset-3 transition-colors hover:text-base-content hover:decoration-primary"
-          >
-            {sourceLabel}
-          </a>
-          .
-        </span>
-      )}
-    </figcaption>
-  )}
-
   <script
+    slot="after"
     type="application/json"
     data-chart-config
     set:html={serializeJsonForScript(chartPayload)}
   />
-</figure>
+</ChartFigure>
 
 <script>
-  type PlotModule = typeof import("@observablehq/plot");
-
-  let plotPromise: Promise<PlotModule> | undefined;
-  const loadPlot = (): Promise<PlotModule> => (plotPromise ??= import("@observablehq/plot"));
-
-  interface BarItem {
-    label: string;
-    value: number;
-    valueLabel?: string;
-    note?: string;
-    highlight?: boolean;
-  }
-
-  interface BarReference {
-    value: number;
-    label: string;
-  }
+  import {
+    loadPlot,
+    mountPlotSvg,
+    observeLazyMount,
+    observeResize,
+    PLOT_BASE_STYLE,
+  } from "../lib/plot-mount";
+  import type * as ChartTypes from "../lib/plot-mount";
 
   interface BarChartConfig {
     valuePrefix?: string;
     valueSuffix?: string;
     xMax?: number;
-    referenceLine?: BarReference;
-    data: BarItem[];
+    referenceLine?: ChartTypes.BarChartReference;
+    data: ChartTypes.BarChartItem[];
   }
 
   async function mountBarChart(figure: HTMLElement): Promise<void> {
@@ -158,7 +120,7 @@ const chartPayload = {
 
     const prefix = config.valuePrefix ?? "";
     const suffix = config.valueSuffix ?? "";
-    const formatValue = (item: BarItem): string =>
+    const formatValue = (item: ChartTypes.BarChartItem): string =>
       item.valueLabel ?? `${prefix}${item.value}${suffix}`;
 
     const hasHighlights = data.some((d) => d.highlight);
@@ -190,13 +152,7 @@ const chartPayload = {
         marginRight,
         marginBottom: 28,
         marginLeft,
-        style: {
-          background: "transparent",
-          color: "var(--color-base-content)",
-          fontFamily: "var(--font-mono)",
-          fontSize: "11px",
-          overflow: "visible",
-        },
+        style: PLOT_BASE_STYLE,
         x: {
           domain: [0, xDomainMax],
           label: null,
@@ -241,17 +197,18 @@ const chartPayload = {
             x: "value",
             y: "label",
             rx: 4,
-            fill: (d: BarItem) =>
+            fill: (d: ChartTypes.BarChartItem) =>
               !hasHighlights || d.highlight ? "var(--color-primary)" : "var(--color-base-content)",
-            fillOpacity: (d: BarItem) => (!hasHighlights ? 0.8 : d.highlight ? 0.85 : 0.25),
+            fillOpacity: (d: ChartTypes.BarChartItem) =>
+              !hasHighlights ? 0.8 : d.highlight ? 0.85 : 0.25,
           }),
           Plot.text(data, {
             x: "value",
             y: "label",
-            text: (d: BarItem) => formatValue(d),
+            text: (d: ChartTypes.BarChartItem) => formatValue(d),
             dx: 8,
             textAnchor: "start",
-            fill: (d: BarItem) =>
+            fill: (d: ChartTypes.BarChartItem) =>
               hasHighlights && d.highlight ? "var(--color-primary)" : "var(--color-base-content)",
             fontWeight: 500,
             fontSize: 11,
@@ -264,46 +221,19 @@ const chartPayload = {
               fill: "var(--color-base-100)",
               stroke: "var(--color-primary)",
               strokeWidth: 1.25,
-              title: (d: BarItem) => `${d.label}: ${formatValue(d)}${d.note ? `\n${d.note}` : ""}`,
+              title: (d: ChartTypes.BarChartItem) =>
+                `${d.label}: ${formatValue(d)}${d.note ? `\n${d.note}` : ""}`,
             }),
           ),
         ],
       });
 
-      // Strip Plot's runtime <style> element so strict hashed style-src-elem CSP never blocks it
-      svg.querySelector("style")?.remove();
-      mount.replaceChildren(svg);
+      mountPlotSvg(mount, svg);
     };
 
     render();
-
-    if (typeof ResizeObserver !== "undefined") {
-      let rafId = 0;
-      const observer = new ResizeObserver(() => {
-        if (rafId) cancelAnimationFrame(rafId);
-        rafId = requestAnimationFrame(render);
-      });
-      observer.observe(mount);
-    }
+    observeResize(mount, render);
   }
 
-  const barCharts = Array.from(document.querySelectorAll<HTMLElement>("[data-bar-chart]"));
-  if (barCharts.length > 0) {
-    if (typeof IntersectionObserver !== "undefined") {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            const target = entry.target as HTMLElement;
-            io.unobserve(target);
-            void mountBarChart(target);
-          }
-        },
-        { rootMargin: "250px 0px" },
-      );
-      for (const figure of barCharts) io.observe(figure);
-    } else {
-      for (const figure of barCharts) void mountBarChart(figure);
-    }
-  }
+  observeLazyMount(document.querySelectorAll<HTMLElement>("[data-bar-chart]"), mountBarChart);
 </script>
