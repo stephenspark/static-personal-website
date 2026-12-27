@@ -377,14 +377,6 @@ export async function getGlassPhotos(latestCount?: number): Promise<GlassPhoto[]
   }
 }
 
-/**
- * Fetches only pinned photos from Glass at build time, returning an empty list
- * if Glass is unreachable.
- */
-export async function getPinnedGlassPhotos(): Promise<GlassPhoto[]> {
-  return getGlassPhotos(0);
-}
-
 export function formatLensName(lens: string): string {
   return lens
     .replace(/\s*\|\s*Contemporary$/i, "")
