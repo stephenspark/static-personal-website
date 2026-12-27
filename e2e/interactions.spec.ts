@@ -405,6 +405,24 @@ test.describe("interactive behaviors", () => {
     expect(stored).toBeNull();
   });
 
+  test("rapid primary navbar clicks are never blocked by view transitions", async ({ page }) => {
+    await page.goto("/");
+    const nav = page.locator('nav[aria-label="Primary"]');
+
+    await nav.getByRole("link", { name: "Photos" }).click();
+    await expect(page).toHaveURL(/\/photos\/?$/);
+
+    // Click immediately without waiting for the view-transition animation to settle
+    await nav.getByRole("link", { name: "Journal" }).click();
+    await expect(page).toHaveURL(/\/journal\/?$/);
+
+    await nav.getByRole("link", { name: "Tools" }).click();
+    await expect(page).toHaveURL(/\/tools\/?$/);
+
+    await nav.getByRole("link", { name: "Home" }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
   test("404 page links navigate back to home", async ({ page, diagnostics }) => {
     diagnostics.allow404 = true;
     const response = await page.goto("/missing-route-check");

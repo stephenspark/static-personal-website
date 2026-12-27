@@ -205,9 +205,19 @@ html {
     navigation: auto;
   }
 
+  /* Never let the top-layer view-transition overlay swallow clicks during rapid navigation */
+  ::view-transition,
   ::view-transition-group(*) {
-    animation-duration: 0.28s;
+    pointer-events: none;
+  }
+
+  ::view-transition-group(*) {
+    animation-duration: 0.22s;
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::view-transition-group(root) {
+    animation-duration: 0.15s;
   }
 }
 
