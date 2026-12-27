@@ -1,3 +1,4 @@
+import { base64ToBytes } from "../shared/base64";
 import { base64UrlToBytes, type DecodedJwt } from "./engine";
 
 export type VerifyStatus = "valid" | "invalid" | "unsupported" | "error";
@@ -40,17 +41,15 @@ const ECDSA_PARAMS: Record<string, { hash: HashAlg; namedCurve: string }> = {
   ES512: { hash: "SHA-512", namedCurve: "P-521" },
 };
 
-function decodeFlexibleBase64(input: string): Uint8Array | null {
-  const cleaned = input.replaceAll(/\s+/g, "");
-  if (!cleaned) return null;
-  const urlNormalized = cleaned.replaceAll("+", "-").replaceAll("/", "_");
-  return base64UrlToBytes(urlNormalized);
-}
-
 function pemToDer(pem: string): Uint8Array | null {
   const match = /-----BEGIN PUBLIC KEY-----([\s\S]+?)-----END PUBLIC KEY-----/.exec(pem);
   if (!match?.[1]) return null;
-  return decodeFlexibleBase64(match[1]);
+  return base64ToBytes(match[1], {
+    allowStandard: true,
+    allowPadding: true,
+    stripWhitespace: true,
+    allowEmpty: false,
+  });
 }
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -106,7 +105,12 @@ export async function verifyJwtSignature(
     const hmacHash = HMAC_HASH[alg];
     if (hmacHash) {
       const secretBytes = options.secretIsBase64
-        ? decodeFlexibleBase64(rawKey)
+        ? base64ToBytes(rawKey, {
+            allowStandard: true,
+            allowPadding: true,
+            stripWhitespace: true,
+            allowEmpty: false,
+          })
         : new TextEncoder().encode(rawKey);
       if (!secretBytes || secretBytes.length === 0) {
         return { status: "error", message: "Secret is not valid base64/base64url." };
