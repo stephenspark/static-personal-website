@@ -45,7 +45,7 @@ jobs:
             echo "::error::Proofs must not depend on sorryAx"
             exit 1
           fi
-          if echo "$OUTPUT" | grep -qvE "^'BillSplitter\.|does not depend on any axioms|depends on axioms: \[(propext|Classical\.choice|Quot\.sound|, )+\]$|^$"; then
+          if echo "$OUTPUT" | grep -qvE "^'BillSplitter\.[A-Za-z0-9_]+' (does not depend on any axioms|depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\])$|^$"; then
             echo "::error::Unexpected axiom or output detected"
             exit 1
           fi

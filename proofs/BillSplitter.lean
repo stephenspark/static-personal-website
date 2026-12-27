@@ -503,7 +503,7 @@ theorem allocateCents_sum (total : Nat) (ws : List Nat) (hW : ws.sum > 0) :
     have hq_ranked : q ∈ rankedEntries total W ws := hperm.subset (List.mem_of_mem_take hq)
     simp only [rankedEntries, List.mem_map] at hq_ranked
     rcases hq_ranked with ⟨p, hp_filt, rfl⟩
-    exact mem_withIndices_bounds (List.mem_filter.mp hp_filt).1
+    simpa using mem_withIndices_bounds (List.mem_filter.mp hp_filt).1
   rw [sum_indicators_nodup 0 ws winners hnodup_winners hbounds]
   have hle : leftover ≤ ranked.length := by
     rw [hperm.length_eq]
