@@ -1,3 +1,5 @@
+import { base64ToBytes, bytesToBase64 } from "../shared/base64";
+
 export type CodecTab = "inspect" | "url-codec" | "base64";
 export type CodecDirection = "decode" | "encode";
 export type UrlEncodeScope = "component" | "uri";
@@ -182,15 +184,6 @@ export function transformUrlCodec(
   }
 }
 
-function bytesToBinaryChunked(bytes: Uint8Array): string {
-  const chunks: string[] = [];
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    chunks.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
-  }
-  return chunks.join("");
-}
-
 /** Encode or decode full UTF-8 text as standard Base64 or URL-safe Base64URL. */
 export function transformBase64(
   raw: string,
@@ -207,10 +200,7 @@ export function transformBase64(
 
   if (options.direction === "encode") {
     const bytes = encoder.encode(raw);
-    let output = btoa(bytesToBinaryChunked(bytes));
-    if (options.urlSafe) {
-      output = output.replaceAll("+", "-").replaceAll("/", "_").replaceAll(/=+$/g, "");
-    }
+    const output = bytesToBase64(bytes, { urlSafe: options.urlSafe });
     return {
       kind: "valid",
       output,
@@ -221,21 +211,20 @@ export function transformBase64(
 
   const cleaned = raw.trim().replaceAll(/\s+/g, "");
   if (!cleaned) return { kind: "empty" };
-  const normalized = cleaned.replaceAll("-", "+").replaceAll("_", "/").replaceAll(/=+$/g, "");
-  if (!/^[A-Za-z0-9+/]+$/.test(normalized) || normalized.length % 4 === 1) {
+  const bytes = base64ToBytes(cleaned, {
+    allowStandard: true,
+    allowPadding: true,
+    stripWhitespace: true,
+    allowEmpty: false,
+  });
+  if (!bytes) {
     return {
       kind: "error",
       message: "Input contains invalid Base64 / Base64URL characters or length.",
     };
   }
 
-  const padLen = (4 - (normalized.length % 4)) % 4;
   try {
-    const binary = atob(normalized + "=".repeat(padLen));
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) {
-      bytes[i] = binary.charCodeAt(i);
-    }
     const output = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     return {
       kind: "valid",

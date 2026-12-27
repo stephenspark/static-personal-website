@@ -1,3 +1,5 @@
+import { base64ToBytes } from "../shared/base64";
+
 export type TimestampDisplayMode = "local" | "utc";
 
 /** Sensible per-token limit (HTTP Authorization headers cap at 8–16 KB; 64 KB gives generous headroom). */
@@ -85,23 +87,12 @@ export function normalizeJwtInput(raw: string): JwtNormalizedInput {
 
 /** Decode a strict base64url string (with optional padding) into bytes. */
 export function base64UrlToBytes(input: string): Uint8Array | null {
-  if (!input) return new Uint8Array(0);
-  const unpadded = input.replaceAll(/=+$/g, "");
-  if (!/^[A-Za-z0-9_-]+$/.test(unpadded)) return null;
-  if (unpadded.length % 4 === 1) return null;
-
-  const base64 = unpadded.replaceAll("-", "+").replaceAll("_", "/");
-  const padLen = (4 - (base64.length % 4)) % 4;
-  try {
-    const binary = atob(base64 + "=".repeat(padLen));
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return bytes;
-  } catch {
-    return null;
-  }
+  return base64ToBytes(input, {
+    allowStandard: false,
+    allowPadding: true,
+    stripWhitespace: false,
+    allowEmpty: true,
+  });
 }
 
 function decodeBase64UrlJson(segment: string): { value: unknown; bytes: number } | null {
