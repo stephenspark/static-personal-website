@@ -16,6 +16,7 @@
     "preview": "astro preview",
     "astro": "astro",
     "test": "vitest run",
+    "test:unit": "vitest run --exclude tests/build.test.ts",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "astro sync && tsrs --noEmit --runExternalCode && GLASS_FIXTURE=1 astro build && playwright test",
     "test:e2e:only": "playwright test",

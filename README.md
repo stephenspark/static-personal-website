@@ -34,6 +34,7 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 | `pnpm build`           | Type-check with TypeScript 7.1 and build to `.vercel/output/`        |
 | `pnpm preview`         | Preview production build locally                                     |
 | `pnpm test`            | Run Vitest unit tests and build/CSP validation                       |
+| `pnpm test:unit`       | Run fast Vitest unit tests only (skips full production build check)  |
 | `pnpm test:coverage`   | Run Vitest unit tests with V8 coverage and build/CSP validation      |
 | `pnpm test:e2e`        | Build with deterministic Glass fixtures and run Playwright/Axe/Argos |
 | `pnpm test:e2e:only`   | Run Playwright E2E/visual suite against an existing production build |

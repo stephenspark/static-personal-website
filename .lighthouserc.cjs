@@ -15,6 +15,7 @@ function resolveChromePath() {
 }
 
 const chromePath = resolveChromePath();
+const numberOfRuns = process.env.CI && process.env.GITHUB_EVENT_NAME === "pull_request" ? 2 : 3;
 
 module.exports = {
   ci: {
@@ -22,7 +23,7 @@ module.exports = {
       startServerCommand: "node e2e/server.mjs --port 4323",
       startServerReadyPattern: "\\[e2e-server\\] Serving",
       startServerReadyTimeout: 15000,
-      numberOfRuns: 3,
+      numberOfRuns,
       ...(chromePath ? { chromePath } : {}),
       url: [
         "http://127.0.0.1:4323/",
