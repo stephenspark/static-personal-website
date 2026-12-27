@@ -5,7 +5,11 @@ import {
   computeDiff,
   computeInlineDiff,
   type DiffOptions,
+  findChangeHunks,
+  findUnifiedChangeHunks,
   formatSqlText,
+  isLikelyBinaryText,
+  MAX_DIFF_CHARS,
   MAX_DIFF_LINES,
   SAMPLE_DIFF_JSON_LEFT,
   SAMPLE_DIFF_JSON_RIGHT,
@@ -14,6 +18,7 @@ import {
   stripSqlComments,
   toUnifiedPatch,
   tryFormatJsonText,
+  validateDiffFile,
 } from "../../src/tools/diff-checker/engine";
 
 const BASE_OPTS: DiffOptions = {
@@ -212,5 +217,61 @@ describe("diff-checker engine", () => {
     const patch = toUnifiedPatch(diff.rows);
     expect(patch).toContain("- line 11");
     expect(patch).toContain("+ line 11 EDITED");
+
+    const labeledPatch = toUnifiedPatch(diff.rows, { left: "old.txt", right: "new.txt" });
+    expect(labeledPatch.startsWith("--- a/old.txt\n+++ b/new.txt\n")).toBe(true);
+  });
+
+  test("handles 40,009-line adversarial inputs with 10 large unanchored gaps quickly without stalling", () => {
+    const leftLines: string[] = [];
+    const rightLines: string[] = [];
+    const gaps = 10;
+    const gapSize = 4_000;
+
+    for (let g = 0; g < gaps; g += 1) {
+      if (g > 0) {
+        const anchor = `=== UNIQUE_ANCHOR_${g} ===`;
+        leftLines.push(anchor);
+        rightLines.push(anchor);
+      }
+      for (let i = 0; i < gapSize; i += 1) {
+        // Repeated non-unique lines across gaps so Patience cannot anchor inside each 4,000-line gap
+        leftLines.push(`left_block_line_${i}`);
+        rightLines.push(`right_block_line_${i}`);
+      }
+    }
+
+    expect(leftLines).toHaveLength(40_009);
+    const start = performance.now();
+    const result = computeDiff(leftLines.join("\n"), rightLines.join("\n"), BASE_OPTS);
+    const elapsedMs = performance.now() - start;
+
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    expect(result.stats.unchanged).toBe(9);
+    expect(result.stats.added).toBe(40_000);
+    expect(result.stats.removed).toBe(40_000);
+    // Linear-space Myers + global work budget prevents multi-second stall and 640 MiB allocation
+    expect(elapsedMs).toBeLessThan(500);
+  });
+
+  test("locates change hunk start indices and validates uploaded files", () => {
+    const res = computeDiff("a\nb\nc\nd\ne\nf", "a\nB\nc\nd\nE\nF", BASE_OPTS);
+    expect(res.kind).toBe("ok");
+    if (res.kind !== "ok") return;
+
+    const entries = buildDisplayEntries(res.rows, false);
+    expect(findChangeHunks(entries)).toEqual([1, 4]);
+
+    const unified = buildUnifiedItems(entries);
+    const unifiedHunks = findUnifiedChangeHunks(unified);
+    expect(unifiedHunks).toHaveLength(2);
+    expect(unifiedHunks[0]).toBe(1);
+
+    expect(validateDiffFile(1024, "text/plain")).toBeNull();
+    expect(validateDiffFile(MAX_DIFF_CHARS + 1, "text/plain")).toContain("10 MB");
+    expect(validateDiffFile(1024, "image/png")).toContain("Binary files");
+    expect(isLikelyBinaryText("normal utf8 text")).toBe(false);
+    expect(isLikelyBinaryText("abc\0def")).toBe(true);
   });
 });

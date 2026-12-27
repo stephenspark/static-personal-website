@@ -3,11 +3,45 @@ export type DiffInputFormat = "text" | "json" | "sql";
 
 /** Sensible per-side guardrails to prevent browser tab freezes/OOM on multi-million-line pastes. */
 export const MAX_DIFF_LINES = 200_000;
-const MAX_DIFF_CHARS = 10_000_000;
+export const MAX_DIFF_CHARS = 10_000_000;
 
-const MAX_MYERS_D = 4_096;
+const MAX_MYERS_D = 1_024;
+const MAX_GLOBAL_MYERS_STEPS = 1_500_000;
 const MAX_INLINE_MODIFY_ROWS = 2_000;
 const MAX_INLINE_LINE_CHARS = 2_000;
+
+const BLOCKED_BINARY_PREFIXES = ["image/", "audio/", "video/", "font/"] as const;
+const BLOCKED_BINARY_TYPES = new Set([
+  "application/pdf",
+  "application/zip",
+  "application/gzip",
+  "application/octet-stream",
+  "application/x-executable",
+]);
+
+/** Validate a locally uploaded file before reading it into memory. */
+export function validateDiffFile(fileSize: number, fileType: string): string | null {
+  if (fileSize > MAX_DIFF_CHARS) {
+    return `File exceeds the ${(MAX_DIFF_CHARS / 1_000_000).toFixed(0)} MB per-side limit (${(fileSize / 1_000_000).toFixed(1)} MB).`;
+  }
+  const normalizedType = fileType.toLowerCase();
+  if (
+    BLOCKED_BINARY_TYPES.has(normalizedType) ||
+    BLOCKED_BINARY_PREFIXES.some((prefix) => normalizedType.startsWith(prefix))
+  ) {
+    return "Binary files cannot be compared as text. Choose a text, code, JSON, SQL, or config file.";
+  }
+  return null;
+}
+
+/** Reject binary payloads containing NUL bytes in their leading sample. */
+export function isLikelyBinaryText(text: string): boolean {
+  const sampleLen = Math.min(text.length, 8_192);
+  for (let i = 0; i < sampleLen; i += 1) {
+    if (text.charCodeAt(i) === 0) return true;
+  }
+  return false;
+}
 
 export interface InlineSegment {
   readonly kind: "equal" | "add" | "del";
@@ -546,9 +580,133 @@ function findUniqueAnchors(
   return lis;
 }
 
+interface MyersWorkspace {
+  readonly vForward: Int32Array;
+  readonly vBackward: Int32Array;
+  readonly offset: number;
+  remainingSteps: number;
+}
+
+interface MiddleSnake {
+  readonly startX: number;
+  readonly startY: number;
+  readonly endX: number;
+  readonly endY: number;
+  readonly editDist: number;
+}
+
+function createMyersWorkspace(): MyersWorkspace {
+  const maxHalf = Math.ceil(MAX_MYERS_D / 2) + 2;
+  const size = 2 * maxHalf + 1;
+  return {
+    vForward: new Int32Array(size),
+    vBackward: new Int32Array(size),
+    offset: maxHalf,
+    remainingSteps: MAX_GLOBAL_MYERS_STEPS,
+  };
+}
+
 /**
- * Myers O((N+M)D) shortest edit script over `[lStart, lEnd)` vs `[rStart, rEnd)` using
- * compact Int32Array traces. Gracefully falls back if a single unanchored hunk exceeds `MAX_MYERS_D`.
+ * Find the middle snake in linear space O(D) using Myers' bidirectional search.
+ * Shares two pre-allocated Int32Arrays across the entire diff and honors a global step budget
+ * so pathological inputs with many large unanchored gaps never stall or allocate quadratic traces.
+ */
+function findMiddleSnake(
+  leftKeys: readonly string[],
+  lStart: number,
+  n: number,
+  rightKeys: readonly string[],
+  rStart: number,
+  m: number,
+  ws: MyersWorkspace,
+): MiddleSnake | null {
+  const delta = n - m;
+  const odd = (delta & 1) !== 0;
+  const maxHalfD = Math.min(Math.ceil((n + m) / 2), Math.ceil(MAX_MYERS_D / 2));
+  const { vForward, vBackward, offset } = ws;
+
+  vForward[offset + 1] = 0;
+  vBackward[offset + 1] = 0;
+
+  for (let d = 0; d <= maxHalfD; d += 1) {
+    if (ws.remainingSteps <= 0) return null;
+
+    // Forward pass
+    for (let k = -d; k <= d; k += 2) {
+      ws.remainingSteps -= 1;
+      let x: number;
+      if (
+        k === -d ||
+        (k !== d && (vForward[offset + k - 1] ?? 0) < (vForward[offset + k + 1] ?? 0))
+      ) {
+        x = vForward[offset + k + 1] ?? 0;
+      } else {
+        x = (vForward[offset + k - 1] ?? 0) + 1;
+      }
+      let y = x - k;
+      const startX = x;
+      const startY = y;
+
+      while (x < n && y < m && leftKeys[lStart + x] === rightKeys[rStart + y]) {
+        x += 1;
+        y += 1;
+      }
+      vForward[offset + k] = x;
+
+      if (odd) {
+        const rk = delta - k;
+        if (rk >= -(d - 1) && rk <= d - 1 && x + (vBackward[offset + rk] ?? 0) >= n) {
+          return { startX, startY, endX: x, endY: y, editDist: 2 * d - 1 };
+        }
+      }
+    }
+
+    if (ws.remainingSteps <= 0) return null;
+
+    // Reverse pass (in reversed coordinates u = n - x, v = m - y, rk = u - v = delta - k)
+    for (let rk = -d; rk <= d; rk += 2) {
+      ws.remainingSteps -= 1;
+      let u: number;
+      if (
+        rk === -d ||
+        (rk !== d && (vBackward[offset + rk - 1] ?? 0) < (vBackward[offset + rk + 1] ?? 0))
+      ) {
+        u = vBackward[offset + rk + 1] ?? 0;
+      } else {
+        u = (vBackward[offset + rk - 1] ?? 0) + 1;
+      }
+      let v = u - rk;
+      const endU = u;
+      const endV = v;
+
+      while (u < n && v < m && leftKeys[lStart + n - 1 - u] === rightKeys[rStart + m - 1 - v]) {
+        u += 1;
+        v += 1;
+      }
+      vBackward[offset + rk] = u;
+
+      if (!odd) {
+        const k = delta - rk;
+        if (k >= -d && k <= d && (vForward[offset + k] ?? 0) + u >= n) {
+          return {
+            startX: n - u,
+            startY: m - v,
+            endX: n - endU,
+            endY: m - endV,
+            editDist: 2 * d,
+          };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Linear-space Myers divide-and-conquer over `[lStart, lEnd)` vs `[rStart, rEnd)` with a global
+ * work budget. Uses O(1) extra heap memory per gap and falls back cleanly to block replacement
+ * when an unanchored gap exceeds the per-gap or global edit budget.
  */
 function myersDiffRange(
   leftKeys: readonly string[],
@@ -558,103 +716,92 @@ function myersDiffRange(
   rStart: number,
   rEnd: number,
   out: RawOp[],
+  ws: MyersWorkspace,
 ): void {
-  const n = lEnd - lStart;
-  const m = rEnd - rStart;
+  // Trim common prefix
+  let ls = lStart;
+  let rs = rStart;
+  while (ls < lEnd && rs < rEnd && leftKeys[ls] === rightKeys[rs]) {
+    out.push({ kind: "equal", leftIdx: ls, rightIdx: rs });
+    ls += 1;
+    rs += 1;
+  }
+
+  // Trim common suffix
+  let le = lEnd;
+  let re = rEnd;
+  const suffixStart = le;
+  while (le > ls && re > rs && leftKeys[le - 1] === rightKeys[re - 1]) {
+    le -= 1;
+    re -= 1;
+  }
+  const suffixLen = suffixStart - le;
+
+  const n = le - ls;
+  const m = re - rs;
+
   if (n === 0) {
-    for (let j = rStart; j < rEnd; j += 1) out.push({ kind: "add", rightIdx: j });
-    return;
-  }
-  if (m === 0) {
-    for (let i = lStart; i < lEnd; i += 1) out.push({ kind: "del", leftIdx: i });
-    return;
-  }
-
-  const maxD = Math.min(n + m, MAX_MYERS_D);
-  const offset = maxD;
-  const v = new Int32Array(2 * maxD + 1);
-  const trace: Int32Array[] = [];
-
-  let foundD = -1;
-  for (let d = 0; d <= maxD; d += 1) {
-    trace.push(v.slice(offset - d, offset + d + 1));
-
-    for (let k = -d; k <= d; k += 2) {
-      let x: number;
-      if (k === -d || (k !== d && (v[offset + k - 1] ?? 0) < (v[offset + k + 1] ?? 0))) {
-        x = v[offset + k + 1] ?? 0;
+    for (let j = rs; j < re; j += 1) out.push({ kind: "add", rightIdx: j });
+  } else if (m === 0) {
+    for (let i = ls; i < le; i += 1) out.push({ kind: "del", leftIdx: i });
+  } else {
+    const snake = findMiddleSnake(leftKeys, ls, n, rightKeys, rs, m, ws);
+    if (!snake) {
+      // Gap exceeded per-gap or global edit budget; emit clean block replacement in O(n + m)
+      for (let i = ls; i < le; i += 1) out.push({ kind: "del", leftIdx: i });
+      for (let j = rs; j < re; j += 1) out.push({ kind: "add", rightIdx: j });
+    } else if (snake.editDist <= 1) {
+      if (n > m) {
+        let i = 0;
+        while (i < m && leftKeys[ls + i] === rightKeys[rs + i]) {
+          out.push({ kind: "equal", leftIdx: ls + i, rightIdx: rs + i });
+          i += 1;
+        }
+        out.push({ kind: "del", leftIdx: ls + i });
+        for (let k = i; k < m; k += 1) {
+          out.push({ kind: "equal", leftIdx: ls + k + 1, rightIdx: rs + k });
+        }
       } else {
-        x = (v[offset + k - 1] ?? 0) + 1;
+        let j = 0;
+        while (j < n && leftKeys[ls + j] === rightKeys[rs + j]) {
+          out.push({ kind: "equal", leftIdx: ls + j, rightIdx: rs + j });
+          j += 1;
+        }
+        out.push({ kind: "add", rightIdx: rs + j });
+        for (let k = j; k < n; k += 1) {
+          out.push({ kind: "equal", leftIdx: ls + k, rightIdx: rs + k + 1 });
+        }
       }
-      let y = x - k;
-      while (x < n && y < m && leftKeys[lStart + x] === rightKeys[rStart + y]) {
-        x += 1;
-        y += 1;
-      }
-      v[offset + k] = x;
-
-      if (x >= n && y >= m) {
-        foundD = d;
-        break;
-      }
-    }
-    if (foundD >= 0) break;
-  }
-
-  if (foundD < 0) {
-    // Unanchored hunk exceeded edit budget; emit clean block replacement
-    for (let i = lStart; i < lEnd; i += 1) out.push({ kind: "del", leftIdx: i });
-    for (let j = rStart; j < rEnd; j += 1) out.push({ kind: "add", rightIdx: j });
-    return;
-  }
-
-  // Backtrack trace
-  const revOps: RawOp[] = [];
-  let x = n;
-  let y = m;
-
-  for (let d = foundD; d > 0; d -= 1) {
-    const prevTrace = trace[d] ?? new Int32Array(0);
-    const k = x - y;
-    const prevK =
-      k === -d || (k !== d && (prevTrace[k - 1 + d] ?? 0) < (prevTrace[k + 1 + d] ?? 0))
-        ? k + 1
-        : k - 1;
-    const prevX = prevTrace[prevK + d] ?? 0;
-    const prevY = prevX - prevK;
-
-    while (x > prevX && y > prevY) {
-      x -= 1;
-      y -= 1;
-      revOps.push({ kind: "equal", leftIdx: lStart + x, rightIdx: rStart + y });
-    }
-
-    if (x === prevX) {
-      y -= 1;
-      revOps.push({ kind: "add", rightIdx: rStart + y });
+    } else if (
+      (snake.startX === 0 && snake.startY === 0 && snake.endX === 0 && snake.endY === 0) ||
+      (snake.startX === n && snake.startY === m && snake.endX === n && snake.endY === m)
+    ) {
+      for (let i = ls; i < le; i += 1) out.push({ kind: "del", leftIdx: i });
+      for (let j = rs; j < re; j += 1) out.push({ kind: "add", rightIdx: j });
     } else {
-      x -= 1;
-      revOps.push({ kind: "del", leftIdx: lStart + x });
+      myersDiffRange(leftKeys, ls, ls + snake.startX, rightKeys, rs, rs + snake.startY, out, ws);
+      const snakeLen = snake.endX - snake.startX;
+      for (let k = 0; k < snakeLen; k += 1) {
+        out.push({
+          kind: "equal",
+          leftIdx: ls + snake.startX + k,
+          rightIdx: rs + snake.startY + k,
+        });
+      }
+      myersDiffRange(leftKeys, ls + snake.endX, le, rightKeys, rs + snake.endY, re, out, ws);
     }
   }
 
-  while (x > 0 && y > 0) {
-    x -= 1;
-    y -= 1;
-    revOps.push({ kind: "equal", leftIdx: lStart + x, rightIdx: rStart + y });
-  }
-
-  for (let i = revOps.length - 1; i >= 0; i -= 1) {
-    const op = revOps[i];
-    if (op) out.push(op);
+  for (let k = 0; k < suffixLen; k += 1) {
+    out.push({ kind: "equal", leftIdx: le + k, rightIdx: re + k });
   }
 }
 
 /**
- * Recursive Patience + Myers diff over `[lStart, lEnd)` vs `[rStart, rEnd)`:
+ * Recursive Patience + linear-space Myers diff over `[lStart, lEnd)` vs `[rStart, rEnd)`:
  * 1. Trims identical prefix/suffix in O(N)
  * 2. Splits huge ranges using Patience unique-line LIS anchors
- * 3. Solves each remaining gap with Myers O((N+M)D)
+ * 3. Solves each remaining gap in linear space with a shared global edit step budget
  */
 function diffRange(
   leftKeys: readonly string[],
@@ -664,7 +811,8 @@ function diffRange(
   rStart: number,
   rEnd: number,
   out: RawOp[],
-  allowAnchoring: boolean,
+  ws: MyersWorkspace,
+  anchorDepth: number,
 ): void {
   // Trim common prefix
   let ls = lStart;
@@ -689,23 +837,33 @@ function diffRange(
     for (let j = rs; j < re; j += 1) out.push({ kind: "add", rightIdx: j });
   } else if (rs === re) {
     for (let i = ls; i < le; i += 1) out.push({ kind: "del", leftIdx: i });
-  } else if (allowAnchoring && le - ls + (re - rs) > 64) {
+  } else if (anchorDepth > 0 && le - ls + (re - rs) > 64) {
     const anchors = findUniqueAnchors(leftKeys, ls, le, rightKeys, rs, re);
     if (anchors.length > 0) {
       let curL = ls;
       let curR = rs;
       for (const anchor of anchors) {
-        diffRange(leftKeys, curL, anchor.leftIdx, rightKeys, curR, anchor.rightIdx, out, false);
+        diffRange(
+          leftKeys,
+          curL,
+          anchor.leftIdx,
+          rightKeys,
+          curR,
+          anchor.rightIdx,
+          out,
+          ws,
+          anchorDepth - 1,
+        );
         out.push({ kind: "equal", leftIdx: anchor.leftIdx, rightIdx: anchor.rightIdx });
         curL = anchor.leftIdx + 1;
         curR = anchor.rightIdx + 1;
       }
-      diffRange(leftKeys, curL, le, rightKeys, curR, re, out, false);
+      diffRange(leftKeys, curL, le, rightKeys, curR, re, out, ws, anchorDepth - 1);
     } else {
-      myersDiffRange(leftKeys, ls, le, rightKeys, rs, re, out);
+      myersDiffRange(leftKeys, ls, le, rightKeys, rs, re, out, ws);
     }
   } else {
-    myersDiffRange(leftKeys, ls, le, rightKeys, rs, re, out);
+    myersDiffRange(leftKeys, ls, le, rightKeys, rs, re, out, ws);
   }
 
   for (let k = 0; k < suffixLen; k += 1) {
@@ -868,7 +1026,8 @@ export function computeDiff(rawLeft: string, rawRight: string, options: DiffOpti
     : rightLines;
 
   const rawOps: RawOp[] = [];
-  diffRange(leftKeys, 0, leftKeys.length, rightKeys, 0, rightKeys.length, rawOps, true);
+  const ws = createMyersWorkspace();
+  diffRange(leftKeys, 0, leftKeys.length, rightKeys, 0, rightKeys.length, rawOps, ws, 2);
 
   const rows: DiffRow[] = [];
   let added = 0;
@@ -1112,9 +1271,50 @@ export function buildUnifiedItems(entries: readonly DisplayEntry[]): readonly Un
   return items;
 }
 
-/** Serialize diff rows into a standard unified diff patch string for clipboard copy. */
-export function toUnifiedPatch(rows: readonly DiffRow[]): string {
+/** Return the display index of the first row of every contiguous change hunk in split entries. */
+export function findChangeHunks(entries: readonly DisplayEntry[]): number[] {
+  const hunks: number[] = [];
+  let inChange = false;
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    const isChanged = entry?.type === "row" && entry.row.kind !== "equal";
+    if (isChanged && !inChange) {
+      hunks.push(i);
+      inChange = true;
+    } else if (!isChanged) {
+      inChange = false;
+    }
+  }
+  return hunks;
+}
+
+/** Return the display index of the first row of every contiguous change hunk in unified items. */
+export function findUnifiedChangeHunks(items: readonly UnifiedLineItem[]): number[] {
+  const hunks: number[] = [];
+  let inChange = false;
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i];
+    const isChanged = item?.type === "line" && item.kind !== "equal";
+    if (isChanged && !inChange) {
+      hunks.push(i);
+      inChange = true;
+    } else if (!isChanged) {
+      inChange = false;
+    }
+  }
+  return hunks;
+}
+
+/** Serialize diff rows into a standard unified diff patch string for clipboard copy or download. */
+export function toUnifiedPatch(
+  rows: readonly DiffRow[],
+  labels?: { readonly left?: string; readonly right?: string },
+): string {
   const lines: string[] = [];
+  if (labels) {
+    lines.push(`--- a/${labels.left || "original"}`);
+    lines.push(`+++ b/${labels.right || "modified"}`);
+  }
   for (const row of rows) {
     if (row.kind === "equal") {
       lines.push(`  ${row.leftText ?? ""}`);

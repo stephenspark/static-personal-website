@@ -1,10 +1,6 @@
 ---
-import { serializeJsonForScript } from "../lib/json";
-import type * as PlotTypes from "../lib/plot-mount";
+import { buildLineChartModel, type LineChartMarker, type LineChartPoint } from "../lib/charts";
 import ChartFigure from "./ChartFigure.astro";
-
-export type LineChartPoint = PlotTypes.LineChartPoint;
-export type LineChartMarker = PlotTypes.LineChartMarker;
 
 interface Props {
   title: string;
@@ -36,13 +32,28 @@ const {
   markers = [],
 } = Astro.props;
 
-const chartPayload = {
+const desktop = buildLineChartModel({
+  data,
+  markers,
   yMax,
   xFormat,
   valueUnit,
+  compact: false,
+});
+
+const mobile = buildLineChartModel({
   data,
   markers,
-};
+  yMax,
+  xFormat,
+  valueUnit,
+  compact: true,
+});
+
+const variants = [
+  { model: desktop, className: "hidden sm:block" },
+  { model: mobile, className: "block sm:hidden" },
+] as const;
 ---
 
 <ChartFigure
@@ -56,8 +67,92 @@ const chartPayload = {
   <div
     data-chart-mount
     aria-hidden="true"
-    class="min-h-[240px] w-full text-base-content sm:min-h-[280px] lg:min-h-[340px] [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:overflow-visible"
-  ></div>
+    class="w-full overflow-hidden font-mono text-base-content [&_svg]:h-auto [&_svg]:w-full"
+  >
+    {variants.map(({ model, className }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox={`0 0 ${model.width} ${model.height}`}
+        class={className}
+        font-size="10.5"
+        fill="currentColor"
+      >
+        <g stroke="currentColor">
+          {model.yTicks.map((tick) => (
+            <line
+              x1={model.plotLeft}
+              y1={tick.pos}
+              x2={model.plotRight}
+              y2={tick.pos}
+              stroke-opacity={tick.value === 0 ? ".24" : ".14"}
+              stroke-dasharray={tick.value === 0 ? undefined : "3,4"}
+            />
+          ))}
+        </g>
+        <g fill-opacity=".72">
+          {model.yTicks.map((tick) => (
+            <text x={model.plotLeft - 8} y={tick.pos} dominant-baseline="central" text-anchor="end">
+              {tick.label}
+            </text>
+          ))}
+          {model.xTicks.map((tick, idx) => (
+            <text
+              x={tick.pos}
+              y={model.plotBottom + 18}
+              text-anchor={idx === 0 ? "start" : idx === model.xTicks.length - 1 ? "end" : "middle"}
+            >
+              {tick.label}
+            </text>
+          ))}
+        </g>
+        {model.markers.length > 0 && (
+          <g fill="var(--color-primary)" stroke="var(--color-primary)">
+            {model.markers.map((marker) => (
+              <g>
+                <line
+                  x1={marker.x}
+                  y1={model.plotTop}
+                  x2={marker.x}
+                  y2={model.plotBottom}
+                  stroke-opacity=".45"
+                  stroke-dasharray="3,3"
+                />
+                <text
+                  x={marker.labelX}
+                  y={model.plotTop - 10}
+                  text-anchor={marker.anchor}
+                  stroke="none"
+                  font-weight="500"
+                >
+                  {marker.label}
+                </text>
+              </g>
+            ))}
+          </g>
+        )}
+        {model.areaPath && (
+          <path d={model.areaPath} fill="var(--color-primary)" fill-opacity=".16" />
+        )}
+        {model.linePath && (
+          <path
+            d={model.linePath}
+            fill="none"
+            stroke="var(--color-primary)"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        )}
+        <g fill="var(--color-base-100)" stroke="var(--color-primary)" stroke-width="2.2">
+          {model.points.map((pt) => (
+            <circle cx={pt.cx} cy={pt.cy} r="4">
+              <title>{pt.tooltip}</title>
+            </circle>
+          ))}
+        </g>
+      </svg>
+    ))}
+  </div>
 
   <div class="sr-only">
     <table>
@@ -80,165 +175,4 @@ const chartPayload = {
       </tbody>
     </table>
   </div>
-
-  <script
-    slot="after"
-    type="application/json"
-    data-chart-config
-    set:html={serializeJsonForScript(chartPayload)}
-  />
 </ChartFigure>
-
-<script>
-  import {
-    loadPlot,
-    mountPlotSvg,
-    observeLazyMount,
-    observeResize,
-    PLOT_BASE_STYLE,
-  } from "../lib/plot-mount";
-  import type * as ChartTypes from "../lib/plot-mount";
-
-  interface ChartConfig {
-    yMax?: number;
-    xFormat?: "year" | "number";
-    valueUnit?: string;
-    data: ChartTypes.LineChartPoint[];
-    markers?: ChartTypes.LineChartMarker[];
-  }
-
-  async function mountLineChart(figure: HTMLElement): Promise<void> {
-    const mount = figure.querySelector<HTMLElement>("[data-chart-mount]");
-    const configEl = figure.querySelector<HTMLScriptElement>("script[data-chart-config]");
-    if (!mount || !configEl) return;
-
-    const config = JSON.parse(configEl.textContent || "{}") as ChartConfig;
-    const data = config.data ?? [];
-    if (data.length === 0) return;
-
-    const Plot = await loadPlot();
-
-    const markers = config.markers ?? [];
-    const maxDataY = Math.max(...data.map((d) => d.y));
-    const yDomainMax = config.yMax ?? Math.ceil((maxDataY * 1.15) / 100) * 100;
-    const xValues = data.map((d) => d.x);
-    const xMin = Math.min(...xValues);
-    const xMax = Math.max(...xValues);
-    let lastWidth = 0;
-
-    const render = (): void => {
-      const width = Math.max(280, Math.round(mount.clientWidth || 580));
-      if (width === lastWidth) return;
-      lastWidth = width;
-
-      const isCompact = width < 440;
-      const height = isCompact ? 240 : width >= 720 ? 340 : 280;
-
-      const svg = Plot.plot({
-        width,
-        height,
-        marginTop: markers.length > 0 ? 30 : 18,
-        marginRight: isCompact ? 18 : 28,
-        marginBottom: 34,
-        marginLeft: 42,
-        style: PLOT_BASE_STYLE,
-        x: {
-          domain: [xMin, xMax],
-          label: null,
-          ticks: isCompact ? 5 : 6,
-          tickFormat: config.xFormat === "year" ? (d: number) => String(d) : undefined,
-        },
-        y: {
-          domain: [0, yDomainMax],
-          label: null,
-          ticks: 4,
-        },
-        marks: [
-          Plot.gridY({
-            ticks: 4,
-            stroke: "var(--color-base-content)",
-            strokeOpacity: 0.14,
-            strokeDasharray: "3,4",
-          }),
-          Plot.ruleY([0], {
-            stroke: "var(--color-base-content)",
-            strokeOpacity: 0.24,
-          }),
-          ...(markers.length > 0
-            ? [
-                Plot.ruleX(markers, {
-                  x: "x",
-                  stroke: "var(--color-primary)",
-                  strokeOpacity: 0.45,
-                  strokeDasharray: "3,3",
-                }),
-                Plot.text(markers, {
-                  x: "x",
-                  y: yDomainMax,
-                  text: "label",
-                  dy: -10,
-                  fill: "var(--color-primary)",
-                  fontSize: 10.5,
-                  fontWeight: 500,
-                }),
-              ]
-            : []),
-          Plot.areaY(data, {
-            x: "x",
-            y: "y",
-            fill: "var(--color-primary)",
-            fillOpacity: 0.16,
-            curve: "monotone-x",
-          }),
-          Plot.lineY(data, {
-            x: "x",
-            y: "y",
-            stroke: "var(--color-primary)",
-            strokeWidth: 2.5,
-            curve: "monotone-x",
-          }),
-          Plot.dot(data, {
-            x: "x",
-            y: "y",
-            r: 4,
-            fill: "var(--color-base-100)",
-            stroke: "var(--color-primary)",
-            strokeWidth: 2.2,
-          }),
-          Plot.dot(
-            data,
-            Plot.pointerX({
-              x: "x",
-              y: "y",
-              r: 6,
-              fill: "var(--color-primary)",
-              stroke: "var(--color-base-100)",
-              strokeWidth: 2,
-            }),
-          ),
-          Plot.tip(
-            data,
-            Plot.pointerX({
-              x: "x",
-              y: "y",
-              fill: "var(--color-base-100)",
-              stroke: "var(--color-primary)",
-              strokeWidth: 1.25,
-              title: (d: ChartTypes.LineChartPoint) => {
-                const suffix = config.valueUnit ? ` ${config.valueUnit}` : "";
-                return `${d.x}: ${d.label ?? d.y}${suffix}${d.note ? `\n${d.note}` : ""}`;
-              },
-            }),
-          ),
-        ],
-      });
-
-      mountPlotSvg(mount, svg);
-    };
-
-    render();
-    observeResize(mount, render);
-  }
-
-  observeLazyMount(document.querySelectorAll<HTMLElement>("[data-line-chart]"), mountLineChart);
-</script>

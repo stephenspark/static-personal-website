@@ -108,13 +108,13 @@ export async function setThemeAndContrast(
 export async function waitForPageReady(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 
-  // Trigger IntersectionObserver on lazy Observable Plot charts & maps so they render cleanly
+  // Ensure static/enhanced SVGs inside charts & maps are present and visible
   const chartMounts = page.locator("[data-chart-mount], [data-map-mount]");
   const mountCount = await chartMounts.count();
   for (let i = 0; i < mountCount; i += 1) {
     const mount = chartMounts.nth(i);
     await mount.scrollIntoViewIfNeeded();
-    await expect(mount.locator("svg").first()).toBeVisible({ timeout: 10_000 });
+    await expect(mount.locator("svg:visible").first()).toBeVisible({ timeout: 10_000 });
   }
 
   if (mountCount > 0) {

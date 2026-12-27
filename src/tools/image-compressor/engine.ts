@@ -5,6 +5,7 @@ export type ResizeMode = "original" | "max-width" | "max-height" | "exact";
 export const MAX_IMAGE_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
 export const MAX_IMAGE_PIXELS = 50_000_000; // 50 megapixels (~200 MB uncompressed RGBA)
 export const MAX_CANVAS_EDGE = 16_384;
+export const MAX_BATCH_IMAGES = 20;
 
 const ALLOWED_RASTER_TYPES: ReadonlySet<string> = new Set([
   "image/png",
@@ -218,6 +219,19 @@ export function computeCompressionSavings(
     isSmaller: false,
     label: `+${percent}% larger`,
   };
+}
+
+/** Compute aggregate compression savings across a batch of completed images. */
+export function summarizeBatchSavings(
+  items: readonly { readonly originalBytes: number; readonly outputBytes: number }[],
+): CompressionSavings {
+  let totalOriginal = 0;
+  let totalOutput = 0;
+  for (const item of items) {
+    totalOriginal += Math.max(0, item.originalBytes);
+    totalOutput += Math.max(0, item.outputBytes);
+  }
+  return computeCompressionSavings(totalOriginal, totalOutput);
 }
 
 const FORMAT_EXT: Record<OutputImageFormat, string> = {

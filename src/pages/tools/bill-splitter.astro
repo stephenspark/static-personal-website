@@ -11,17 +11,17 @@ import "../../tools/bill-splitter/styles.css";
   <main id="bill-splitter-app" class="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-14">
     <div class="animate-fade-up">
       <!-- Back Link & Live Storage Status -->
-      <div class="flex items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <a
           href="/tools"
-          class="inline-flex items-center gap-1.5 font-mono text-xs text-base-content/65 transition-colors hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          class="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs whitespace-nowrap text-base-content/65 transition-colors hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <Icon name="arrow-left" size={13} />
           All tools
         </a>
         <span
           id="bill-save-status"
-          class="shrink-0 font-mono text-[11px] whitespace-nowrap text-base-content/65"
+          class="min-w-0 font-mono text-[11px] leading-snug text-base-content/65"
         >
           Auto-saves locally
         </span>

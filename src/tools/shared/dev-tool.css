@@ -207,6 +207,11 @@
   background: color-mix(in oklab, var(--color-base-content) 3%, transparent);
 }
 
+.diff-row-active {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
 .diff-mark-add {
   background: color-mix(in oklab, var(--dev-ok) 28%, transparent);
   color: inherit;

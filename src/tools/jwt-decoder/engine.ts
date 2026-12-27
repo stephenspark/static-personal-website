@@ -1,4 +1,4 @@
-import { base64ToBytes } from "../shared/base64";
+import { base64ToBytes, bytesToBase64 } from "../shared/base64";
 
 export type TimestampDisplayMode = "local" | "utc";
 
@@ -83,6 +83,38 @@ export function normalizeJwtInput(raw: string): JwtNormalizedInput {
   }
 
   return { token, strippedPrefix };
+}
+
+/** Encode any JSON-serializable value into an unpadded base64url JWT segment. */
+export function encodeBase64UrlJson(value: unknown): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  return bytesToBase64(bytes, { urlSafe: true });
+}
+
+/** Parse and validate an edited JWT Header or Payload JSON string. */
+export function parseJwtJsonSegment(
+  raw: string,
+  requireObject: boolean,
+): { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, error: "JSON cannot be empty." };
+  }
+  if (trimmed.length > MAX_JWT_CHARS) {
+    return { ok: false, error: "Segment JSON exceeds the 64 KB size limit." };
+  }
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (requireObject && (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))) {
+      return { ok: false, error: "JWT header must be a JSON object." };
+    }
+    return { ok: true, value: parsed };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Invalid JSON syntax.",
+    };
+  }
 }
 
 /** Decode a strict base64url string (with optional padding) into bytes. */

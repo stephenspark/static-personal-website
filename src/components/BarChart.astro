@@ -1,10 +1,12 @@
 ---
-import { serializeJsonForScript } from "../lib/json";
-import type * as PlotTypes from "../lib/plot-mount";
+import {
+  buildDesktopBarChartModel,
+  buildMobileBarChartModel,
+  formatBarItemValue,
+  type BarChartItem,
+  type BarChartReference,
+} from "../lib/charts";
 import ChartFigure from "./ChartFigure.astro";
-
-export type BarChartItem = PlotTypes.BarChartItem;
-export type BarChartReference = PlotTypes.BarChartReference;
 
 interface Props {
   title: string;
@@ -36,13 +38,21 @@ const {
   data,
 } = Astro.props;
 
-const chartPayload = {
+const desktop = buildDesktopBarChartModel({
+  data,
   valuePrefix,
   valueSuffix,
   xMax,
   referenceLine,
+});
+
+const mobile = buildMobileBarChartModel({
   data,
-};
+  valuePrefix,
+  valueSuffix,
+  xMax,
+  referenceLine,
+});
 ---
 
 <ChartFigure
@@ -56,8 +66,198 @@ const chartPayload = {
   <div
     data-chart-mount
     aria-hidden="true"
-    class="min-h-[180px] w-full text-base-content [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:overflow-visible"
-  ></div>
+    class="w-full overflow-hidden font-mono text-base-content [&_svg]:h-auto [&_svg]:w-full"
+  >
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={`0 0 ${desktop.width} ${desktop.height}`}
+      class="hidden sm:block"
+      font-size="11"
+      fill="currentColor"
+    >
+      <g stroke="currentColor">
+        {desktop.ticks.map((tick) => (
+          <line
+            x1={tick.x}
+            y1={desktop.plotTop}
+            x2={tick.x}
+            y2={desktop.plotBottom}
+            stroke-opacity={tick.value === 0 ? ".24" : ".12"}
+            stroke-dasharray={tick.value === 0 ? undefined : "3,4"}
+          />
+        ))}
+      </g>
+      <g fill-opacity=".72" font-size="10.5">
+        {desktop.ticks.map((tick) => (
+          <text
+            x={tick.x}
+            y={desktop.plotBottom + 18}
+            text-anchor={tick.value === 0 ? "start" : "middle"}
+          >
+            {tick.label}
+          </text>
+        ))}
+      </g>
+      {desktop.referenceLine && (
+        <g fill="var(--color-primary)" stroke="var(--color-primary)">
+          <line
+            x1={desktop.referenceLine.x}
+            y1={desktop.plotTop - 4}
+            x2={desktop.referenceLine.x}
+            y2={desktop.plotBottom}
+            stroke-opacity=".55"
+            stroke-dasharray="3,3"
+          />
+          <text
+            x={desktop.referenceLine.labelX}
+            y={desktop.plotTop - 10}
+            text-anchor={desktop.referenceLine.anchor}
+            stroke="none"
+            font-size="10.5"
+            font-weight="500"
+          >
+            {desktop.referenceLine.label}
+          </text>
+        </g>
+      )}
+      {desktop.rows.map((row) => {
+        const isPrimary = !desktop.hasHighlights || row.highlight;
+        const fillOpacity = !desktop.hasHighlights ? ".8" : row.highlight ? ".85" : ".25";
+        const titleText = `${row.labelLines.join(" ")}: ${row.valueLabel}${row.note ? ` — ${row.note}` : ""}`;
+        return (
+          <g>
+            <title>{titleText}</title>
+            <text
+              x={desktop.plotLeft - 10}
+              y={row.labelLines.length > 1 ? row.midY - 6 : row.midY}
+              dominant-baseline="central"
+              text-anchor="end"
+              fill-opacity=".88"
+            >
+              {row.labelLines.length === 1
+                ? row.labelLines[0]
+                : row.labelLines.map((line, i) => (
+                    <tspan x={desktop.plotLeft - 10} dy={i === 0 ? "0" : "13"}>
+                      {line}
+                    </tspan>
+                  ))}
+            </text>
+            <rect
+              x={desktop.plotLeft}
+              y={row.y}
+              width={row.barWidth}
+              height={row.barHeight}
+              rx="4"
+              fill={isPrimary ? "var(--color-primary)" : undefined}
+              fill-opacity={fillOpacity}
+            />
+            <text
+              x={row.valueX}
+              y={row.midY}
+              dominant-baseline="central"
+              fill={desktop.hasHighlights && row.highlight ? "var(--color-primary)" : undefined}
+              font-weight="500"
+            >
+              {row.valueLabel}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={`0 0 ${mobile.width} ${mobile.height}`}
+      class="block sm:hidden"
+      font-size="11.5"
+      fill="currentColor"
+    >
+      <g stroke="currentColor">
+        {mobile.ticks.map((tick) => (
+          <line
+            x1={tick.x}
+            y1={mobile.plotTop}
+            x2={tick.x}
+            y2={mobile.plotBottom}
+            stroke-opacity={tick.value === 0 ? ".2" : ".1"}
+            stroke-dasharray={tick.value === 0 ? undefined : "3,4"}
+          />
+        ))}
+      </g>
+      <g fill-opacity=".72" font-size="10.5">
+        {mobile.ticks.map((tick, idx) => (
+          <text
+            x={tick.x}
+            y={mobile.plotBottom + 16}
+            text-anchor={idx === 0 ? "start" : idx === mobile.ticks.length - 1 ? "end" : "middle"}
+          >
+            {tick.label}
+          </text>
+        ))}
+      </g>
+      {mobile.referenceLine && (
+        <g fill="var(--color-primary)" stroke="var(--color-primary)">
+          <line
+            x1={mobile.referenceLine.x}
+            y1={mobile.plotTop - 4}
+            x2={mobile.referenceLine.x}
+            y2={mobile.plotBottom}
+            stroke-opacity=".55"
+            stroke-dasharray="3,3"
+          />
+          <text
+            x={mobile.referenceLine.labelX}
+            y={mobile.plotTop - 9}
+            text-anchor={mobile.referenceLine.anchor}
+            stroke="none"
+            font-size="10.5"
+            font-weight="500"
+          >
+            {mobile.referenceLine.label}
+          </text>
+        </g>
+      )}
+      {mobile.rows.map((row) => {
+        const isPrimary = !mobile.hasHighlights || row.highlight;
+        const fillOpacity = !mobile.hasHighlights ? ".8" : row.highlight ? ".85" : ".28";
+        const titleText = `${row.label}: ${row.valueLabel}${row.note ? ` — ${row.note}` : ""}`;
+        return (
+          <g>
+            <title>{titleText}</title>
+            <text x={mobile.plotLeft} y={row.labelY} fill-opacity=".9">
+              {row.label}
+            </text>
+            <text
+              x={mobile.plotRight}
+              y={row.labelY}
+              text-anchor="end"
+              fill={mobile.hasHighlights && row.highlight ? "var(--color-primary)" : undefined}
+              font-weight="600"
+            >
+              {row.valueLabel}
+            </text>
+            <rect
+              x={mobile.plotLeft}
+              y={row.barY}
+              width={mobile.plotRight - mobile.plotLeft}
+              height={row.barHeight}
+              rx="4"
+              fill-opacity=".06"
+            />
+            <rect
+              x={mobile.plotLeft}
+              y={row.barY}
+              width={row.barWidth}
+              height={row.barHeight}
+              rx="4"
+              fill={isPrimary ? "var(--color-primary)" : undefined}
+              fill-opacity={fillOpacity}
+            />
+          </g>
+        );
+      })}
+    </svg>
+  </div>
 
   <div class="sr-only">
     <table>
@@ -73,167 +273,11 @@ const chartPayload = {
         {data.map((item) => (
           <tr>
             <td>{item.label}</td>
-            <td>{item.valueLabel ?? `${valuePrefix}${item.value}${valueSuffix}`}</td>
+            <td>{formatBarItemValue(item, valuePrefix, valueSuffix)}</td>
             <td>{item.note ?? ""}</td>
           </tr>
         ))}
       </tbody>
     </table>
   </div>
-
-  <script
-    slot="after"
-    type="application/json"
-    data-chart-config
-    set:html={serializeJsonForScript(chartPayload)}
-  />
 </ChartFigure>
-
-<script>
-  import {
-    loadPlot,
-    mountPlotSvg,
-    observeLazyMount,
-    observeResize,
-    PLOT_BASE_STYLE,
-  } from "../lib/plot-mount";
-  import type * as ChartTypes from "../lib/plot-mount";
-
-  interface BarChartConfig {
-    valuePrefix?: string;
-    valueSuffix?: string;
-    xMax?: number;
-    referenceLine?: ChartTypes.BarChartReference;
-    data: ChartTypes.BarChartItem[];
-  }
-
-  async function mountBarChart(figure: HTMLElement): Promise<void> {
-    const mount = figure.querySelector<HTMLElement>("[data-chart-mount]");
-    const configEl = figure.querySelector<HTMLScriptElement>("script[data-chart-config]");
-    if (!mount || !configEl) return;
-
-    const config = JSON.parse(configEl.textContent || "{}") as BarChartConfig;
-    const data = config.data ?? [];
-    if (data.length === 0) return;
-
-    const Plot = await loadPlot();
-
-    const prefix = config.valuePrefix ?? "";
-    const suffix = config.valueSuffix ?? "";
-    const formatValue = (item: ChartTypes.BarChartItem): string =>
-      item.valueLabel ?? `${prefix}${item.value}${suffix}`;
-
-    const hasHighlights = data.some((d) => d.highlight);
-    const maxVal = Math.max(...data.map((d) => d.value));
-    const xDomainMax = config.xMax ?? Math.ceil((maxVal * 1.18) / 10) * 10;
-    const maxLabelLen = Math.max(...data.map((d) => d.label.length));
-    const maxValueLen = Math.max(...data.map((d) => formatValue(d).length));
-    const labelsInOrder = data.map((d) => d.label);
-    let lastWidth = 0;
-
-    const render = (): void => {
-      const width = Math.max(280, Math.round(mount.clientWidth || 580));
-      if (width === lastWidth) return;
-      lastWidth = width;
-
-      const isCompact = width < 440;
-      const isWide = width >= 720;
-      const marginLeft = Math.min(
-        isCompact ? 124 : isWide ? 196 : 176,
-        Math.max(54, Math.round(maxLabelLen * 6.9 + 14)),
-      );
-      const marginRight = Math.max(46, Math.round(maxValueLen * 7.2 + 16));
-      const height = Math.max(150, data.length * 38 + (config.referenceLine ? 56 : 36));
-
-      const svg = Plot.plot({
-        width,
-        height,
-        marginTop: config.referenceLine ? 28 : 10,
-        marginRight,
-        marginBottom: 28,
-        marginLeft,
-        style: PLOT_BASE_STYLE,
-        x: {
-          domain: [0, xDomainMax],
-          label: null,
-          ticks: isCompact ? 3 : isWide ? 5 : 4,
-          tickFormat: (d: number) => `${prefix}${d}${suffix}`,
-        },
-        y: {
-          domain: labelsInOrder,
-          label: null,
-          padding: 0.28,
-        },
-        marks: [
-          Plot.gridX({
-            ticks: isCompact ? 3 : isWide ? 5 : 4,
-            stroke: "var(--color-base-content)",
-            strokeOpacity: 0.12,
-            strokeDasharray: "3,4",
-          }),
-          Plot.ruleX([0], {
-            stroke: "var(--color-base-content)",
-            strokeOpacity: 0.24,
-          }),
-          ...(config.referenceLine
-            ? [
-                Plot.ruleX([config.referenceLine.value], {
-                  stroke: "var(--color-primary)",
-                  strokeOpacity: 0.5,
-                  strokeDasharray: "3,3",
-                }),
-                Plot.text([config.referenceLine], {
-                  x: "value",
-                  frameAnchor: "top",
-                  text: "label",
-                  dy: -14,
-                  fill: "var(--color-primary)",
-                  fontSize: 10.5,
-                  fontWeight: 500,
-                }),
-              ]
-            : []),
-          Plot.barX(data, {
-            x: "value",
-            y: "label",
-            rx: 4,
-            fill: (d: ChartTypes.BarChartItem) =>
-              !hasHighlights || d.highlight ? "var(--color-primary)" : "var(--color-base-content)",
-            fillOpacity: (d: ChartTypes.BarChartItem) =>
-              !hasHighlights ? 0.8 : d.highlight ? 0.85 : 0.25,
-          }),
-          Plot.text(data, {
-            x: "value",
-            y: "label",
-            text: (d: ChartTypes.BarChartItem) => formatValue(d),
-            dx: 8,
-            textAnchor: "start",
-            fill: (d: ChartTypes.BarChartItem) =>
-              hasHighlights && d.highlight ? "var(--color-primary)" : "var(--color-base-content)",
-            fontWeight: 500,
-            fontSize: 11,
-          }),
-          Plot.tip(
-            data,
-            Plot.pointerY({
-              x: "value",
-              y: "label",
-              fill: "var(--color-base-100)",
-              stroke: "var(--color-primary)",
-              strokeWidth: 1.25,
-              title: (d: ChartTypes.BarChartItem) =>
-                `${d.label}: ${formatValue(d)}${d.note ? `\n${d.note}` : ""}`,
-            }),
-          ),
-        ],
-      });
-
-      mountPlotSvg(mount, svg);
-    };
-
-    render();
-    observeResize(mount, render);
-  }
-
-  observeLazyMount(document.querySelectorAll<HTMLElement>("[data-bar-chart]"), mountBarChart);
-</script>

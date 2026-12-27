@@ -165,10 +165,17 @@ test.describe("interactive behaviors", () => {
     await expect(page.locator("#items-count")).toHaveText("2");
     await expect(page.locator("#unassigned-alert")).toBeVisible();
 
-    // Assign Ramen to Alex, split Gyoza among everyone
+    // Assign Ramen to Alex, split Gyoza among everyone, then test uneven 2:1 share weight
     await page.getByRole("button", { name: "Alex — Ramen" }).click();
     await page.getByRole("button", { name: "All — split Gyoza evenly" }).click();
     await expect(page.locator("#unassigned-alert")).toBeHidden();
+
+    // Bump Alex to 2 shares on Gyoza (2/3 vs 1/3) and verify uneven split hint + exact total
+    await page.getByRole("button", { name: /Increase shares for Alex on Gyoza/ }).click();
+    await expect(page.locator("#items-list")).toContainText("3 shares · 2 people (uneven)");
+    // Step back down to equal 1:1 split for the downstream $39.00 persistence check
+    await page.getByRole("button", { name: /Decrease shares for Alex on Gyoza/ }).click();
+    await expect(page.locator("#items-list")).toContainText("~$5.00 each · 2 people");
 
     // Set tax to $3.00 and tip preset to 20% ($6.00) -> Grand Total $39.00
     await page.locator("#tax-value-input").fill("3.00");
@@ -304,6 +311,30 @@ test.describe("interactive behaviors", () => {
       "Signature verified locally (HS256).",
     );
 
+    // Switch to Edit & Re-sign mode: re-sign HS256 live, then generate ES256 keypair and verify via JWKS
+    await page.locator('button[data-jwt-mode="edit"]').click();
+    await expect(page.locator("#jwt-edit-section")).toBeVisible();
+    await page.locator('button[data-jwt-claim-helper="exp-24h"]').click();
+    await expect(page.locator("#jwt-sign-status")).toContainText("Re-signed locally with HS256.");
+
+    await page.locator("#jwt-sign-alg").selectOption("ES256");
+    await page.locator("#jwt-gen-keypair-btn").click();
+    await expect(page.locator("#jwt-alg-badge")).toHaveText("alg: ES256");
+    await expect(page.locator("#jwt-sign-status")).toContainText("Re-signed locally with ES256.");
+    await page.locator('#jwt-verify-form button[type="submit"]').click();
+    await expect(page.locator("#jwt-verify-status")).toContainText(
+      "Signature verified locally via JWKS (ES256",
+    );
+
+    // Return to Inspect mode for the visual snapshot (#jwt-verify-details is already open)
+    await page.locator("#jwt-load-sample").click();
+    await page.locator('button[data-jwt-mode="inspect"]').click();
+    await page.locator("#jwt-secret-input").fill("demo-secret-key-not-for-production");
+    await page.locator('#jwt-verify-form button[type="submit"]').click();
+    await expect(page.locator("#jwt-verify-status")).toContainText(
+      "Signature verified locally (HS256).",
+    );
+
     // Privacy check: zero tool storage written
     const stored = await page.evaluate(() => localStorage.getItem("stephenpark:tool:jwt-decoder"));
     expect(stored).toBeNull();
@@ -359,6 +390,26 @@ test.describe("interactive behaviors", () => {
     expect(renderedRows).toBeGreaterThan(20);
     expect(renderedRows).toBeLessThan(200);
 
+    // File upload + Prev/Next change hunk navigation + .diff patch download
+    await page.locator("#diff-left-file").setInputFiles({
+      name: "before.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("line 1\nline 2\nline 3\nline 4\nline 5\n"),
+    });
+    await page.locator("#diff-right-file").setInputFiles({
+      name: "after.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("line 1\nLINE TWO\nline 3\nline 4\nLINE FIVE\n"),
+    });
+    await expect(page.locator("#diff-left-filename")).toHaveText("before.txt");
+    await expect(page.locator("#diff-right-filename")).toHaveText("after.txt");
+    await expect(page.locator("#diff-hunk-nav")).toBeVisible();
+    await page.locator("#diff-next-hunk").click();
+    await expect(page.locator("#diff-hunk-counter")).toHaveText("1 / 2");
+    await page.locator("#diff-next-hunk").click();
+    await expect(page.locator("#diff-hunk-counter")).toHaveText("2 / 2");
+    await expect(page.locator("#diff-download-btn")).toBeVisible();
+
     const stored = await page.evaluate(() => localStorage.getItem("stephenpark:tool:diff-checker"));
     expect(stored).toBeNull();
 
@@ -385,6 +436,23 @@ test.describe("interactive behaviors", () => {
     await page.locator('button[data-img-format="image/png"]').click();
     await expect(page.locator("#img-quality-readout")).toHaveText("Lossless");
     await expect(page.locator("#img-out-meta")).toContainText("PNG");
+
+    // Batch upload of multiple images surfaces Batch Queue and enables ZIP export
+    // Minimal valid 1x1 PNG buffer
+    const tinyPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await page.locator("#img-clear-btn").click();
+    await page.locator("#img-file-input").setInputFiles([
+      { name: "first.png", mimeType: "image/png", buffer: tinyPng },
+      { name: "second.png", mimeType: "image/png", buffer: tinyPng },
+    ]);
+    await expect(page.locator("#img-batch-section")).toBeVisible();
+    await expect(page.locator("#img-batch-list li")).toHaveCount(2);
+    await expect(page.locator("#img-download-zip-btn")).toBeVisible();
+    await expect(page.locator("#img-download-zip-btn")).toBeEnabled();
+    await expect(page.locator("#img-download-zip-label")).toContainText("Download all (2) as .zip");
 
     const stored = await page.evaluate(() =>
       localStorage.getItem("stephenpark:tool:image-compressor"),
@@ -453,6 +521,22 @@ test.describe("interactive behaviors", () => {
     await page.getByRole("link", { name: "Back to Home" }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: "Stephen Park" })).toBeVisible();
+  });
+});
+
+test.describe("mobile layout regressions", () => {
+  test.skip(({ isMobile }) => !isMobile, "Mobile layout specs run on mobile viewport");
+
+  test("bill splitter gives item name inputs full width on mobile", async ({ page }) => {
+    await page.goto("/tools/bill-splitter");
+    await waitForPageReady(page);
+
+    await page.locator("#load-sample-btn").click();
+    const firstNameWidth = await page
+      .locator('#items-list input[data-item-field="name"]')
+      .first()
+      .evaluate((node) => node.getBoundingClientRect().width);
+    expect(firstNameWidth).toBeGreaterThanOrEqual(220);
   });
 });
 

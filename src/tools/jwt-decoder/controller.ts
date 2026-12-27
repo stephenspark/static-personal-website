@@ -1,9 +1,10 @@
-import { initCopyButtons } from "../shared/copy";
+import { copyTextWithFeedback, initCopyButtons } from "../shared/copy";
 import { renderHighlightedJson } from "../shared/json-highlight";
 import {
   decodeJwt,
   formatEpochTimestamp,
   formatRelativeDelta,
+  parseJwtJsonSegment,
   SAMPLE_JWT,
   SAMPLE_JWT_SECRET,
   type DecodedJwt,
@@ -13,6 +14,8 @@ import {
 const el = <T extends HTMLElement = HTMLElement>(id: string): T | null =>
   document.getElementById(id) as T | null;
 
+type WorkspaceMode = "inspect" | "edit";
+
 export function initJwtDecoder(): void {
   const root = el("jwt-decoder-app");
   if (!root) return;
@@ -20,6 +23,7 @@ export function initJwtDecoder(): void {
   initCopyButtons();
 
   const tokenInput = el<HTMLTextAreaElement>("jwt-input");
+  const copyTokenBtn = el<HTMLButtonElement>("jwt-copy-token-btn");
   const loadSampleBtn = el<HTMLButtonElement>("jwt-load-sample");
   const clearBtn = el<HTMLButtonElement>("jwt-clear-btn");
   const strippedHint = el("jwt-stripped-hint");
@@ -35,11 +39,34 @@ export function initJwtDecoder(): void {
   const unsignedAlert = el("jwt-unsigned-alert");
   const segmentSizesEl = el("jwt-segment-sizes");
 
+  const modeButtons = Array.from(root.querySelectorAll<HTMLButtonElement>("button[data-jwt-mode]"));
+  const inspectGrid = el("jwt-inspect-grid");
+  const editSection = el("jwt-edit-section");
+
   const headerCode = el("jwt-header-json");
   const payloadCode = el("jwt-payload-json");
   const claimsList = el("jwt-claims-list");
   const claimsEmpty = el("jwt-claims-empty");
   const tzButtons = Array.from(root.querySelectorAll<HTMLButtonElement>("button[data-tz-mode]"));
+
+  // Editor & re-signing elements
+  const headerEditor = el<HTMLTextAreaElement>("jwt-header-editor");
+  const payloadEditor = el<HTMLTextAreaElement>("jwt-payload-editor");
+  const headerEditErr = el("jwt-header-edit-err");
+  const payloadEditErr = el("jwt-payload-edit-err");
+  const signAlgSelect = el<HTMLSelectElement>("jwt-sign-alg");
+  const claimHelperButtons = Array.from(
+    root.querySelectorAll<HTMLButtonElement>("button[data-jwt-claim-helper]"),
+  );
+  const signForm = el<HTMLFormElement>("jwt-sign-form");
+  const signSecretWrap = el("jwt-sign-secret-wrap");
+  const signSecretInput = el<HTMLInputElement>("jwt-sign-secret");
+  const signSecretToggle = el<HTMLButtonElement>("jwt-sign-secret-toggle");
+  const signSecretBase64 = el<HTMLInputElement>("jwt-sign-secret-base64");
+  const signPrivKeyWrap = el("jwt-sign-privkey-wrap");
+  const signPrivKeyInput = el<HTMLTextAreaElement>("jwt-sign-privkey");
+  const genKeyPairBtn = el<HTMLButtonElement>("jwt-gen-keypair-btn");
+  const signStatusEl = el("jwt-sign-status");
 
   // Signature verification elements
   const verifyDetails = el<HTMLDetailsElement>("jwt-verify-details");
@@ -54,8 +81,11 @@ export function initJwtDecoder(): void {
   const verifyStatusEl = el("jwt-verify-status");
 
   let currentDecoded: DecodedJwt | null = null;
+  let workspaceMode: WorkspaceMode = "inspect";
   let tzMode: TimestampDisplayMode = "local";
   let tickTimer: number | null = null;
+  let liveResignTimer: number | null = null;
+  let suppressEditorSync = false;
 
   const stopTick = (): void => {
     if (tickTimer !== null) {
@@ -72,6 +102,22 @@ export function initJwtDecoder(): void {
     }
   };
 
+  const resetSignStatus = (): void => {
+    if (signStatusEl) {
+      signStatusEl.hidden = true;
+      signStatusEl.textContent = "";
+      signStatusEl.className = "mt-3 rounded-lg px-3 py-2 text-xs font-medium";
+    }
+  };
+
+  const setSignKeyVisibility = (alg: string): void => {
+    const isHmac = alg.startsWith("HS");
+    const isNone = alg.toLowerCase() === "none";
+    if (signSecretWrap) signSecretWrap.hidden = !isHmac;
+    if (signPrivKeyWrap) signPrivKeyWrap.hidden = isHmac || isNone;
+    if (genKeyPairBtn) genKeyPairBtn.hidden = isHmac || isNone;
+  };
+
   const syncVerifyKeyFields = (decoded: DecodedJwt | null): void => {
     const alg = decoded?.alg ?? "";
     const isHmac = alg.startsWith("HS");
@@ -86,7 +132,42 @@ export function initJwtDecoder(): void {
       } else if (isHmac) {
         verifyAlgNote.textContent = `Algorithm ${alg}: enter the shared HMAC secret (never leaves this tab).`;
       } else {
-        verifyAlgNote.textContent = `Algorithm ${alg}: paste a SPKI PEM public key or public JWK JSON.`;
+        verifyAlgNote.textContent = `Algorithm ${alg}: paste a SPKI PEM public key, public JWK, or JWKS key set.`;
+      }
+    }
+  };
+
+  const syncEditorsFromDecoded = (decoded: DecodedJwt): void => {
+    if (headerEditor) headerEditor.value = decoded.headerJson;
+    if (payloadEditor) payloadEditor.value = decoded.payloadJson;
+    if (headerEditErr) headerEditErr.hidden = true;
+    if (payloadEditErr) payloadEditErr.hidden = true;
+    headerEditor?.removeAttribute("aria-invalid");
+    payloadEditor?.removeAttribute("aria-invalid");
+
+    const alg = decoded.alg ?? "HS256";
+    if (signAlgSelect) {
+      const hasOption = Array.from(signAlgSelect.options).some((opt) => opt.value === alg);
+      if (hasOption) signAlgSelect.value = alg;
+    }
+    setSignKeyVisibility(signAlgSelect?.value ?? alg);
+  };
+
+  const syncWorkspaceMode = (): void => {
+    for (const btn of modeButtons) {
+      btn.setAttribute("aria-pressed", btn.dataset.jwtMode === workspaceMode ? "true" : "false");
+    }
+    if (inspectGrid) inspectGrid.hidden = workspaceMode !== "inspect";
+    if (editSection) editSection.hidden = workspaceMode !== "edit";
+    if (workspaceMode === "edit" && currentDecoded) {
+      syncEditorsFromDecoded(currentDecoded);
+      if (
+        signSecretInput &&
+        signSecretInput.value.length === 0 &&
+        verifySecretInput &&
+        verifySecretInput.value.length > 0
+      ) {
+        signSecretInput.value = verifySecretInput.value;
       }
     }
   };
@@ -283,19 +364,127 @@ export function initJwtDecoder(): void {
 
     if (headerCode) renderHighlightedJson(headerCode, result.headerJson);
     if (payloadCode) renderHighlightedJson(payloadCode, result.payloadJson);
+    if (!suppressEditorSync) {
+      syncEditorsFromDecoded(result);
+    }
 
     updateExpiryAndClaims();
     syncVerifyKeyFields(result);
     startTickIfNeeded();
   };
 
-  tokenInput?.addEventListener("input", renderFromInput);
+  const runSignFromEditors = async (silentOnMissingKey = false): Promise<void> => {
+    if (!headerEditor || !payloadEditor) return;
+
+    const parsedHeader = parseJwtJsonSegment(headerEditor.value, true);
+    if (!parsedHeader.ok) {
+      headerEditor.setAttribute("aria-invalid", "true");
+      if (headerEditErr) {
+        headerEditErr.textContent = `Invalid header JSON: ${parsedHeader.error}`;
+        headerEditErr.hidden = false;
+      }
+      return;
+    }
+    headerEditor.removeAttribute("aria-invalid");
+    if (headerEditErr) headerEditErr.hidden = true;
+
+    const parsedPayload = parseJwtJsonSegment(payloadEditor.value, false);
+    if (!parsedPayload.ok) {
+      payloadEditor.setAttribute("aria-invalid", "true");
+      if (payloadEditErr) {
+        payloadEditErr.textContent = `Invalid payload JSON: ${parsedPayload.error}`;
+        payloadEditErr.hidden = false;
+      }
+      return;
+    }
+    payloadEditor.removeAttribute("aria-invalid");
+    if (payloadEditErr) payloadEditErr.hidden = true;
+
+    const headerObj = parsedHeader.value as Record<string, unknown>;
+    const alg =
+      (typeof headerObj.alg === "string" && headerObj.alg.trim()) ||
+      signAlgSelect?.value ||
+      "HS256";
+    setSignKeyVisibility(alg);
+
+    const isHmac = alg.startsWith("HS");
+    const keyInput = isHmac ? (signSecretInput?.value ?? "") : (signPrivKeyInput?.value ?? "");
+    if (silentOnMissingKey && alg.toLowerCase() !== "none" && keyInput.trim().length === 0) {
+      return;
+    }
+
+    const { signJwt } = await import("./verify");
+    const signed = await signJwt({
+      header: { ...headerObj, alg },
+      payload: parsedPayload.value,
+      keyInput,
+      secretIsBase64: Boolean(signSecretBase64?.checked),
+    });
+
+    if (!signed.ok) {
+      if (signStatusEl) {
+        signStatusEl.hidden = false;
+        signStatusEl.textContent = signed.message;
+        signStatusEl.className = "mt-3 rounded-lg px-3 py-2 text-xs font-medium dev-badge-err";
+      }
+      return;
+    }
+
+    if (tokenInput) {
+      suppressEditorSync = true;
+      tokenInput.value = signed.token;
+      renderFromInput();
+      suppressEditorSync = false;
+    }
+
+    if (isHmac && verifySecretInput && signSecretInput) {
+      verifySecretInput.value = signSecretInput.value;
+      if (verifySecretBase64 && signSecretBase64) {
+        verifySecretBase64.checked = signSecretBase64.checked;
+      }
+    }
+
+    if (signStatusEl) {
+      signStatusEl.hidden = false;
+      signStatusEl.textContent = signed.message;
+      signStatusEl.className =
+        signed.alg === "none"
+          ? "mt-3 rounded-lg border border-primary/35 bg-primary/12 px-3 py-2 text-xs font-medium text-base-content"
+          : "mt-3 rounded-lg px-3 py-2 text-xs font-medium dev-badge-ok";
+    }
+    if (liveRegion && !silentOnMissingKey) {
+      liveRegion.textContent = signed.message;
+    }
+  };
+
+  const scheduleLiveResign = (): void => {
+    if (workspaceMode !== "edit") return;
+    if (liveResignTimer !== null) window.clearTimeout(liveResignTimer);
+    liveResignTimer = window.setTimeout(() => {
+      liveResignTimer = null;
+      void runSignFromEditors(true);
+    }, 180);
+  };
+
+  tokenInput?.addEventListener("input", () => {
+    resetSignStatus();
+    renderFromInput();
+  });
+
+  copyTokenBtn?.addEventListener("click", () => {
+    const token = tokenInput?.value.trim() ?? "";
+    if (!token) return;
+    void copyTextWithFeedback(copyTokenBtn, token, "Token copied");
+  });
 
   loadSampleBtn?.addEventListener("click", () => {
     if (!tokenInput) return;
     tokenInput.value = SAMPLE_JWT;
     if (verifySecretInput) verifySecretInput.value = SAMPLE_JWT_SECRET;
     if (verifySecretBase64) verifySecretBase64.checked = false;
+    if (signSecretInput) signSecretInput.value = SAMPLE_JWT_SECRET;
+    if (signSecretBase64) signSecretBase64.checked = false;
+    resetSignStatus();
     renderFromInput();
     if (liveRegion) liveRegion.textContent = "Loaded sample HS256 JWT.";
   });
@@ -304,10 +493,124 @@ export function initJwtDecoder(): void {
     if (tokenInput) tokenInput.value = "";
     if (verifySecretInput) verifySecretInput.value = "";
     if (verifyPubKeyInput) verifyPubKeyInput.value = "";
+    if (signSecretInput) signSecretInput.value = "";
+    if (signPrivKeyInput) signPrivKeyInput.value = "";
     if (verifyDetails) verifyDetails.open = false;
+    workspaceMode = "inspect";
+    syncWorkspaceMode();
+    resetSignStatus();
     renderFromInput();
     tokenInput?.focus();
     if (liveRegion) liveRegion.textContent = "Cleared JWT input.";
+  });
+
+  for (const btn of modeButtons) {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.jwtMode as WorkspaceMode | undefined;
+      if (!next || next === workspaceMode) return;
+      workspaceMode = next;
+      syncWorkspaceMode();
+    });
+  }
+
+  signAlgSelect?.addEventListener("change", () => {
+    const nextAlg = signAlgSelect.value;
+    setSignKeyVisibility(nextAlg);
+    if (headerEditor) {
+      const parsed = parseJwtJsonSegment(headerEditor.value, true);
+      if (parsed.ok) {
+        const nextHeader = { ...(parsed.value as Record<string, unknown>), alg: nextAlg };
+        headerEditor.value = JSON.stringify(nextHeader, null, 2);
+      }
+    }
+    resetSignStatus();
+    scheduleLiveResign();
+  });
+
+  for (const btn of claimHelperButtons) {
+    btn.addEventListener("click", () => {
+      if (!payloadEditor) return;
+      const parsed = parseJwtJsonSegment(payloadEditor.value, false);
+      if (
+        !parsed.ok ||
+        !parsed.value ||
+        typeof parsed.value !== "object" ||
+        Array.isArray(parsed.value)
+      ) {
+        return;
+      }
+      const nextPayload = { ...(parsed.value as Record<string, unknown>) };
+      const nowSec = Math.floor(Date.now() / 1000);
+      const helper = btn.dataset.jwtClaimHelper;
+      if (helper === "iat-now") {
+        nextPayload.iat = nowSec;
+      } else if (helper === "exp-1h") {
+        nextPayload.exp = nowSec + 3_600;
+      } else if (helper === "exp-24h") {
+        nextPayload.exp = nowSec + 86_400;
+      }
+      payloadEditor.value = JSON.stringify(nextPayload, null, 2);
+      void runSignFromEditors(false);
+    });
+  }
+
+  headerEditor?.addEventListener("input", scheduleLiveResign);
+  payloadEditor?.addEventListener("input", scheduleLiveResign);
+  signSecretInput?.addEventListener("input", scheduleLiveResign);
+  signSecretBase64?.addEventListener("change", scheduleLiveResign);
+  signPrivKeyInput?.addEventListener("input", scheduleLiveResign);
+
+  signSecretToggle?.addEventListener("click", () => {
+    if (!signSecretInput) return;
+    const isPassword = signSecretInput.type === "password";
+    signSecretInput.type = isPassword ? "text" : "password";
+    signSecretToggle.setAttribute("aria-pressed", isPassword ? "true" : "false");
+    signSecretToggle.setAttribute(
+      "aria-label",
+      isPassword ? "Hide signing secret" : "Show signing secret",
+    );
+  });
+
+  genKeyPairBtn?.addEventListener("click", () => {
+    const alg = signAlgSelect?.value ?? "ES256";
+    genKeyPairBtn.disabled = true;
+    void import("./verify")
+      .then(async ({ generateEphemeralKeyPair }) => {
+        const pair = await generateEphemeralKeyPair(alg);
+        if (signPrivKeyInput) signPrivKeyInput.value = pair.privateJwk;
+        if (verifyPubKeyInput) verifyPubKeyInput.value = pair.publicJwks;
+        if (headerEditor) {
+          const parsed = parseJwtJsonSegment(headerEditor.value, true);
+          if (parsed.ok) {
+            const nextHeader = {
+              ...(parsed.value as Record<string, unknown>),
+              alg,
+              kid: pair.kid,
+            };
+            headerEditor.value = JSON.stringify(nextHeader, null, 2);
+          }
+        }
+        await runSignFromEditors(false);
+        if (liveRegion) {
+          liveRegion.textContent = `Generated ephemeral ${alg} key pair (${pair.kid}) and populated JWKS verifier.`;
+        }
+      })
+      .catch((err: unknown) => {
+        if (signStatusEl) {
+          signStatusEl.hidden = false;
+          signStatusEl.textContent =
+            err instanceof Error ? err.message : "Could not generate key pair.";
+          signStatusEl.className = "mt-3 rounded-lg px-3 py-2 text-xs font-medium dev-badge-err";
+        }
+      })
+      .finally(() => {
+        genKeyPairBtn.disabled = false;
+      });
+  });
+
+  signForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void runSignFromEditors(false);
   });
 
   for (const btn of tzButtons) {

@@ -2,14 +2,21 @@ import { describe, expect, test } from "vitest";
 import {
   base64UrlToBytes,
   decodeJwt,
+  encodeBase64UrlJson,
   formatEpochTimestamp,
   formatRelativeDelta,
   MAX_JWT_CHARS,
   normalizeJwtInput,
+  parseJwtJsonSegment,
   SAMPLE_JWT,
   SAMPLE_JWT_SECRET,
 } from "../../src/tools/jwt-decoder/engine";
-import { MAX_VERIFY_KEY_CHARS, verifyJwtSignature } from "../../src/tools/jwt-decoder/verify";
+import {
+  generateEphemeralKeyPair,
+  MAX_VERIFY_KEY_CHARS,
+  signJwt,
+  verifyJwtSignature,
+} from "../../src/tools/jwt-decoder/verify";
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString("base64url");
@@ -156,7 +163,7 @@ describe("jwt-decoder Web Crypto verification", () => {
       secretIsBase64: false,
     });
     expect(oversizedKey.status).toBe("error");
-    expect(oversizedKey.message).toContain("32 KB");
+    expect(oversizedKey.message).toContain("64 KB");
   });
 
   test("rejects unsigned tokens and unsupported algorithms cleanly", async () => {
@@ -212,5 +219,112 @@ describe("jwt-decoder Web Crypto verification", () => {
       secretIsBase64: false,
     });
     expect(pemResult.status).toBe("valid");
+  });
+
+  test("verifies JWTs against JWKS key sets matching kid and reports kid mismatches", async () => {
+    const pairA = await generateEphemeralKeyPair("ES256");
+    const pairB = await generateEphemeralKeyPair("ES256");
+    const pubA = (JSON.parse(pairA.publicJwks) as { keys: JsonWebKey[] }).keys[0];
+    const pubB = (JSON.parse(pairB.publicJwks) as { keys: JsonWebKey[] }).keys[0];
+    const combinedJwks = JSON.stringify({ keys: [pubA, pubB] });
+
+    const signed = await signJwt({
+      header: { alg: "ES256", typ: "JWT", kid: pairB.kid },
+      payload: { sub: "jwks-user", role: "admin" },
+      keyInput: pairB.privateJwk,
+    });
+    expect(signed.ok).toBe(true);
+    if (!signed.ok) return;
+
+    const decoded = decodeJwt(signed.token);
+    expect(decoded.kind).toBe("valid");
+    if (decoded.kind !== "valid") return;
+
+    const verified = await verifyJwtSignature(decoded, {
+      keyInput: combinedJwks,
+      secretIsBase64: false,
+    });
+    expect(verified.status).toBe("valid");
+    expect(verified.message).toContain(pairB.kid);
+
+    const wrongKidSigned = await signJwt({
+      header: { alg: "ES256", typ: "JWT", kid: "missing-kid" },
+      payload: { sub: "jwks-user" },
+      keyInput: pairB.privateJwk,
+    });
+    expect(wrongKidSigned.ok).toBe(true);
+    if (!wrongKidSigned.ok) return;
+    const decodedWrongKid = decodeJwt(wrongKidSigned.token);
+    expect(decodedWrongKid.kind).toBe("valid");
+    if (decodedWrongKid.kind !== "valid") return;
+
+    const mismatch = await verifyJwtSignature(decodedWrongKid, {
+      keyInput: combinedJwks,
+      secretIsBase64: false,
+    });
+    expect(mismatch.status).toBe("invalid");
+    expect(mismatch.message).toContain("missing-kid");
+  });
+
+  test("encodes and signs HS256, unsigned none, and PKCS#8 ES256 tokens locally", async () => {
+    expect(encodeBase64UrlJson({ alg: "HS256" })).toBe("eyJhbGciOiJIUzI1NiJ9");
+    expect(parseJwtJsonSegment('{"alg":"HS256"}', true)).toEqual({
+      ok: true,
+      value: { alg: "HS256" },
+    });
+    expect(parseJwtJsonSegment("[1,2]", true).ok).toBe(false);
+    expect(parseJwtJsonSegment("{bad", false).ok).toBe(false);
+
+    const hsSigned = await signJwt({
+      header: { alg: "HS256", typ: "JWT" },
+      payload: { sub: "re-signed-user", exp: 1900000000 },
+      keyInput: "my-local-secret",
+    });
+    expect(hsSigned.ok).toBe(true);
+    if (!hsSigned.ok) return;
+
+    const hsDecoded = decodeJwt(hsSigned.token);
+    expect(hsDecoded.kind).toBe("valid");
+    if (hsDecoded.kind !== "valid") return;
+    const hsVerified = await verifyJwtSignature(hsDecoded, {
+      keyInput: "my-local-secret",
+      secretIsBase64: false,
+    });
+    expect(hsVerified.status).toBe("valid");
+
+    const noneSigned = await signJwt({
+      header: { alg: "none", typ: "JWT" },
+      payload: { sub: "unsigned" },
+      keyInput: "",
+    });
+    expect(noneSigned.ok).toBe(true);
+    if (noneSigned.ok) {
+      expect(noneSigned.token.endsWith(".")).toBe(true);
+    }
+
+    const ecPair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+      "sign",
+      "verify",
+    ]);
+    const pkcs8 = await crypto.subtle.exportKey("pkcs8", ecPair.privateKey);
+    const privPem = `-----BEGIN PRIVATE KEY-----\n${Buffer.from(pkcs8).toString("base64")}\n-----END PRIVATE KEY-----`;
+    const spki = await crypto.subtle.exportKey("spki", ecPair.publicKey);
+    const pubPem = `-----BEGIN PUBLIC KEY-----\n${Buffer.from(spki).toString("base64")}\n-----END PUBLIC KEY-----`;
+
+    const ecSigned = await signJwt({
+      header: { alg: "ES256", typ: "JWT" },
+      payload: { sub: "pem-user" },
+      keyInput: privPem,
+    });
+    expect(ecSigned.ok).toBe(true);
+    if (!ecSigned.ok) return;
+    const ecDecoded = decodeJwt(ecSigned.token);
+    expect(ecDecoded.kind).toBe("valid");
+    if (ecDecoded.kind !== "valid") return;
+    const ecVerified = await verifyJwtSignature(ecDecoded, {
+      keyInput: pubPem,
+      secretIsBase64: false,
+    });
+    expect(ecVerified.status).toBe("valid");
   });
 });

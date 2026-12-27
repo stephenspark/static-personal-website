@@ -11,16 +11,16 @@ import "../../tools/shared/dev-tool.css";
   <main id="diff-checker-app" class="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-14">
     <div class="animate-fade-up">
       <!-- Top bar -->
-      <div class="flex items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <a
           href="/tools"
-          class="inline-flex items-center gap-1.5 font-mono text-xs text-base-content/65 transition-colors hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          class="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs whitespace-nowrap text-base-content/65 transition-colors hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <Icon name="arrow-left" size={13} />
           All tools
         </a>
-        <span class="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] whitespace-nowrap text-base-content/65">
-          <Icon name="shield-check" size={13} class="text-primary" />
+        <span class="inline-flex min-w-0 items-center gap-1.5 font-mono text-[11px] leading-snug text-base-content/65">
+          <Icon name="shield-check" size={13} class="shrink-0 text-primary" />
           In-memory only · Never saved or sent
         </span>
       </div>
@@ -61,9 +61,9 @@ import "../../tools/shared/dev-tool.css";
       </div>
 
       <p class="mt-2 max-w-2xl text-sm text-base-content/70">
-        Compare text, configs, JSON, or SQL locally in a background worker with inline highlights,
-        format-aware normalization, and virtualized scrolling (up to 200,000 lines / 10 MB per
-        side).
+        Compare text, configs, JSON, or SQL locally in a background worker with file upload, change
+        navigation, format-aware normalization, and virtualized scrolling (up to 200,000 lines / 10
+        MB per side).
       </p>
 
       <p id="diff-live-region" role="status" aria-live="polite" class="sr-only"></p>
@@ -182,13 +182,38 @@ import "../../tools/shared/dev-tool.css";
 
       <!-- Input Panes -->
       <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section class="flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-5">
-          <label
-            for="diff-left-input"
-            class="text-xs font-semibold tracking-wider text-base-content/75 uppercase"
-          >
-            Original
-          </label>
+        <section
+          id="diff-left-pane"
+          class="flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-4 transition-colors sm:p-5"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex min-w-0 items-center gap-2">
+              <label
+                for="diff-left-input"
+                class="text-xs font-semibold tracking-wider text-base-content/75 uppercase"
+              >
+                Original
+              </label>
+              <span
+                id="diff-left-filename"
+                hidden
+                class="max-w-44 truncate rounded-md bg-base-100/80 px-2 py-0.5 font-mono text-[11px] text-primary"
+              ></span>
+            </div>
+            <label
+              for="diff-left-file"
+              class="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-[11px] text-base-content/75 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary hover:border-base-content/25 hover:text-base-content"
+            >
+              <Icon name="upload" size={12} />
+              <span>Open file</span>
+              <input
+                id="diff-left-file"
+                type="file"
+                accept=".txt,.md,.json,.sql,.js,.ts,.tsx,.jsx,.css,.html,.xml,.yaml,.yml,.toml,.env,.csv,.log,.py,.go,.rs,.java,.c,.cpp,.h,.sh,.diff,.patch,text/*,application/json"
+                class="sr-only"
+              />
+            </label>
+          </div>
           <textarea
             id="diff-left-input"
             name="diff_original"
@@ -198,7 +223,7 @@ import "../../tools/shared/dev-tool.css";
             autocapitalize="none"
             spellcheck="false"
             aria-describedby="diff-left-error"
-            placeholder="Paste original text, code, or config..."
+            placeholder="Paste or drop original text, code, or config..."
             class="dev-field mt-2.5 min-h-44 w-full flex-1 resize-y p-3 font-mono text-xs leading-relaxed"
           ></textarea>
           <p
@@ -209,13 +234,38 @@ import "../../tools/shared/dev-tool.css";
           ></p>
         </section>
 
-        <section class="flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-5">
-          <label
-            for="diff-right-input"
-            class="text-xs font-semibold tracking-wider text-base-content/75 uppercase"
-          >
-            Modified
-          </label>
+        <section
+          id="diff-right-pane"
+          class="flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-4 transition-colors sm:p-5"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex min-w-0 items-center gap-2">
+              <label
+                for="diff-right-input"
+                class="text-xs font-semibold tracking-wider text-base-content/75 uppercase"
+              >
+                Modified
+              </label>
+              <span
+                id="diff-right-filename"
+                hidden
+                class="max-w-44 truncate rounded-md bg-base-100/80 px-2 py-0.5 font-mono text-[11px] text-primary"
+              ></span>
+            </div>
+            <label
+              for="diff-right-file"
+              class="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-[11px] text-base-content/75 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary hover:border-base-content/25 hover:text-base-content"
+            >
+              <Icon name="upload" size={12} />
+              <span>Open file</span>
+              <input
+                id="diff-right-file"
+                type="file"
+                accept=".txt,.md,.json,.sql,.js,.ts,.tsx,.jsx,.css,.html,.xml,.yaml,.yml,.toml,.env,.csv,.log,.py,.go,.rs,.java,.c,.cpp,.h,.sh,.diff,.patch,text/*,application/json"
+                class="sr-only"
+              />
+            </label>
+          </div>
           <textarea
             id="diff-right-input"
             name="diff_modified"
@@ -225,7 +275,7 @@ import "../../tools/shared/dev-tool.css";
             autocapitalize="none"
             spellcheck="false"
             aria-describedby="diff-right-error"
-            placeholder="Paste modified text, code, or config..."
+            placeholder="Paste or drop modified text, code, or config..."
             class="dev-field mt-2.5 min-h-44 w-full flex-1 resize-y p-3 font-mono text-xs leading-relaxed"
           ></textarea>
           <p
@@ -252,7 +302,7 @@ import "../../tools/shared/dev-tool.css";
         id="diff-empty-state"
         class="mt-5 rounded-2xl border border-base-content/10 bg-base-200/30 px-6 py-8 text-center text-sm text-base-content/65"
       >
-        Paste original and modified content above (or click
+        Paste or drop original and modified content above (or click{" "}
         <strong class="font-medium text-base-content">Load example</strong>) to compare line and
         inline token differences.
       </div>
@@ -273,7 +323,38 @@ import "../../tools/shared/dev-tool.css";
             </span>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <div
+              id="diff-hunk-nav"
+              hidden
+              role="group"
+              aria-label="Navigate differences"
+              class="inline-flex items-center gap-1 rounded-lg border border-base-content/14 bg-base-100/70 p-0.5 font-mono text-xs"
+            >
+              <button
+                id="diff-prev-hunk"
+                type="button"
+                aria-label="Previous difference"
+                title="Previous difference"
+                class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-base-content/75 transition-colors hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+              >
+                <Icon name="chevron-left" size={14} />
+              </button>
+              <span
+                id="diff-hunk-counter"
+                class="px-1.5 text-[11px] text-base-content/75 tabular-nums"
+              ></span>
+              <button
+                id="diff-next-hunk"
+                type="button"
+                aria-label="Next difference"
+                title="Next difference"
+                class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-base-content/75 transition-colors hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+              >
+                <Icon name="chevron-right" size={14} />
+              </button>
+            </div>
+
             <span
               data-copy-tip
               role="status"
@@ -292,6 +373,15 @@ import "../../tools/shared/dev-tool.css";
                 <Icon name="check" size={13} />
               </span>
               <span>Copy diff</span>
+            </button>
+            <button
+              id="diff-download-btn"
+              type="button"
+              aria-label="Download .diff patch file"
+              class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-xs text-base-content/80 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <Icon name="download" size={13} />
+              <span>Download .diff</span>
             </button>
           </div>
         </div>

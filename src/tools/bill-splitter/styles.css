@@ -83,11 +83,17 @@
 
 .bill-inline-name {
   min-width: 0;
-  flex: 1 1 0%;
+  flex: 1 1 100%;
   border-color: transparent;
   background: transparent;
   padding: 0.375rem 0.5rem;
   font-weight: 500;
+}
+
+@media (min-width: 640px) {
+  .bill-inline-name {
+    flex: 1 1 0%;
+  }
 }
 
 .bill-inline-price {
@@ -141,6 +147,70 @@
 
 .bill-chip-btn[aria-pressed="true"] {
   border-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+}
+
+.bill-share-pill {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 0.375rem;
+  border: 1px solid var(--bb);
+  overflow: hidden;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+
+.bill-share-pill[data-assigned="true"] {
+  border-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
+  background: var(--bp);
+}
+
+.bill-share-pill .bill-chip-btn {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.bill-share-step {
+  display: inline-flex;
+  min-height: 1.75rem;
+  min-width: 1.625rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid color-mix(in oklab, var(--color-primary) 28%, transparent);
+  padding: 0 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  transition: background-color 0.15s;
+}
+
+.bill-share-step:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-primary) 16%, transparent);
+}
+
+.bill-share-step:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.bill-share-step:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.bill-share-count {
+  display: inline-flex;
+  align-items: center;
+  border-left: 1px solid color-mix(in oklab, var(--color-primary) 28%, transparent);
+  padding: 0 0.375rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary);
 }
 
 .bill-icon-btn,
