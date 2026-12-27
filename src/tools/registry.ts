@@ -1,4 +1,4 @@
-export type ToolIconName = "receipt" | "key" | "braces" | "globe";
+export type ToolIconName = "receipt" | "key" | "diff" | "globe" | "image";
 
 export interface ToolEntry {
   readonly slug: string;
@@ -20,6 +20,15 @@ export const TOOLS = [
     capabilities: ["Itemized", "Proportional tax & tip", "Offline"],
   },
   {
+    slug: "image-compressor",
+    title: "Image Resizer & Compressor",
+    summary:
+      "Resize dimensions, convert between WebP, JPEG, and PNG, and shrink image file sizes locally in your browser with zero uploads.",
+    category: "Everyday",
+    icon: "image",
+    capabilities: ["WebP / JPEG / PNG", "Resize & presets", "Zero upload"],
+  },
+  {
     slug: "jwt-decoder",
     title: "JWT Decoder",
     summary:
@@ -29,13 +38,13 @@ export const TOOLS = [
     capabilities: ["Header & claims", "Web Crypto verify", "In-memory"],
   },
   {
-    slug: "json-formatter",
-    title: "JSON Formatter",
+    slug: "diff-checker",
+    title: "Diff Checker",
     summary:
-      "Validate, pretty-print, minify, recursively sort keys, and unwrap double-escaped JSON log strings with syntax line/column errors.",
+      "Compare text, code, JSON, and SQL side-by-side or unified in a background worker with format-aware normalization and virtual scrolling.",
     category: "Developer",
-    icon: "braces",
-    capabilities: ["Pretty & minify", "Sort keys", "Unescape logs"],
+    icon: "diff",
+    capabilities: ["Text / JSON / SQL", "Side-by-side", "In-memory"],
   },
   {
     slug: "url-decoder",

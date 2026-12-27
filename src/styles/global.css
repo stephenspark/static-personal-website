@@ -205,8 +205,22 @@ html {
     navigation: auto;
   }
 
+  /* Keep :root and sticky header live & immediately clickable during navigation;
+     only explicitly named elements (e.g., journal/tool titles) morph across pages. */
+  :root {
+    view-transition-name: none;
+  }
+
+  ::view-transition,
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    pointer-events: none;
+  }
+
   ::view-transition-group(*) {
-    animation-duration: 0.28s;
+    animation-duration: 0.2s;
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }

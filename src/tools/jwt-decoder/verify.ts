@@ -12,6 +12,8 @@ export interface JwtVerifyOptions {
   readonly secretIsBase64: boolean;
 }
 
+export const MAX_VERIFY_KEY_CHARS = 32_768;
+
 type HashAlg = "SHA-256" | "SHA-384" | "SHA-512";
 
 const HMAC_HASH: Record<string, HashAlg> = {
@@ -89,6 +91,12 @@ export async function verifyJwtSignature(
   const rawKey = options.keyInput.trim();
   if (!rawKey) {
     return { status: "error", message: "Enter a secret or public key to verify the signature." };
+  }
+  if (rawKey.length > MAX_VERIFY_KEY_CHARS) {
+    return {
+      status: "error",
+      message: "Secret or public key exceeds the 32 KB limit.",
+    };
   }
 
   const data = toArrayBuffer(new TextEncoder().encode(decoded.signingInput));

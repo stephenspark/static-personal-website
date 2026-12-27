@@ -247,6 +247,20 @@ Astro.csp?.insertScriptHash(THEME_INIT_SCRIPT_HASH);
         }
       });
 
+      // Abort any active cross-document view transition immediately on user interaction
+      const skipOnInteract = (event: Event): void => {
+        const vt = (event as { viewTransition?: { skipTransition: () => void } | null })
+          .viewTransition;
+        if (!vt) return;
+        const cancel = (): void => {
+          vt.skipTransition();
+        };
+        window.addEventListener("pointerdown", cancel, { once: true, capture: true });
+        window.addEventListener("keydown", cancel, { once: true, capture: true });
+      };
+      window.addEventListener("pagereveal", skipOnInteract);
+      window.addEventListener("pageswap", skipOnInteract);
+
       for (const link of document.querySelectorAll<HTMLAnchorElement>(
         'nav[aria-label="Primary"] a[aria-current="page"]',
       )) {

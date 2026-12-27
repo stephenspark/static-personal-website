@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
   inspectUrl,
+  MAX_BASE64_CHARS,
+  MAX_INSPECT_URL_CHARS,
+  MAX_QUERY_PARAMS,
+  MAX_URL_CODEC_CHARS,
   SAMPLE_BASE64,
   SAMPLE_OAUTH_URL,
   SAMPLE_URL_ENCODED,
@@ -105,5 +109,29 @@ describe("url-decoder engine", () => {
     expect(transformBase64("not@base64!", { direction: "decode", urlSafe: false })).toMatchObject({
       kind: "error",
     });
+  });
+
+  test("enforces sensible per-input limits across inspector, URL codec, and Base64", () => {
+    expect(inspectUrl(`https://example.com/?q=${"a".repeat(MAX_INSPECT_URL_CHARS)}`)).toMatchObject(
+      { kind: "error" },
+    );
+
+    const manyParams = Array.from({ length: MAX_QUERY_PARAMS + 1 }, (_, i) => `k${i}=1`).join("&");
+    expect(inspectUrl(`?${manyParams}`)).toMatchObject({ kind: "error" });
+
+    expect(
+      transformUrlCodec("a".repeat(MAX_URL_CODEC_CHARS + 1), {
+        direction: "encode",
+        scope: "component",
+        plusAsSpace: false,
+      }),
+    ).toMatchObject({ kind: "error" });
+
+    expect(
+      transformBase64("a".repeat(MAX_BASE64_CHARS + 1), {
+        direction: "encode",
+        urlSafe: false,
+      }),
+    ).toMatchObject({ kind: "error" });
   });
 });

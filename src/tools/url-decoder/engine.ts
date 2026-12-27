@@ -2,6 +2,12 @@ export type CodecTab = "inspect" | "url-codec" | "base64";
 export type CodecDirection = "decode" | "encode";
 export type UrlEncodeScope = "component" | "uri";
 
+/** Sensible per-input limits to keep decoding/encoding instantaneous in the browser. */
+export const MAX_INSPECT_URL_CHARS = 65_536; // 64 KB
+export const MAX_QUERY_PARAMS = 500;
+export const MAX_URL_CODEC_CHARS = 500_000; // 500 KB
+export const MAX_BASE64_CHARS = 1_000_000; // 1 MB
+
 export interface ParsedUrlParam {
   readonly key: string;
   readonly value: string;
@@ -61,6 +67,13 @@ function safeDecodeURIComponent(value: string): string {
  * Inspect either a full URL (http/https/custom scheme) or a standalone query string (`?a=1&b=2` or `a=1&b=2`).
  */
 export function inspectUrl(raw: string): UrlInspectResult {
+  if (raw.length > MAX_INSPECT_URL_CHARS) {
+    return {
+      kind: "error",
+      message: `URL exceeds the 64 KB inspector limit (${Math.round(raw.length / 1024)} KB).`,
+    };
+  }
+
   const trimmed = raw.trim();
   if (!trimmed) return { kind: "empty" };
 
@@ -74,6 +87,12 @@ export function inspectUrl(raw: string): UrlInspectResult {
     const sp = new URLSearchParams(queryStr);
     const params: ParsedUrlParam[] = [];
     for (const [key, value] of sp.entries()) {
+      if (params.length >= MAX_QUERY_PARAMS) {
+        return {
+          kind: "error",
+          message: `Query string exceeds the ${MAX_QUERY_PARAMS}-parameter display limit.`,
+        };
+      }
       params.push({ key, value });
     }
     return {
@@ -101,6 +120,12 @@ export function inspectUrl(raw: string): UrlInspectResult {
 
   const params: ParsedUrlParam[] = [];
   for (const [key, value] of url.searchParams.entries()) {
+    if (params.length >= MAX_QUERY_PARAMS) {
+      return {
+        kind: "error",
+        message: `URL exceeds the ${MAX_QUERY_PARAMS}-parameter display limit.`,
+      };
+    }
     params.push({ key, value });
   }
 
@@ -126,6 +151,12 @@ export function transformUrlCodec(
   options: { direction: CodecDirection; scope: UrlEncodeScope; plusAsSpace: boolean },
 ): CodecTransformResult {
   if (raw.length === 0) return { kind: "empty" };
+  if (raw.length > MAX_URL_CODEC_CHARS) {
+    return {
+      kind: "error",
+      message: `Input exceeds the 500 KB URL codec limit (${Math.round(raw.length / 1024)} KB).`,
+    };
+  }
   const encoder = new TextEncoder();
 
   try {
@@ -151,21 +182,32 @@ export function transformUrlCodec(
   }
 }
 
+function bytesToBinaryChunked(bytes: Uint8Array): string {
+  const chunks: string[] = [];
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    chunks.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
+  }
+  return chunks.join("");
+}
+
 /** Encode or decode full UTF-8 text as standard Base64 or URL-safe Base64URL. */
 export function transformBase64(
   raw: string,
   options: { direction: CodecDirection; urlSafe: boolean },
 ): CodecTransformResult {
   if (raw.length === 0) return { kind: "empty" };
+  if (raw.length > MAX_BASE64_CHARS) {
+    return {
+      kind: "error",
+      message: `Input exceeds the 1 MB Base64 limit (${(raw.length / 1_000_000).toFixed(1)} MB).`,
+    };
+  }
   const encoder = new TextEncoder();
 
   if (options.direction === "encode") {
     const bytes = encoder.encode(raw);
-    let binary = "";
-    for (const byte of bytes) {
-      binary += String.fromCharCode(byte);
-    }
-    let output = btoa(binary);
+    let output = btoa(bytesToBinaryChunked(bytes));
     if (options.urlSafe) {
       output = output.replaceAll("+", "-").replaceAll("/", "_").replaceAll(/=+$/g, "");
     }

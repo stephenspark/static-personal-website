@@ -11,9 +11,12 @@ export type IconName =
   | "close"
   | "contrast"
   | "copy"
+  | "diff"
+  | "download"
   | "eye"
   | "eye-off"
   | "globe"
+  | "image"
   | "key"
   | "link"
   | "moon"
@@ -24,7 +27,8 @@ export type IconName =
   | "shield-check"
   | "sparkles"
   | "sun"
-  | "trash";
+  | "trash"
+  | "upload";
 
 interface Props {
   name: IconName;
@@ -80,6 +84,16 @@ const ICON_SHAPES: Record<IconName, readonly IconShape[]> = {
     { tag: "rect", x: "9", y: "9", width: "13", height: "13", rx: "2" },
     { tag: "path", d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" },
   ],
+  diff: [
+    { tag: "path", d: "M12 3v14" },
+    { tag: "path", d: "M5 10h14" },
+    { tag: "path", d: "M5 21h14" },
+  ],
+  download: [
+    { tag: "path", d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" },
+    { tag: "path", d: "m7 10 5 5 5-5" },
+    { tag: "path", d: "M12 15V3" },
+  ],
   eye: [
     {
       tag: "path",
@@ -103,6 +117,11 @@ const ICON_SHAPES: Record<IconName, readonly IconShape[]> = {
     { tag: "circle", cx: "12", cy: "12", r: "10" },
     { tag: "path", d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" },
     { tag: "path", d: "M2 12h20" },
+  ],
+  image: [
+    { tag: "rect", x: "3", y: "3", width: "18", height: "18", rx: "2" },
+    { tag: "circle", cx: "9", cy: "9", r: "2" },
+    { tag: "path", d: "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" },
   ],
   key: [
     { tag: "circle", cx: "7.5", cy: "15.5", r: "5.5" },
@@ -165,6 +184,11 @@ const ICON_SHAPES: Record<IconName, readonly IconShape[]> = {
     { tag: "path", d: "M3 6h18" },
     { tag: "path", d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" },
     { tag: "path", d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" },
+  ],
+  upload: [
+    { tag: "path", d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" },
+    { tag: "path", d: "m17 8-5-5-5 5" },
+    { tag: "path", d: "M12 3v12" },
   ],
 };
 

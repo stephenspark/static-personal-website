@@ -190,8 +190,95 @@
   }
 }
 
+/* Diff viewer & media tool primitives */
+.diff-output-region {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+.diff-virtualized {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.diff-virt-row {
+  height: 24px;
+  line-height: 20px;
+}
+
+@supports not (content-visibility: auto) {
+  .diff-output-region {
+    contain: layout style paint;
+  }
+}
+
+.diff-row-add {
+  background: color-mix(in oklab, var(--dev-ok) 13%, transparent);
+}
+
+.diff-row-del {
+  background: color-mix(in oklab, var(--dev-err) 13%, transparent);
+}
+
+.diff-row-empty {
+  background: color-mix(in oklab, var(--color-base-content) 3%, transparent);
+}
+
+.diff-mark-add {
+  background: color-mix(in oklab, var(--dev-ok) 28%, transparent);
+  color: inherit;
+  border-radius: 0.2rem;
+}
+
+.diff-mark-del {
+  background: color-mix(in oklab, var(--dev-err) 28%, transparent);
+  color: inherit;
+  border-radius: 0.2rem;
+}
+
+.diff-gutter {
+  color: var(--dev-m);
+  user-select: none;
+}
+
+.dropzone-active {
+  border-color: var(--color-primary);
+  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+}
+
+.dev-range {
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+@supports not (accent-color: auto) {
+  .dev-range {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+  }
+  .dev-range::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--dev-b);
+  }
+  .dev-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 16px;
+    width: 16px;
+    margin-top: -5px;
+    border-radius: 999px;
+    background: var(--color-primary);
+  }
+}
+
 @media (forced-colors: active) {
   .dev-field[aria-invalid="true"] {
     outline: 2px solid Mark;
+  }
+  .diff-mark-add,
+  .diff-mark-del {
+    outline: 1px solid Highlight;
   }
 }

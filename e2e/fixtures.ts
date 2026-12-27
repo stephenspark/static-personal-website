@@ -121,29 +121,54 @@ export async function waitForPageReady(page: Page): Promise<void> {
     await page.evaluate(() => window.scrollTo(0, 0));
   }
 
-  // Ensure every visible <img> with a src has decoded cleanly with positive naturalWidth
+  // Ensure every visible <img> with a src is eagerly fetched, fully decoded, and painted
   const brokenImages = await page.evaluate(async () => {
     const imgs = Array.from(document.querySelectorAll("img"));
     const broken: string[] = [];
+
     for (const img of imgs) {
       const src = img.getAttribute("src");
       if (!src) continue;
       const rect = img.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) continue;
+
       if (img.loading === "lazy") {
         img.loading = "eager";
       }
-      if (!img.complete) {
+      img.decoding = "sync";
+
+      if (!img.complete || img.naturalWidth === 0) {
         await new Promise<void>((resolve) => {
-          img.addEventListener("load", () => resolve(), { once: true });
-          img.addEventListener("error", () => resolve(), { once: true });
-          setTimeout(resolve, 5_000);
+          let settled = false;
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+          img.addEventListener("load", done, { once: true });
+          img.addEventListener("error", done, { once: true });
+          // If the image finished between the check and attaching listeners, settle immediately
+          if (img.complete && img.naturalWidth > 0) done();
+          setTimeout(done, 5_000);
         });
       }
+
       if (img.naturalWidth === 0) {
         broken.push(src);
+        continue;
+      }
+
+      // Guarantee async-decoded images have finished bitmap rasterization before screenshot capture
+      if (typeof img.decode === "function") {
+        await img.decode().catch(() => undefined);
       }
     }
+
+    // Flush two animation frames so newly decoded bitmaps are composited before screenshot capture
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+
     return broken;
   });
 
