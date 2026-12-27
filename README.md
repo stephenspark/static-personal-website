@@ -16,7 +16,7 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 | Formal Verification  | Lean 4 (bill splitter rounding & conservation proofs)                   |
 | Type-checking        | TypeScript 7.1 (`tsrs`) + `@astrojs/ts-content-mapper`                  |
 | Linting & Formatting | Oxlint (`tsrs` type-aware) + Oxfmt (`.astro` + Tailwind sorting) + Knip |
-| Package Manager      | pnpm 12.30.1                                                            |
+| Package Manager      | pnpm 12.31.0                                                            |
 | Node                 | ^26.15.1                                                                |
 
 ## Commands
