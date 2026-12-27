@@ -47,7 +47,8 @@
     & h2,
     & h3 {
       letter-spacing: -0.02em;
-      scroll-margin-top: 6rem;
+      /* Stacks with html's scroll-padding-top (--site-header-offset) for ~6rem total heading offset */
+      scroll-margin-top: 1.5rem;
     }
 
     & img {

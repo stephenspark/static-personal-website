@@ -10,3 +10,6 @@ overrides:
 patchedDependencies:
   "@vercel/analytics@2.0.1": patches/@vercel__analytics@2.0.1.patch
   "@vercel/speed-insights@2.1.1": patches/@vercel__speed-insights@2.1.1.patch
+
+allowBuilds:
+  lefthook: false

@@ -2,8 +2,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   describeWeatherCode,
   fetchLocationWeather,
-  fetchSeattleWeather,
   formatTemperature,
+  SEATTLE_LOCATION,
 } from "../src/lib/weather";
 
 describe("weather helpers", () => {
@@ -62,7 +62,7 @@ describe("weather helpers", () => {
       ),
     );
 
-    const weather = await fetchSeattleWeather({ bypassCache: true });
+    const weather = await fetchLocationWeather(SEATTLE_LOCATION, { bypassCache: true });
     expect(weather).toMatchObject({
       tempF: 48.2,
       weatherCode: 61,
@@ -70,7 +70,7 @@ describe("weather helpers", () => {
     });
 
     vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("network offline"));
-    expect(await fetchSeattleWeather({ bypassCache: true })).toBeNull();
+    expect(await fetchLocationWeather(SEATTLE_LOCATION, { bypassCache: true })).toBeNull();
   });
 
   test("fetches weather for arbitrary coordinates and timezone", async () => {

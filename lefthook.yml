@@ -1,0 +1,16 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      glob: "*.{astro,cjs,css,html,js,json,jsonc,md,mdx,mjs,ts,tsx,yaml,yml}"
+      run: pnpm exec oxfmt --no-error-on-unmatched-pattern --check {staged_files}
+    - name: lint
+      glob: "*.{astro,cjs,js,mjs,ts,tsx}"
+      env:
+        TSRS_LINT_RUN_EXTERNAL_CODE: "1"
+      run: pnpm exec oxlint --deny-warnings {staged_files}
+
+pre-push:
+  jobs:
+    - name: check
+      run: pnpm check

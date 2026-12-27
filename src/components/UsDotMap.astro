@@ -1,5 +1,6 @@
 ---
 import { serializeJsonForScript } from "../lib/json";
+import ChartFigure from "./ChartFigure.astro";
 import Icon from "./Icon.astro";
 
 export type UsMapPointTuple = readonly (string | number)[];
@@ -26,15 +27,14 @@ const searchId = `us-dot-map-search-${mapSlug}`;
 const tableCaptionId = `us-dot-map-caption-${mapSlug}`;
 ---
 
-<figure
+<ChartFigure
   data-us-dot-map
-  class="journal-wide not-prose relative my-8 rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-6"
+  title={title}
+  badge={badge}
+  caption={caption}
+  sourceLabel={sourceLabel}
+  sourceUrl={sourceUrl}
 >
-  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-    <p class="text-sm font-semibold text-base-content">{title}</p>
-    {badge && <span class="font-mono text-xs text-primary">{badge}</span>}
-  </div>
-
   <div
     data-map-mount
     aria-hidden="true"
@@ -121,7 +121,7 @@ const tableCaptionId = `us-dot-map-caption-${mapSlug}`;
             tabindex="0"
             role="region"
             aria-labelledby={tableCaptionId}
-            class="mt-2.5 max-h-60 overflow-auto rounded-lg border border-base-content/10 bg-base-100/80"
+            class="mt-2.5 max-h-60 scroll-pt-(--table-header-offset) overflow-auto rounded-lg border border-base-content/10 bg-base-100/80"
           >
             <table class="w-full border-collapse text-left text-xs">
               <caption id={tableCaptionId} class="sr-only">
@@ -164,31 +164,23 @@ const tableCaptionId = `us-dot-map-caption-${mapSlug}`;
     </div>
   )}
 
-  {(caption || (sourceLabel && sourceUrl)) && (
-    <figcaption class="mt-3 font-mono text-[11px] leading-relaxed text-base-content/65">
-      {caption && <span>{caption}</span>}
-      {caption && sourceLabel && sourceUrl && <span> </span>}
-      {sourceLabel && sourceUrl && (
-        <span>
-          Source:{" "}
-          <a
-            href={sourceUrl}
-            target="_blank"
-            rel="noreferrer"
-            class="underline decoration-base-content/50 underline-offset-3 transition-colors hover:text-base-content hover:decoration-primary"
-          >
-            {sourceLabel}
-          </a>
-          .
-        </span>
-      )}
-    </figcaption>
-  )}
-
-  <script type="application/json" data-map-points set:html={serializeJsonForScript(points)} />
-</figure>
+  <script
+    slot="after"
+    type="application/json"
+    data-map-points
+    set:html={serializeJsonForScript(points)}
+  />
+</ChartFigure>
 
 <script>
+  import {
+    loadPlot,
+    mountPlotSvg,
+    observeLazyMount,
+    observeResize,
+    PLOT_BASE_STYLE,
+  } from "../lib/plot-mount";
+
   type RawPoint = [number, number, string, string?];
 
   interface MapPoint {
@@ -209,7 +201,7 @@ const tableCaptionId = `us-dot-map-caption-${mapSlug}`;
 
   async function loadMapDeps() {
     const [Plot, topojson, atlasModule] = await Promise.all([
-      import("@observablehq/plot"),
+      loadPlot(),
       import("topojson-client"),
       import("us-atlas/states-10m.json"),
     ]);
@@ -563,13 +555,7 @@ const tableCaptionId = `us-dot-map-caption-${mapSlug}`;
           width,
           height,
           projection: "albers-usa",
-          style: {
-            background: "transparent",
-            color: "var(--color-base-content)",
-            fontFamily: "var(--font-mono)",
-            fontSize: "11px",
-            overflow: "visible",
-          },
+          style: PLOT_BASE_STYLE,
           marks: [
             Plot.geo(states, {
               fill: "var(--color-base-100)",
@@ -653,22 +639,11 @@ const tableCaptionId = `us-dot-map-caption-${mapSlug}`;
         activeOverlay.setAttribute("pointer-events", "none");
         svg.appendChild(activeOverlay);
 
-        // Strip Plot's runtime <style> element so strict hashed style-src-elem CSP never blocks it
-        svg.querySelector("style")?.remove();
-        mount.replaceChildren(svg);
-        updateSvgSelection();
+        mountPlotSvg(mount, svg, updateSvgSelection);
       };
 
       render();
-
-      if (typeof ResizeObserver !== "undefined") {
-        let rafId = 0;
-        const observer = new ResizeObserver(() => {
-          if (rafId) cancelAnimationFrame(rafId);
-          rafId = requestAnimationFrame(render);
-        });
-        observer.observe(mount);
-      }
+      observeResize(mount, render);
     };
   }
 
@@ -678,22 +653,6 @@ const tableCaptionId = `us-dot-map-caption-${mapSlug}`;
     for (const figure of maps) {
       mountByFigure.set(figure, initUsDotMap(figure));
     }
-
-    if (typeof IntersectionObserver !== "undefined") {
-      const io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
-            const target = entry.target as HTMLElement;
-            io.unobserve(target);
-            void mountByFigure.get(target)?.();
-          }
-        },
-        { rootMargin: "250px 0px" },
-      );
-      for (const figure of maps) io.observe(figure);
-    } else {
-      for (const mountFn of mountByFigure.values()) void mountFn();
-    }
+    observeLazyMount(maps, (figure) => mountByFigure.get(figure)?.());
   }
 </script>

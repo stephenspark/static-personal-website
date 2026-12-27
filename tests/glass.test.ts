@@ -6,7 +6,6 @@ import {
   formatTakenDate,
   getGlassPhotos,
   getLightboxTargetWidth,
-  getPinnedGlassPhotos,
   parseGalleryPhotosFromHtml,
   planPhotoWidths,
   sanitizeGlassColor,
@@ -216,10 +215,6 @@ describe("getGlassPhotos and fallback behavior", () => {
     const photos = await getGlassPhotos(1);
     expect(photos.map((p) => p.id)).toEqual(["live-p1", "live-l1"]);
     expect(photos.map((p) => p.isPinned)).toEqual([true, false]);
-
-    const pinnedOnly = await getPinnedGlassPhotos();
-    expect(pinnedOnly.map((p) => p.id)).toEqual(["live-p1"]);
-    expect(pinnedOnly.every((p) => p.isPinned)).toBe(true);
   });
 
   it("returns an empty array on network error instead of a stale fixture", async () => {
