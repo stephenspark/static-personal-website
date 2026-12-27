@@ -31,6 +31,9 @@ module.exports = {
         "http://127.0.0.1:4323/journal/indoor-bouldering-by-the-numbers",
         "http://127.0.0.1:4323/tools",
         "http://127.0.0.1:4323/tools/bill-splitter",
+        "http://127.0.0.1:4323/tools/jwt-decoder",
+        "http://127.0.0.1:4323/tools/json-formatter",
+        "http://127.0.0.1:4323/tools/url-decoder",
       ],
       settings: {
         chromeFlags: "--headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu",

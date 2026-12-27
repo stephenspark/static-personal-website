@@ -53,6 +53,21 @@ const ROUTES: readonly RouteCheck[] = [
     mobile: true,
   },
   {
+    slug: "tools-jwt-decoder",
+    path: "/tools/jwt-decoder",
+    mobile: true,
+  },
+  {
+    slug: "tools-json-formatter",
+    path: "/tools/json-formatter",
+    mobile: true,
+  },
+  {
+    slug: "tools-url-decoder",
+    path: "/tools/url-decoder",
+    mobile: true,
+  },
+  {
     slug: "404",
     path: "/does-not-exist",
     expectedStatus: 404,

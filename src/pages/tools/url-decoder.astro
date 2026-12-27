@@ -1,0 +1,438 @@
+---
+import Icon from "../../components/Icon.astro";
+import Layout from "../../layouts/Layout.astro";
+import "../../tools/shared/dev-tool.css";
+---
+
+<Layout
+  title="URL & Base64 Decoder"
+  description="Inspect URLs and query parameters, percent-encode/decode strings, and convert UTF-8 Base64/Base64URL 100% locally in your browser."
+>
+  <main id="url-decoder-app" class="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-14">
+    <div class="animate-fade-up">
+      <!-- Top bar -->
+      <div class="flex items-center justify-between gap-4">
+        <a
+          href="/tools"
+          class="inline-flex items-center gap-1.5 font-mono text-xs text-base-content/65 transition-colors hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <Icon name="arrow-left" size={13} />
+          All tools
+        </a>
+        <span class="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] whitespace-nowrap text-base-content/65">
+          <Icon name="shield-check" size={13} class="text-primary" />
+          In-memory only · Never saved or sent
+        </span>
+      </div>
+
+      <!-- Header -->
+      <div class="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
+          <span style="view-transition-name: tool-title-url-decoder" class="inline-block">
+            URL &amp; Base64 Decoder
+          </span>
+        </h1>
+
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            id="url-load-sample"
+            type="button"
+            class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-200/60 px-3 py-1.5 text-xs font-medium text-base-content/85 transition-colors hover:border-base-content/25 hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Icon name="sparkles" size={13} />
+            Load example
+          </button>
+          <button
+            id="url-clear-btn"
+            type="button"
+            class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 px-3 py-1.5 text-xs font-medium text-base-content/70 transition-colors hover:border-base-content/25 hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Icon name="rotate-ccw" size={13} />
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <p class="mt-2 max-w-2xl text-sm text-base-content/70">
+        Break down messy OAuth or API URLs into decoded query parameters, percent-encode/decode
+        strings, or convert UTF-8 Base64 &amp; Base64URL locally.
+      </p>
+
+      <p id="url-live-region" role="status" aria-live="polite" class="sr-only"></p>
+
+      <!-- Mode Switcher -->
+      <div class="mt-7">
+        <div
+          role="group"
+          aria-label="Decoder mode"
+          class="inline-flex flex-wrap rounded-xl border border-base-content/12 bg-base-200/55 p-1 font-mono text-xs"
+        >
+          <button type="button" data-codec-tab="inspect" aria-pressed="true" class="dev-seg-btn">
+            URL Inspector
+          </button>
+          <button type="button" data-codec-tab="url-codec" aria-pressed="false" class="dev-seg-btn">
+            URL Encode / Decode
+          </button>
+          <button type="button" data-codec-tab="base64" aria-pressed="false" class="dev-seg-btn">
+            Base64 / Base64URL
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel 1: URL Inspector -->
+      <div id="panel-inspect" class="mt-5 space-y-5">
+        <section class="rounded-2xl border border-base-content/10 bg-base-200/45 p-5 sm:p-6">
+          <label
+            for="url-inspect-input"
+            class="block text-xs font-semibold tracking-wider text-base-content/75 uppercase"
+          >
+            URL or Query String
+          </label>
+          <textarea
+            id="url-inspect-input"
+            name="inspect_url"
+            rows="3"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="url-inspect-error-text"
+            placeholder="https://auth.example.com/oauth2/authorize?client_id=...&redirect_uri=..."
+            class="dev-field mt-2.5 w-full resize-y p-3.5 font-mono text-xs leading-relaxed break-all"
+          ></textarea>
+          <div
+            id="url-inspect-error-box"
+            hidden
+            role="alert"
+            class="dev-badge-err mt-3 rounded-xl px-3.5 py-2.5 text-xs font-medium"
+          >
+            <span id="url-inspect-error-text"></span>
+          </div>
+        </section>
+
+        <div
+          id="url-inspect-empty"
+          class="rounded-2xl border border-dashed border-base-content/14 px-6 py-10 text-center text-sm text-base-content/65"
+        >
+          Paste any URL or <code class="font-mono">?key=value</code> query string above to inspect
+          decoded parameters.
+        </div>
+
+        <div id="url-inspect-output" hidden class="space-y-5">
+          <!-- Decoded Full URL -->
+          <section class="rounded-2xl border border-base-content/10 bg-base-200/45 p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold tracking-tight">Decoded URL</h2>
+              <div class="flex items-center gap-2">
+                <span
+                  data-copy-tip
+                  role="status"
+                  class="copy-status-tip font-mono text-[11px] text-primary"
+                ></span>
+                <button
+                  type="button"
+                  data-copy-label="Decoded URL copied"
+                  aria-label="Copy decoded URL"
+                  {...({ command: "--copy", commandfor: "url-inspect-decoded" } as Record<
+                    string,
+                    string
+                  >)}
+                  class="copy-btn inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-xs text-base-content/80 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span class="copy-icon-default inline-flex items-center">
+                    <Icon name="copy" size={13} />
+                  </span>
+                  <span class="copy-icon-check items-center text-primary">
+                    <Icon name="check" size={13} />
+                  </span>
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>
+            <pre
+              id="url-inspect-decoded"
+              tabindex="0"
+              class="dev-code mt-3 max-h-40 p-3.5 break-all whitespace-pre-wrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            ></pre>
+          </section>
+
+          <!-- URL Components -->
+          <section
+            id="url-parts-card"
+            class="rounded-2xl border border-base-content/10 bg-base-200/45 p-5 sm:p-6"
+          >
+            <h2 class="text-sm font-semibold tracking-tight">Components</h2>
+            <dl id="url-parts-list" class="mt-3 divide-y divide-base-content/8"></dl>
+          </section>
+
+          <!-- Query Parameters Table -->
+          <section class="rounded-2xl border border-base-content/10 bg-base-200/45 p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold tracking-tight">Query Parameters</h2>
+              <span id="url-params-count" class="font-mono text-xs text-base-content/65"></span>
+            </div>
+
+            <p id="url-params-empty" hidden class="mt-3 text-xs text-base-content/65">
+              This URL has no query parameters.
+            </p>
+
+            <div id="url-params-table-wrap" class="mt-3 overflow-x-auto">
+              <table class="w-full border-collapse text-left">
+                <caption class="sr-only">Decoded URL query parameters</caption>
+                <thead>
+                  <tr class="font-mono text-[11px] text-base-content/65 uppercase">
+                    <th scope="col" class="pr-3 pb-2 font-medium">
+                      Key
+                    </th>
+                    <th scope="col" class="pr-3 pb-2 font-medium">
+                      Decoded Value
+                    </th>
+                    <th scope="col" class="pb-2 text-right font-medium">
+                      Action
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="url-params-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Panel 2: URL Encode / Decode -->
+      <div id="panel-url-codec" hidden class="mt-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-base-content/10 bg-base-200/45 px-4 py-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <div
+              role="group"
+              aria-label="URL codec direction"
+              class="inline-flex rounded-lg border border-base-content/12 bg-base-100/70 p-0.5 font-mono text-xs"
+            >
+              <button type="button" data-url-dir="decode" aria-pressed="true" class="dev-seg-btn">
+                Decode
+              </button>
+              <button type="button" data-url-dir="encode" aria-pressed="false" class="dev-seg-btn">
+                Encode
+              </button>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Encoding scope"
+              class="inline-flex rounded-lg border border-base-content/12 bg-base-100/70 p-0.5 font-mono text-xs"
+            >
+              <button
+                type="button"
+                data-url-scope="component"
+                aria-pressed="true"
+                class="dev-seg-btn"
+              >
+                Component
+              </button>
+              <button type="button" data-url-scope="uri" aria-pressed="false" class="dev-seg-btn">
+                Full URI
+              </button>
+            </div>
+
+            <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-base-content/75">
+              <input id="url-plus-space" type="checkbox" checked class="h-4 w-4 cursor-pointer" />
+              <span>
+                Treat <code class="font-mono">+</code> as space on decode
+              </span>
+            </label>
+          </div>
+
+          <button
+            id="url-codec-swap"
+            type="button"
+            class="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-base-content/14 bg-base-100/70 px-3 py-1 font-mono text-xs text-base-content/80 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            Swap
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <section class="flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-5">
+            <label
+              for="url-codec-input"
+              class="text-xs font-semibold tracking-wider text-base-content/75 uppercase"
+            >
+              Input
+            </label>
+            <textarea
+              id="url-codec-input"
+              name="url_codec_input"
+              rows="10"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="url-codec-error-text"
+              placeholder="Paste percent-encoded text or raw string..."
+              class="dev-field mt-3 min-h-56 w-full flex-1 resize-y p-3.5 font-mono text-xs leading-relaxed break-all"
+            ></textarea>
+            <div
+              id="url-codec-error-box"
+              hidden
+              role="alert"
+              class="dev-badge-err mt-3 rounded-xl px-3.5 py-2.5 text-xs font-medium"
+            >
+              <span id="url-codec-error-text"></span>
+            </div>
+          </section>
+
+          <section class="flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h2 class="text-xs font-semibold tracking-wider text-base-content/75 uppercase">
+                  Output
+                </h2>
+                <span id="url-codec-meta" class="font-mono text-[11px] text-base-content/65"></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span
+                  data-copy-tip
+                  role="status"
+                  class="copy-status-tip font-mono text-[11px] text-primary"
+                ></span>
+                <button
+                  type="button"
+                  data-copy-label="Output copied"
+                  aria-label="Copy URL codec output"
+                  {...({ command: "--copy", commandfor: "url-codec-output" } as Record<
+                    string,
+                    string
+                  >)}
+                  class="copy-btn inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-xs text-base-content/80 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span class="copy-icon-default inline-flex items-center">
+                    <Icon name="copy" size={13} />
+                  </span>
+                  <span class="copy-icon-check items-center text-primary">
+                    <Icon name="check" size={13} />
+                  </span>
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>
+            <pre
+              id="url-codec-output"
+              tabindex="0"
+              class="dev-code mt-3 min-h-56 flex-1 p-3.5 break-all whitespace-pre-wrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            ></pre>
+          </section>
+        </div>
+      </div>
+
+      <!-- Panel 3: Base64 / Base64URL -->
+      <div id="panel-base64" hidden class="mt-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-base-content/10 bg-base-200/45 px-4 py-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <div
+              role="group"
+              aria-label="Base64 direction"
+              class="inline-flex rounded-lg border border-base-content/12 bg-base-100/70 p-0.5 font-mono text-xs"
+            >
+              <button type="button" data-b64-dir="decode" aria-pressed="true" class="dev-seg-btn">
+                Decode
+              </button>
+              <button type="button" data-b64-dir="encode" aria-pressed="false" class="dev-seg-btn">
+                Encode
+              </button>
+            </div>
+
+            <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-base-content/75">
+              <input id="b64-url-safe" type="checkbox" class="h-4 w-4 cursor-pointer" />
+              <span>
+                URL-safe Base64URL (omit <code class="font-mono">=</code> padding)
+              </span>
+            </label>
+          </div>
+
+          <button
+            id="b64-swap"
+            type="button"
+            class="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-base-content/14 bg-base-100/70 px-3 py-1 font-mono text-xs text-base-content/80 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            Swap
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <section class="flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-5">
+            <label
+              for="b64-input"
+              class="text-xs font-semibold tracking-wider text-base-content/75 uppercase"
+            >
+              Input
+            </label>
+            <textarea
+              id="b64-input"
+              name="base64_input"
+              rows="10"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              aria-describedby="b64-error-text"
+              placeholder="Paste Base64 / Base64URL or UTF-8 text..."
+              class="dev-field mt-3 min-h-56 w-full flex-1 resize-y p-3.5 font-mono text-xs leading-relaxed break-all"
+            ></textarea>
+            <div
+              id="b64-error-box"
+              hidden
+              role="alert"
+              class="dev-badge-err mt-3 rounded-xl px-3.5 py-2.5 text-xs font-medium"
+            >
+              <span id="b64-error-text"></span>
+            </div>
+          </section>
+
+          <section class="flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h2 class="text-xs font-semibold tracking-wider text-base-content/75 uppercase">
+                  Output
+                </h2>
+                <span id="b64-meta" class="font-mono text-[11px] text-base-content/65"></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span
+                  data-copy-tip
+                  role="status"
+                  class="copy-status-tip font-mono text-[11px] text-primary"
+                ></span>
+                <button
+                  type="button"
+                  data-copy-label="Output copied"
+                  aria-label="Copy Base64 output"
+                  {...({ command: "--copy", commandfor: "b64-output" } as Record<string, string>)}
+                  class="copy-btn inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-xs text-base-content/80 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span class="copy-icon-default inline-flex items-center">
+                    <Icon name="copy" size={13} />
+                  </span>
+                  <span class="copy-icon-check items-center text-primary">
+                    <Icon name="check" size={13} />
+                  </span>
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>
+            <pre
+              id="b64-output"
+              tabindex="0"
+              class="dev-code mt-3 min-h-56 flex-1 p-3.5 break-all whitespace-pre-wrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            ></pre>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    import { initUrlDecoder } from "../../tools/url-decoder/controller";
+
+    initUrlDecoder();
+  </script>
+</Layout>

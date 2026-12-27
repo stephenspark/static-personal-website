@@ -1,0 +1,197 @@
+/* Shared scoped primitives for client-side developer utilities (JWT, JSON, URL/Base64) */
+
+:root {
+  --dev-b: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  --dev-bh: color-mix(in oklab, var(--color-base-content) 26%, transparent);
+  --dev-m: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+  --dev-s: color-mix(in oklab, var(--color-base-100) 82%, transparent);
+  --dev-ok: oklch(76% 0.14 152);
+  --dev-err: oklch(74% 0.16 25);
+  --tok-key: oklch(78% 0.12 68);
+  --tok-str: oklch(78% 0.12 152);
+  --tok-num: oklch(78% 0.11 235);
+  --tok-bool: oklch(78% 0.12 300);
+  --tok-null: oklch(74% 0.02 250);
+}
+
+[data-theme="silk"] {
+  --dev-ok: oklch(38% 0.14 152);
+  --dev-err: oklch(45% 0.19 25);
+  --tok-key: oklch(44% 0.14 55);
+  --tok-str: oklch(39% 0.14 150);
+  --tok-num: oklch(41% 0.15 245);
+  --tok-bool: oklch(42% 0.16 300);
+  --tok-null: oklch(44% 0.02 250);
+}
+
+[data-contrast="high"] {
+  --dev-b: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  --dev-bh: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
+[data-theme="dark"][data-contrast="high"] {
+  --dev-ok: oklch(84% 0.16 152);
+  --dev-err: oklch(82% 0.18 25);
+}
+
+[data-theme="silk"][data-contrast="high"] {
+  --dev-ok: oklch(30% 0.15 152);
+  --dev-err: oklch(36% 0.21 25);
+}
+
+@media (prefers-contrast: more) {
+  :root:not([data-contrast="normal"]) {
+    --dev-b: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+    --dev-bh: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+  }
+  [data-theme="dark"]:not([data-contrast="normal"]) {
+    --dev-ok: oklch(84% 0.16 152);
+    --dev-err: oklch(82% 0.18 25);
+  }
+  [data-theme="silk"]:not([data-contrast="normal"]) {
+    --dev-ok: oklch(30% 0.15 152);
+    --dev-err: oklch(36% 0.21 25);
+  }
+}
+
+.dev-field {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  color: var(--color-base-content);
+  border-radius: 0.75rem;
+  border: 1px solid var(--dev-b);
+  background: var(--dev-s);
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+
+.dev-field::placeholder {
+  color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+}
+
+.dev-field:hover {
+  border-color: var(--dev-bh);
+}
+
+.dev-field:focus {
+  border-color: var(--color-primary);
+}
+
+.dev-field[aria-invalid="true"] {
+  border-color: var(--dev-err);
+  box-shadow: 0 0 0 1px var(--dev-err);
+}
+
+@media (pointer: fine) and (min-width: 640px) {
+  .dev-field {
+    font-size: 0.875rem;
+  }
+}
+
+.dev-seg-btn {
+  min-height: 1.75rem;
+  cursor: pointer;
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  color: var(--dev-m);
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+}
+
+.dev-seg-btn:hover {
+  color: var(--color-base-content);
+}
+
+.dev-seg-btn[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--color-primary) 16%, transparent);
+  font-weight: 500;
+  color: var(--color-primary);
+}
+
+:is(.dev-field, .dev-seg-btn):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.dev-code {
+  border-radius: 0.75rem;
+  border: 1px solid var(--dev-b);
+  background: var(--dev-s);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  overflow: auto;
+}
+
+.dev-status-ok {
+  color: var(--dev-ok);
+}
+
+.dev-status-err {
+  color: var(--dev-err);
+}
+
+.dev-badge-ok {
+  color: var(--dev-ok);
+  background: color-mix(in oklab, var(--dev-ok) 14%, transparent);
+  border: 1px solid color-mix(in oklab, var(--dev-ok) 35%, transparent);
+}
+
+.dev-badge-err {
+  color: var(--dev-err);
+  background: color-mix(in oklab, var(--dev-err) 14%, transparent);
+  border: 1px solid color-mix(in oklab, var(--dev-err) 35%, transparent);
+}
+
+.tok-key {
+  color: var(--tok-key);
+}
+.tok-str {
+  color: var(--tok-str);
+}
+.tok-num {
+  color: var(--tok-num);
+}
+.tok-bool {
+  color: var(--tok-bool);
+}
+.tok-null {
+  color: var(--tok-null);
+  font-style: italic;
+}
+
+/* Copy button icon swap & accessible live status tip */
+.copy-btn .copy-icon-check,
+.copy-btn[data-copied] .copy-icon-default,
+.secret-toggle-btn .secret-icon-hide,
+.secret-toggle-btn[aria-pressed="true"] .secret-icon-show {
+  display: none;
+}
+
+.copy-btn[data-copied] .copy-icon-check,
+.secret-toggle-btn[aria-pressed="true"] .secret-icon-hide {
+  display: inline-flex;
+}
+
+.copy-status-tip {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.copy-status-tip[data-visible="true"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy-status-tip {
+    transition-duration: 0.05s;
+  }
+}
+
+@media (forced-colors: active) {
+  .dev-field[aria-invalid="true"] {
+    outline: 2px solid Mark;
+  }
+}
