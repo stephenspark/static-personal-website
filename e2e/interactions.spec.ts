@@ -216,6 +216,32 @@ test.describe("interactive behaviors", () => {
     expect(afterReset).toBeNull();
     await page.locator("#undo-action-btn").click();
     await expect(page.locator("#summary-grand-total")).toHaveText("$115.27");
+
+    // Verify lazy-loaded URL hash hydration restores a shared receipt without touching storage
+    await page.locator("#reset-bill-btn").click();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$0.00");
+    const sampleToken = Buffer.from(
+      JSON.stringify({
+        title: "Shared Sushi",
+        people: [
+          { id: "p1", name: "Alex" },
+          { id: "p2", name: "Sam" },
+        ],
+        items: [{ id: "i1", name: "Omakase", priceCents: 10000, shares: { p1: 1, p2: 1 } }],
+        paidById: "p1",
+        taxMode: "amount",
+        taxValue: 1000,
+        tipMode: "percent",
+        tipValue: 20,
+        tipBasis: "subtotal",
+        feeCents: 0,
+        discountCents: 0,
+        extrasSplitMode: "proportional",
+      }),
+    ).toString("base64url");
+    await page.goto(`/tools/bill-splitter#s=${sampleToken}`);
+    await expect(page.locator("#shared-bill-banner")).toBeVisible();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$130.00");
   });
 
   test("404 page links navigate back to home", async ({ page, diagnostics }) => {

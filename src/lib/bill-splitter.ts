@@ -94,66 +94,6 @@ export function createEmptyBillState(): BillState {
   };
 }
 
-export function createSampleBillState(): BillState {
-  const people: Person[] = [
-    { id: "p-alex", name: "Alex" },
-    { id: "p-sam", name: "Sam" },
-    { id: "p-jordan", name: "Jordan" },
-  ];
-
-  return {
-    title: "Dinner at Din Tai Fung",
-    people,
-    items: [
-      {
-        id: "i-xlb",
-        name: "Kurobuta Pork Xiao Long Bao",
-        priceCents: 1850,
-        shares: { "p-alex": 1, "p-sam": 1, "p-jordan": 1 },
-      },
-      {
-        id: "i-cucumbers",
-        name: "Cucumber Salad",
-        priceCents: 950,
-        shares: { "p-alex": 1, "p-sam": 1, "p-jordan": 1 },
-      },
-      {
-        id: "i-noodles",
-        name: "Spicy Wontons & Noodles",
-        priceCents: 1700,
-        shares: { "p-alex": 1 },
-      },
-      {
-        id: "i-fried-rice",
-        name: "Shrimp Fried Rice",
-        priceCents: 2150,
-        shares: { "p-sam": 1, "p-jordan": 1 },
-      },
-      {
-        id: "i-beans",
-        name: "Garlic String Beans",
-        priceCents: 1550,
-        shares: { "p-alex": 1, "p-sam": 1 },
-      },
-      {
-        id: "i-tea",
-        name: "Boba Milk Tea",
-        priceCents: 650,
-        shares: { "p-jordan": 1 },
-      },
-    ],
-    paidById: "p-alex",
-    taxMode: "amount",
-    taxValue: 907,
-    tipMode: "percent",
-    tipValue: 20,
-    tipBasis: "subtotal",
-    feeCents: 0,
-    discountCents: 0,
-    extrasSplitMode: "proportional",
-  };
-}
-
 /**
  * Parse a user-entered dollar amount (e.g. "12.50", "$12.5", "1,234.56") into integer cents.
  * Returns null if the input is not a valid non-negative currency value.
@@ -603,49 +543,4 @@ export function sanitizeBillState(input: unknown): BillState | null {
     discountCents,
     extrasSplitMode,
   };
-}
-
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll(/=+$/g, "");
-}
-
-function base64UrlToBytes(encoded: string): Uint8Array | null {
-  if (!/^[A-Za-z0-9_-]+$/.test(encoded)) return null;
-  const padded = encoded.replaceAll("-", "+").replaceAll("_", "/");
-  const padLen = (4 - (padded.length % 4)) % 4;
-  try {
-    const binary = atob(padded + "=".repeat(padLen));
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i += 1) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return bytes;
-  } catch {
-    return null;
-  }
-}
-
-/** Encode a BillState into a compact URL-safe token for hash-based sharing. */
-export function encodeBillToHash(state: BillState): string {
-  const json = JSON.stringify(state);
-  const bytes = new TextEncoder().encode(json);
-  return bytesToBase64Url(bytes);
-}
-
-/** Decode a URL hash token back into a validated BillState, or null if malformed. */
-export function decodeBillFromHash(token: string): BillState | null {
-  if (!token || token.length > 32_000) return null;
-  const bytes = base64UrlToBytes(token);
-  if (!bytes) return null;
-  try {
-    const json = new TextDecoder().decode(bytes);
-    const parsed: unknown = JSON.parse(json);
-    return sanitizeBillState(parsed);
-  } catch {
-    return null;
-  }
 }

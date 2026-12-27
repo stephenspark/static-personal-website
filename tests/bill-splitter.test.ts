@@ -4,9 +4,6 @@ import {
   calculateBill,
   centsToInputString,
   createEmptyBillState,
-  createSampleBillState,
-  decodeBillFromHash,
-  encodeBillToHash,
   formatBillSummary,
   formatCents,
   formatPercent,
@@ -16,6 +13,8 @@ import {
   sanitizeBillState,
   type BillState,
 } from "../src/lib/bill-splitter";
+import { createSampleBillState } from "../src/lib/bill-splitter-sample";
+import { decodeBillFromHash, encodeBillToHash } from "../src/lib/bill-splitter-share";
 
 describe("currency and percent parsing & formatting", () => {
   test("parseCurrencyToCents parses valid amounts and rejects malformed inputs", () => {

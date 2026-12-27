@@ -110,7 +110,7 @@ import "../../styles/bill-splitter.css";
                   maxlength="120"
                   autocomplete="off"
                   placeholder="e.g., Dinner at Din Tai Fung"
-                  class="bill-input min-h-10 rounded-lg border border-base-content/14 bg-base-100/80 px-3 py-2 text-base-content transition-colors placeholder:text-base-content/45 hover:border-base-content/25 focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                  class="bill-input min-h-10 px-3 py-2"
                 />
               </div>
 
@@ -121,7 +121,8 @@ import "../../styles/bill-splitter.css";
                 <select
                   id="paid-by-select"
                   name="paid_by"
-                  class="bill-input min-h-10 rounded-lg border border-base-content/14 bg-base-100/80 px-3 py-2 text-base-content transition-colors hover:border-base-content/25 focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+                  disabled
+                  class="bill-input min-h-10 px-3 py-2 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <option value="">Add people first</option>
                 </select>
@@ -149,7 +150,7 @@ import "../../styles/bill-splitter.css";
                   enterkeyhint="done"
                   aria-describedby="person-name-hint person-name-error"
                   placeholder="Alex, Sam, Jordan"
-                  class="bill-input min-h-10 min-w-0 flex-1 rounded-lg border border-base-content/14 bg-base-100/80 px-3 py-2 text-base-content transition-colors placeholder:text-base-content/45 hover:border-base-content/25 focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                  class="bill-input min-h-10 min-w-0 flex-1 px-3 py-2"
                 />
                 <button
                   type="submit"
@@ -208,7 +209,7 @@ import "../../styles/bill-splitter.css";
                     autocomplete="off"
                     enterkeyhint="next"
                     placeholder="e.g., Xiao Long Bao"
-                    class="bill-input min-h-10 rounded-lg border border-base-content/14 bg-base-100/80 px-3 py-2 text-base-content transition-colors placeholder:text-base-content/45 hover:border-base-content/25 focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                    class="bill-input min-h-10 px-3 py-2"
                   />
                 </div>
 
@@ -232,7 +233,7 @@ import "../../styles/bill-splitter.css";
                       enterkeyhint="done"
                       aria-describedby="item-form-error"
                       placeholder="18.50"
-                      class="bill-input min-h-10 w-full rounded-lg border border-base-content/14 bg-base-100/80 py-2 pr-3 pl-7 text-right font-mono text-base-content tabular-nums transition-colors placeholder:text-base-content/45 hover:border-base-content/25 focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                      class="bill-input min-h-10 w-full py-2 pr-3 pl-7 text-right font-mono tabular-nums"
                     />
                   </div>
                 </div>
@@ -284,7 +285,7 @@ import "../../styles/bill-splitter.css";
                       type="button"
                       data-tax-mode="amount"
                       aria-pressed="true"
-                      class="min-h-6 min-w-7 cursor-pointer rounded-md px-2 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65"
+                      class="bill-seg-btn"
                     >
                       $
                     </button>
@@ -292,7 +293,7 @@ import "../../styles/bill-splitter.css";
                       type="button"
                       data-tax-mode="percent"
                       aria-pressed="false"
-                      class="min-h-6 min-w-7 cursor-pointer rounded-md px-2 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65"
+                      class="bill-seg-btn"
                     >
                       %
                     </button>
@@ -315,7 +316,7 @@ import "../../styles/bill-splitter.css";
                       inputmode="decimal"
                       autocomplete="off"
                       placeholder="0.00"
-                      class="bill-input min-h-10 w-full rounded-lg border border-base-content/14 bg-base-100/80 py-2 pr-7 pl-7 text-right font-mono text-base-content tabular-nums transition-colors placeholder:text-base-content/45 hover:border-base-content/25 focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                      class="bill-input min-h-10 w-full py-2 pr-7 pl-7 text-right font-mono tabular-nums"
                     />
                     <span
                       id="tax-unit-suffix"
@@ -348,7 +349,7 @@ import "../../styles/bill-splitter.css";
                       type="button"
                       data-tip-mode="percent"
                       aria-pressed="true"
-                      class="min-h-6 min-w-7 cursor-pointer rounded-md px-2 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65"
+                      class="bill-seg-btn"
                     >
                       %
                     </button>
@@ -356,7 +357,7 @@ import "../../styles/bill-splitter.css";
                       type="button"
                       data-tip-mode="amount"
                       aria-pressed="false"
-                      class="min-h-6 min-w-7 cursor-pointer rounded-md px-2 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65"
+                      class="bill-seg-btn"
                     >
                       $
                     </button>
@@ -381,7 +382,7 @@ import "../../styles/bill-splitter.css";
                       autocomplete="off"
                       value="18"
                       placeholder="18"
-                      class="bill-input min-h-10 w-full rounded-lg border border-base-content/14 bg-base-100/80 py-2 pr-7 pl-7 text-right font-mono text-base-content tabular-nums transition-colors placeholder:text-base-content/45 hover:border-base-content/25 focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                      class="bill-input min-h-10 w-full py-2 pr-7 pl-7 text-right font-mono tabular-nums"
                     />
                     <span
                       id="tip-unit-suffix"
@@ -409,7 +410,7 @@ import "../../styles/bill-splitter.css";
                       type="button"
                       data-tip-preset={pct}
                       aria-pressed={pct === 18 ? "true" : "false"}
-                      class="min-h-7 cursor-pointer rounded-md border px-2 py-0.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-pressed:border-primary/45 aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:border-base-content/12 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:border-base-content/25 aria-[pressed=false]:hover:text-base-content"
+                      class="bill-chip-btn font-mono"
                     >
                       {pct}%
                     </button>
@@ -452,7 +453,7 @@ import "../../styles/bill-splitter.css";
                         inputmode="decimal"
                         autocomplete="off"
                         placeholder="0.00"
-                        class="bill-input min-h-10 w-full rounded-lg border border-base-content/14 bg-base-100/80 py-2 pr-3 pl-7 text-right font-mono text-base-content tabular-nums transition-colors placeholder:text-base-content/45 hover:border-base-content/25 focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                        class="bill-input min-h-10 w-full py-2 pr-3 pl-7 text-right font-mono tabular-nums"
                       />
                     </div>
                   </div>
@@ -478,7 +479,7 @@ import "../../styles/bill-splitter.css";
                         inputmode="decimal"
                         autocomplete="off"
                         placeholder="0.00"
-                        class="bill-input min-h-10 w-full rounded-lg border border-base-content/14 bg-base-100/80 py-2 pr-3 pl-7 text-right font-mono text-base-content tabular-nums transition-colors placeholder:text-base-content/45 hover:border-base-content/25 focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                        class="bill-input min-h-10 w-full py-2 pr-3 pl-7 text-right font-mono tabular-nums"
                       />
                     </div>
                   </div>
@@ -525,7 +526,7 @@ import "../../styles/bill-splitter.css";
                         type="button"
                         data-tip-basis="subtotal"
                         aria-pressed="true"
-                        class="min-h-7 cursor-pointer rounded-md px-2.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65"
+                        class="bill-seg-btn min-h-7 px-2.5 py-1"
                       >
                         Pre-tax
                       </button>
@@ -533,7 +534,7 @@ import "../../styles/bill-splitter.css";
                         type="button"
                         data-tip-basis="after-tax"
                         aria-pressed="false"
-                        class="min-h-7 cursor-pointer rounded-md px-2.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65"
+                        class="bill-seg-btn min-h-7 px-2.5 py-1"
                       >
                         After tax
                       </button>
@@ -667,7 +668,7 @@ import "../../styles/bill-splitter.css";
                   type="button"
                   data-summary-detail="compact"
                   aria-pressed="true"
-                  class="min-h-6 cursor-pointer rounded-md px-2 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65"
+                  class="bill-seg-btn"
                 >
                   Compact
                 </button>
@@ -675,7 +676,7 @@ import "../../styles/bill-splitter.css";
                   type="button"
                   data-summary-detail="detailed"
                   aria-pressed="false"
-                  class="min-h-6 cursor-pointer rounded-md px-2 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-pressed:bg-primary/18 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:text-base-content/65"
+                  class="bill-seg-btn"
                 >
                   Detailed
                 </button>

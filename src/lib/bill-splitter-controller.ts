@@ -2,9 +2,6 @@ import {
   calculateBill,
   centsToInputString,
   createEmptyBillState,
-  createSampleBillState,
-  decodeBillFromHash,
-  encodeBillToHash,
   formatBillSummary,
   formatCents,
   formatPercent,
@@ -37,13 +34,6 @@ function createId(prefix: string): string {
 
 function cloneState(state: BillState): BillState {
   return structuredClone(state);
-}
-
-function loadFromHash(): BillState | null {
-  const hash = window.location.hash;
-  if (!hash.startsWith("#s=")) return null;
-  const token = hash.slice(3);
-  return decodeBillFromHash(token);
 }
 
 function clearHashIfPresent(): void {
@@ -84,50 +74,49 @@ const DUPLICATE_PATHS = [
   "M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2",
 ] as const;
 
+const el = <T extends HTMLElement = HTMLElement>(id: string): T | null =>
+  document.getElementById(id) as T | null;
+
 export function initBillSplitter(): void {
-  const root = document.getElementById("bill-splitter-app");
+  const root = el("bill-splitter-app");
   if (!root) return;
 
-  // Query key DOM elements
-  const titleInput = document.getElementById("bill-title-input") as HTMLInputElement | null;
-  const paidBySelect = document.getElementById("paid-by-select") as HTMLSelectElement | null;
-  const loadSampleBtn = document.getElementById("load-sample-btn") as HTMLButtonElement | null;
-  const resetBillBtn = document.getElementById("reset-bill-btn") as HTMLButtonElement | null;
-  const undoBtn = document.getElementById("undo-action-btn") as HTMLButtonElement | null;
-  const sharedBanner = document.getElementById("shared-bill-banner");
-  const saveStatusEl = document.getElementById("bill-save-status");
-  const liveRegion = document.getElementById("bill-live-region");
+  const titleInput = el<HTMLInputElement>("bill-title-input");
+  const paidBySelect = el<HTMLSelectElement>("paid-by-select");
+  const loadSampleBtn = el<HTMLButtonElement>("load-sample-btn");
+  const resetBillBtn = el<HTMLButtonElement>("reset-bill-btn");
+  const undoBtn = el<HTMLButtonElement>("undo-action-btn");
+  const sharedBanner = el("shared-bill-banner");
+  const saveStatusEl = el("bill-save-status");
+  const liveRegion = el("bill-live-region");
 
-  // People controls
-  const addPersonForm = document.getElementById("add-person-form") as HTMLFormElement | null;
-  const personNameInput = document.getElementById("person-name-input") as HTMLInputElement | null;
-  const personErrorEl = document.getElementById("person-name-error");
-  const peopleListEl = document.getElementById("people-list");
-  const peopleEmptyEl = document.getElementById("people-empty");
-  const peopleCountEl = document.getElementById("people-count");
+  const addPersonForm = el<HTMLFormElement>("add-person-form");
+  const personNameInput = el<HTMLInputElement>("person-name-input");
+  const personErrorEl = el("person-name-error");
+  const peopleListEl = el("people-list");
+  const peopleEmptyEl = el("people-empty");
+  const peopleCountEl = el("people-count");
 
-  // Items controls
-  const addItemForm = document.getElementById("add-item-form") as HTMLFormElement | null;
-  const itemNameInput = document.getElementById("item-name-input") as HTMLInputElement | null;
-  const itemPriceInput = document.getElementById("item-price-input") as HTMLInputElement | null;
-  const itemErrorEl = document.getElementById("item-form-error");
-  const itemsListEl = document.getElementById("items-list");
-  const itemsEmptyEl = document.getElementById("items-empty");
-  const itemsCountEl = document.getElementById("items-count");
+  const addItemForm = el<HTMLFormElement>("add-item-form");
+  const itemNameInput = el<HTMLInputElement>("item-name-input");
+  const itemPriceInput = el<HTMLInputElement>("item-price-input");
+  const itemErrorEl = el("item-form-error");
+  const itemsListEl = el("items-list");
+  const itemsEmptyEl = el("items-empty");
+  const itemsCountEl = el("items-count");
 
-  // Tax, tip, fees & options controls
-  const taxInput = document.getElementById("tax-value-input") as HTMLInputElement | null;
-  const taxUnitPrefix = document.getElementById("tax-unit-prefix");
-  const taxUnitSuffix = document.getElementById("tax-unit-suffix");
-  const taxEquivalentEl = document.getElementById("tax-equivalent");
+  const taxInput = el<HTMLInputElement>("tax-value-input");
+  const taxUnitPrefix = el("tax-unit-prefix");
+  const taxUnitSuffix = el("tax-unit-suffix");
+  const taxEquivalentEl = el("tax-equivalent");
   const taxModeButtons = Array.from(
     root.querySelectorAll<HTMLButtonElement>("button[data-tax-mode]"),
   );
 
-  const tipInput = document.getElementById("tip-value-input") as HTMLInputElement | null;
-  const tipUnitPrefix = document.getElementById("tip-unit-prefix");
-  const tipUnitSuffix = document.getElementById("tip-unit-suffix");
-  const tipEquivalentEl = document.getElementById("tip-equivalent");
+  const tipInput = el<HTMLInputElement>("tip-value-input");
+  const tipUnitPrefix = el("tip-unit-prefix");
+  const tipUnitSuffix = el("tip-unit-suffix");
+  const tipEquivalentEl = el("tip-equivalent");
   const tipModeButtons = Array.from(
     root.querySelectorAll<HTMLButtonElement>("button[data-tip-mode]"),
   );
@@ -138,45 +127,40 @@ export function initBillSplitter(): void {
     root.querySelectorAll<HTMLButtonElement>("button[data-tip-basis]"),
   );
 
-  const feeInput = document.getElementById("fee-value-input") as HTMLInputElement | null;
-  const discountInput = document.getElementById("discount-value-input") as HTMLInputElement | null;
-  const extrasBadgeEl = document.getElementById("extras-active-badge");
+  const feeInput = el<HTMLInputElement>("fee-value-input");
+  const discountInput = el<HTMLInputElement>("discount-value-input");
+  const extrasBadgeEl = el("extras-active-badge");
   const splitModeRadios = Array.from(
     root.querySelectorAll<HTMLInputElement>('input[name="extras-split-mode"]'),
   );
 
-  // Summary controls
-  const summaryTitleEl = document.getElementById("summary-title");
-  const summaryMetaEl = document.getElementById("summary-meta");
-  const summarySubtotalEl = document.getElementById("summary-subtotal");
-  const summaryDiscountRow = document.getElementById("summary-discount-row");
-  const summaryDiscountEl = document.getElementById("summary-discount");
-  const summaryTaxLabelEl = document.getElementById("summary-tax-label");
-  const summaryTaxEl = document.getElementById("summary-tax");
-  const summaryTipLabelEl = document.getElementById("summary-tip-label");
-  const summaryTipEl = document.getElementById("summary-tip");
-  const summaryFeeRow = document.getElementById("summary-fee-row");
-  const summaryFeeEl = document.getElementById("summary-fee");
-  const summaryGrandTotalEl = document.getElementById("summary-grand-total");
+  const summaryTitleEl = el("summary-title");
+  const summaryMetaEl = el("summary-meta");
+  const summarySubtotalEl = el("summary-subtotal");
+  const summaryDiscountRow = el("summary-discount-row");
+  const summaryDiscountEl = el("summary-discount");
+  const summaryTaxLabelEl = el("summary-tax-label");
+  const summaryTaxEl = el("summary-tax");
+  const summaryTipLabelEl = el("summary-tip-label");
+  const summaryTipEl = el("summary-tip");
+  const summaryFeeRow = el("summary-fee-row");
+  const summaryFeeEl = el("summary-fee");
+  const summaryGrandTotalEl = el("summary-grand-total");
 
-  const unassignedAlert = document.getElementById("unassigned-alert");
-  const unassignedMessageEl = document.getElementById("unassigned-message");
-  const splitUnassignedBtn = document.getElementById(
-    "split-unassigned-btn",
-  ) as HTMLButtonElement | null;
+  const unassignedAlert = el("unassigned-alert");
+  const unassignedMessageEl = el("unassigned-message");
+  const splitUnassignedBtn = el<HTMLButtonElement>("split-unassigned-btn");
 
-  const breakdownListEl = document.getElementById("person-breakdown-list");
-  const breakdownEmptyEl = document.getElementById("person-breakdown-empty");
-  const showItemizedToggle = document.getElementById(
-    "show-itemized-toggle",
-  ) as HTMLButtonElement | null;
+  const breakdownListEl = el("person-breakdown-list");
+  const breakdownEmptyEl = el("person-breakdown-empty");
+  const showItemizedToggle = el<HTMLButtonElement>("show-itemized-toggle");
 
   const summaryDetailButtons = Array.from(
     root.querySelectorAll<HTMLButtonElement>("button[data-summary-detail]"),
   );
-  const summaryTextEl = document.getElementById("bill-summary-text");
-  const copySummaryBtn = document.getElementById("copy-summary-btn") as HTMLButtonElement | null;
-  const copyLinkBtn = document.getElementById("copy-link-btn") as HTMLButtonElement | null;
+  const summaryTextEl = el("bill-summary-text");
+  const copySummaryBtn = el<HTMLButtonElement>("copy-summary-btn");
+  const copyLinkBtn = el<HTMLButtonElement>("copy-link-btn");
 
   const billStore = createToolStore<BillState>({
     slug: "bill-splitter",
@@ -186,23 +170,14 @@ export function initBillSplitter(): void {
     legacyKeys: LEGACY_STORAGE_KEYS,
   });
 
-  // Hydrate initial state (URL share hash takes precedence over local draft)
-  const sharedState = loadFromHash();
-  const storedRead = sharedState ? null : billStore.read();
-  let state: BillState = sharedState ?? storedRead?.data ?? createEmptyBillState();
+  const hasShareHash = window.location.hash.startsWith("#s=");
+  const storedRead = hasShareHash ? null : billStore.read();
+  let state: BillState = storedRead?.data ?? createEmptyBillState();
   let undoSnapshot: BillState | null = null;
   let showItemizedCards = false;
   let summaryDetail: SummaryDetailMode = "compact";
-  let loadedFromShare = sharedState !== null;
-
-  if (sharedBanner) {
-    sharedBanner.hidden = !loadedFromShare;
-  }
-
-  if (saveStatusEl) {
-    saveStatusEl.textContent =
-      loadedFromShare || storedRead?.source === "fallback" ? "Auto-saves locally" : "Saved locally";
-  }
+  let loadedFromShare = false;
+  let persistTimer: number | null = null;
 
   // Centralized polite live region announcer (dedupes repeats for VoiceOver)
   let lastAnnouncement = "";
@@ -218,11 +193,14 @@ export function initBillSplitter(): void {
   };
 
   const syncUndoButton = (): void => {
-    if (!undoBtn) return;
-    undoBtn.hidden = undoSnapshot === null;
+    if (undoBtn) undoBtn.hidden = undoSnapshot === null;
   };
 
-  const persist = (): void => {
+  const flushPersist = (): void => {
+    if (persistTimer !== null) {
+      window.clearTimeout(persistTimer);
+      persistTimer = null;
+    }
     if (loadedFromShare) {
       loadedFromShare = false;
       clearHashIfPresent();
@@ -230,32 +208,43 @@ export function initBillSplitter(): void {
     }
     const result = billStore.write(state);
     if (saveStatusEl) {
-      if (result.ok) {
-        saveStatusEl.textContent = "Saved locally";
-      } else if (result.reason === "quota") {
-        saveStatusEl.textContent = "Storage full — session only";
-      } else {
-        saveStatusEl.textContent = "Session only";
-      }
+      saveStatusEl.textContent = result.ok
+        ? "Saved locally"
+        : result.reason === "quota"
+          ? "Storage full — session only"
+          : "Session only";
     }
   };
 
+  const persist = (immediate = true): void => {
+    if (immediate) {
+      flushPersist();
+      return;
+    }
+    if (persistTimer !== null) window.clearTimeout(persistTimer);
+    persistTimer = window.setTimeout(flushPersist, 150);
+  };
+
   const clearPersistedDraft = (): void => {
+    if (persistTimer !== null) {
+      window.clearTimeout(persistTimer);
+      persistTimer = null;
+    }
     if (loadedFromShare) {
       loadedFromShare = false;
       clearHashIfPresent();
       if (sharedBanner) sharedBanner.hidden = true;
     }
     billStore.clear();
-    if (saveStatusEl) {
-      saveStatusEl.textContent = "Cleared";
-    }
+    if (saveStatusEl) saveStatusEl.textContent = "Cleared";
   };
 
-  // Sync static form inputs from state (called on init, sample load, reset, undo)
+  window.addEventListener("pagehide", () => {
+    if (persistTimer !== null) flushPersist();
+  });
+
   const syncStaticInputsFromState = (): void => {
     if (titleInput) titleInput.value = state.title;
-
     if (taxInput) {
       taxInput.value =
         state.taxMode === "amount"
@@ -264,7 +253,6 @@ export function initBillSplitter(): void {
             ? String(state.taxValue)
             : "";
     }
-
     if (tipInput) {
       tipInput.value =
         state.tipMode === "amount"
@@ -273,10 +261,8 @@ export function initBillSplitter(): void {
             ? String(state.tipValue)
             : "";
     }
-
     if (feeInput) feeInput.value = centsToInputString(state.feeCents);
     if (discountInput) discountInput.value = centsToInputString(state.discountCents);
-
     for (const radio of splitModeRadios) {
       radio.checked = radio.value === state.extrasSplitMode;
     }
@@ -284,24 +270,18 @@ export function initBillSplitter(): void {
 
   const syncModeControls = (): void => {
     for (const btn of taxModeButtons) {
-      const mode = btn.dataset.taxMode as RateMode | undefined;
-      btn.setAttribute("aria-pressed", mode === state.taxMode ? "true" : "false");
+      btn.setAttribute("aria-pressed", btn.dataset.taxMode === state.taxMode ? "true" : "false");
     }
     if (taxUnitPrefix) taxUnitPrefix.hidden = state.taxMode !== "amount";
     if (taxUnitSuffix) taxUnitSuffix.hidden = state.taxMode !== "percent";
-    if (taxInput) {
-      taxInput.placeholder = state.taxMode === "amount" ? "0.00" : "10.25";
-    }
+    if (taxInput) taxInput.placeholder = state.taxMode === "amount" ? "0.00" : "10.25";
 
     for (const btn of tipModeButtons) {
-      const mode = btn.dataset.tipMode as RateMode | undefined;
-      btn.setAttribute("aria-pressed", mode === state.tipMode ? "true" : "false");
+      btn.setAttribute("aria-pressed", btn.dataset.tipMode === state.tipMode ? "true" : "false");
     }
     if (tipUnitPrefix) tipUnitPrefix.hidden = state.tipMode !== "amount";
     if (tipUnitSuffix) tipUnitSuffix.hidden = state.tipMode !== "percent";
-    if (tipInput) {
-      tipInput.placeholder = state.tipMode === "amount" ? "0.00" : "18";
-    }
+    if (tipInput) tipInput.placeholder = state.tipMode === "amount" ? "0.00" : "18";
 
     for (const btn of tipPresetButtons) {
       const preset = Number(btn.dataset.tipPreset);
@@ -310,13 +290,14 @@ export function initBillSplitter(): void {
     }
 
     for (const btn of tipBasisButtons) {
-      const basis = btn.dataset.tipBasis as TipBasis | undefined;
-      btn.setAttribute("aria-pressed", basis === state.tipBasis ? "true" : "false");
+      btn.setAttribute("aria-pressed", btn.dataset.tipBasis === state.tipBasis ? "true" : "false");
     }
 
     for (const btn of summaryDetailButtons) {
-      const mode = btn.dataset.summaryDetail as SummaryDetailMode | undefined;
-      btn.setAttribute("aria-pressed", mode === summaryDetail ? "true" : "false");
+      btn.setAttribute(
+        "aria-pressed",
+        btn.dataset.summaryDetail === summaryDetail ? "true" : "false",
+      );
     }
 
     if (extrasBadgeEl) {
@@ -331,38 +312,34 @@ export function initBillSplitter(): void {
 
   const renderPaidBySelect = (): void => {
     if (!paidBySelect) return;
-    paidBySelect.replaceChildren();
+    const frag = document.createDocumentFragment();
 
     const noneOpt = document.createElement("option");
     noneOpt.value = "";
     noneOpt.textContent = state.people.length === 0 ? "Add people first" : "Not specified";
-    paidBySelect.append(noneOpt);
+    frag.append(noneOpt);
 
     for (const person of state.people) {
       const opt = document.createElement("option");
       opt.value = person.id;
       opt.textContent = person.name;
-      paidBySelect.append(opt);
+      frag.append(opt);
     }
 
+    paidBySelect.replaceChildren(frag);
     paidBySelect.value = state.paidById ?? "";
     paidBySelect.disabled = state.people.length === 0;
   };
 
   const renderPeople = (): void => {
-    if (peopleCountEl) {
-      peopleCountEl.textContent = String(state.people.length);
-    }
-    if (peopleEmptyEl) {
-      peopleEmptyEl.hidden = state.people.length > 0;
-    }
+    if (peopleCountEl) peopleCountEl.textContent = String(state.people.length);
+    if (peopleEmptyEl) peopleEmptyEl.hidden = state.people.length > 0;
     if (!peopleListEl) return;
-    peopleListEl.replaceChildren();
 
+    const frag = document.createDocumentFragment();
     for (const person of state.people) {
       const li = document.createElement("li");
-      li.className =
-        "inline-flex items-center gap-1.5 rounded-full border border-base-content/14 bg-base-100/80 py-1 pr-1.5 pl-3 text-sm text-base-content";
+      li.className = "bill-person-pill";
 
       const nameSpan = document.createElement("span");
       nameSpan.className = "max-w-36 truncate font-medium";
@@ -370,18 +347,16 @@ export function initBillSplitter(): void {
 
       const removeBtn = document.createElement("button");
       removeBtn.type = "button";
-      removeBtn.className =
-        "inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-base-content/65 transition-colors hover:bg-base-content/10 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary";
+      removeBtn.dataset.removePerson = person.id;
+      removeBtn.className = "bill-person-remove";
       removeBtn.setAttribute("aria-label", `Remove ${person.name}`);
       removeBtn.append(createSvgIcon(CLOSE_PATHS, 13));
-      removeBtn.addEventListener("click", () => {
-        removePerson(person.id);
-      });
 
       li.append(nameSpan, removeBtn);
-      peopleListEl.append(li);
+      frag.append(li);
     }
 
+    peopleListEl.replaceChildren(frag);
     renderPaidBySelect();
   };
 
@@ -397,8 +372,7 @@ export function initBillSplitter(): void {
       hintEl.className =
         "rounded-md bg-primary/14 px-2 py-0.5 font-mono text-[11px] font-medium text-primary";
     } else if (assignedPeople.length === 1) {
-      const only = assignedPeople[0];
-      hintEl.textContent = `${only?.name ?? ""} · ${formatCents(item.priceCents)}`;
+      hintEl.textContent = `${assignedPeople[0]?.name ?? ""} · ${formatCents(item.priceCents)}`;
       hintEl.className = "font-mono text-xs text-base-content/65 tabular-nums";
     } else {
       const perPerson = Math.round(item.priceCents / assignedPeople.length);
@@ -413,21 +387,16 @@ export function initBillSplitter(): void {
   };
 
   const renderItems = (): void => {
-    if (itemsCountEl) {
-      itemsCountEl.textContent = String(state.items.length);
-    }
-    if (itemsEmptyEl) {
-      itemsEmptyEl.hidden = state.items.length > 0;
-    }
+    if (itemsCountEl) itemsCountEl.textContent = String(state.items.length);
+    if (itemsEmptyEl) itemsEmptyEl.hidden = state.items.length > 0;
     if (!itemsListEl) return;
-    itemsListEl.replaceChildren();
 
+    const frag = document.createDocumentFragment();
     for (const item of state.items) {
       const li = document.createElement("li");
       li.dataset.itemId = item.id;
       li.className = "rounded-xl border border-base-content/10 bg-base-100/70 p-3.5 sm:p-4";
 
-      // Top row: editable name, editable price, duplicate & delete buttons
       const topRow = document.createElement("div");
       topRow.className = "flex flex-wrap items-center gap-2 sm:flex-nowrap";
 
@@ -436,15 +405,9 @@ export function initBillSplitter(): void {
       nameField.value = item.name;
       nameField.placeholder = "Item name";
       nameField.maxLength = 120;
+      nameField.dataset.itemField = "name";
       nameField.setAttribute("aria-label", `Item name for ${item.name || "untitled item"}`);
-      nameField.className =
-        "bill-input min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1.5 font-medium text-base-content transition-colors hover:border-base-content/12 focus:border-primary/50 focus:bg-base-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary";
-      nameField.addEventListener("input", () => {
-        item.name = nameField.value;
-        nameField.setAttribute("aria-label", `Item name for ${item.name || "untitled item"}`);
-        persist();
-        renderCalculation();
-      });
+      nameField.className = "bill-input bill-inline-name";
 
       const priceWrap = document.createElement("div");
       priceWrap.className = "relative flex w-28 shrink-0 items-center";
@@ -459,35 +422,9 @@ export function initBillSplitter(): void {
       priceField.type = "text";
       priceField.inputMode = "decimal";
       priceField.value = centsToInputString(item.priceCents, true);
+      priceField.dataset.itemField = "price";
       priceField.setAttribute("aria-label", `Price for ${item.name || "untitled item"}`);
-      priceField.className =
-        "bill-input w-full rounded-lg border border-base-content/12 bg-base-200/45 py-1.5 pr-2.5 pl-6 text-right font-mono text-base-content tabular-nums transition-colors hover:border-base-content/22 focus:border-primary focus:bg-base-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary";
-
-      priceField.addEventListener("input", () => {
-        const parsed = parseCurrencyToCents(priceField.value);
-        if (parsed !== null) {
-          priceField.removeAttribute("aria-invalid");
-          item.priceCents = parsed;
-          persist();
-          updateItemRowHint(item.id);
-          renderCalculation();
-        }
-      });
-
-      priceField.addEventListener("blur", () => {
-        const parsed = parseCurrencyToCents(priceField.value);
-        if (parsed === null) {
-          priceField.setAttribute("aria-invalid", "true");
-        } else {
-          priceField.removeAttribute("aria-invalid");
-          item.priceCents = parsed;
-          priceField.value = centsToInputString(parsed, true);
-          persist();
-          updateItemRowHint(item.id);
-          renderCalculation();
-        }
-      });
-
+      priceField.className = "bill-input bill-inline-price";
       priceWrap.append(dollarSign, priceField);
 
       const actionGroup = document.createElement("div");
@@ -496,29 +433,22 @@ export function initBillSplitter(): void {
       const dupBtn = document.createElement("button");
       dupBtn.type = "button";
       dupBtn.title = "Duplicate item";
+      dupBtn.dataset.itemAction = "duplicate";
       dupBtn.setAttribute("aria-label", `Duplicate ${item.name || "item"}`);
-      dupBtn.className =
-        "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-base-content/60 transition-colors hover:bg-base-content/8 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary";
+      dupBtn.className = "bill-icon-btn";
       dupBtn.append(createSvgIcon(DUPLICATE_PATHS, 15));
-      dupBtn.addEventListener("click", () => {
-        duplicateItem(item.id);
-      });
 
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.title = "Remove item";
+      delBtn.dataset.itemAction = "remove";
       delBtn.setAttribute("aria-label", `Remove ${item.name || "item"}`);
-      delBtn.className =
-        "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-base-content/60 transition-colors hover:bg-base-content/8 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary";
+      delBtn.className = "bill-icon-btn";
       delBtn.append(createSvgIcon(TRASH_PATHS, 15));
-      delBtn.addEventListener("click", () => {
-        removeItem(item.id);
-      });
 
       actionGroup.append(dupBtn, delBtn);
       topRow.append(nameField, priceWrap, actionGroup);
 
-      // Bottom row: person assignment chips + split hint
       const assignRow = document.createElement("div");
       assignRow.className = "mt-2.5 flex flex-wrap items-center justify-between gap-2";
 
@@ -539,25 +469,8 @@ export function initBillSplitter(): void {
         const allSelected = state.people.every((p) => (item.shares[p.id] ?? 0) > 0);
         allBtn.setAttribute("aria-pressed", allSelected ? "true" : "false");
         allBtn.setAttribute("aria-label", `All — split ${item.name || "item"} evenly`);
-        allBtn.className =
-          "inline-flex min-h-7 cursor-pointer items-center rounded-md border px-2 py-0.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-pressed:border-primary/45 aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:border-base-content/14 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:border-base-content/25 aria-[pressed=false]:hover:text-base-content";
+        allBtn.className = "bill-chip-btn font-mono";
         allBtn.textContent = "All";
-        allBtn.addEventListener("click", () => {
-          const currentlyAll = state.people.every((p) => (item.shares[p.id] ?? 0) > 0);
-          if (currentlyAll) {
-            item.shares = {};
-          } else {
-            const nextShares: Record<string, number> = {};
-            for (const p of state.people) {
-              nextShares[p.id] = 1;
-            }
-            item.shares = nextShares;
-          }
-          persist();
-          syncItemPersonChips(li, item.id);
-          updateItemRowHint(item.id);
-          renderCalculation();
-        });
         chipGroup.append(allBtn);
 
         for (const person of state.people) {
@@ -567,20 +480,8 @@ export function initBillSplitter(): void {
           personBtn.dataset.personId = person.id;
           personBtn.setAttribute("aria-pressed", assigned ? "true" : "false");
           personBtn.setAttribute("aria-label", `${person.name} — ${item.name || "item"}`);
-          personBtn.className =
-            "inline-flex min-h-7 cursor-pointer items-center rounded-md border px-2.5 py-0.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary aria-pressed:border-primary/45 aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:border-base-content/14 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:border-base-content/25 aria-[pressed=false]:hover:text-base-content";
+          personBtn.className = "bill-chip-btn";
           personBtn.textContent = person.name;
-          personBtn.addEventListener("click", () => {
-            if ((item.shares[person.id] ?? 0) > 0) {
-              delete item.shares[person.id];
-            } else {
-              item.shares[person.id] = 1;
-            }
-            persist();
-            syncItemPersonChips(li, item.id);
-            updateItemRowHint(item.id);
-            renderCalculation();
-          });
           chipGroup.append(personBtn);
         }
       }
@@ -590,9 +491,11 @@ export function initBillSplitter(): void {
 
       assignRow.append(chipGroup, hintEl);
       li.append(topRow, assignRow);
-      itemsListEl.append(li);
-      updateItemRowHint(item.id);
+      frag.append(li);
     }
+
+    itemsListEl.replaceChildren(frag);
+    for (const item of state.items) updateItemRowHint(item.id);
   };
 
   const syncItemPersonChips = (rowEl: HTMLElement, itemId: string): void => {
@@ -600,41 +503,32 @@ export function initBillSplitter(): void {
     if (!item) return;
     for (const btn of rowEl.querySelectorAll<HTMLButtonElement>("button[data-person-id]")) {
       const pid = btn.dataset.personId ?? "";
-      const active = (item.shares[pid] ?? 0) > 0;
-      btn.setAttribute("aria-pressed", active ? "true" : "false");
+      btn.setAttribute("aria-pressed", (item.shares[pid] ?? 0) > 0 ? "true" : "false");
     }
   };
 
   const renderCalculation = (): void => {
     const calc = calculateBill(state);
 
-    // Update live equivalent hints beside tax & tip inputs
     if (taxEquivalentEl) {
-      if (state.taxMode === "amount") {
-        taxEquivalentEl.textContent =
-          calc.taxCents > 0 && calc.discountedSubtotalCents > 0
+      taxEquivalentEl.textContent =
+        state.taxMode === "amount"
+          ? calc.taxCents > 0 && calc.discountedSubtotalCents > 0
             ? `≈ ${formatPercent(calc.effectiveTaxPercent)}`
-            : "";
-      } else {
-        taxEquivalentEl.textContent = `= ${formatCents(calc.taxCents)}`;
-      }
+            : ""
+          : `= ${formatCents(calc.taxCents)}`;
     }
 
     if (tipEquivalentEl) {
-      if (state.tipMode === "percent") {
-        tipEquivalentEl.textContent = `= ${formatCents(calc.tipCents)}`;
-      } else {
-        tipEquivalentEl.textContent =
-          calc.tipCents > 0 && calc.discountedSubtotalCents > 0
+      tipEquivalentEl.textContent =
+        state.tipMode === "percent"
+          ? `= ${formatCents(calc.tipCents)}`
+          : calc.tipCents > 0 && calc.discountedSubtotalCents > 0
             ? `≈ ${formatPercent(calc.effectiveTipPercent)}`
             : "";
-      }
     }
 
-    // Update receipt header & totals
-    if (summaryTitleEl) {
-      summaryTitleEl.textContent = state.title.trim() || "Receipt Summary";
-    }
+    if (summaryTitleEl) summaryTitleEl.textContent = state.title.trim() || "Receipt Summary";
     if (summaryMetaEl) {
       const itemWord = state.items.length === 1 ? "item" : "items";
       const peopleWord = state.people.length === 1 ? "person" : "people";
@@ -668,27 +562,19 @@ export function initBillSplitter(): void {
     }
     if (summaryGrandTotalEl) summaryGrandTotalEl.textContent = formatCents(calc.grandTotalCents);
 
-    // Unassigned warning banner
     const hasUnassigned = calc.unassignedItemIds.length > 0;
     if (unassignedAlert && unassignedMessageEl) {
       unassignedAlert.hidden = !hasUnassigned;
       if (hasUnassigned) {
         const count = calc.unassignedItemIds.length;
-        const noun = count === 1 ? "item" : "items";
-        unassignedMessageEl.textContent = `${formatCents(calc.unassignedSubtotalCents)} across ${count} unassigned ${noun}`;
+        unassignedMessageEl.textContent = `${formatCents(calc.unassignedSubtotalCents)} across ${count} unassigned ${count === 1 ? "item" : "items"}`;
       }
     }
-    if (splitUnassignedBtn) {
-      splitUnassignedBtn.hidden = state.people.length === 0;
-    }
+    if (splitUnassignedBtn) splitUnassignedBtn.hidden = state.people.length === 0;
 
-    // Per-person breakdown list
-    if (breakdownEmptyEl) {
-      breakdownEmptyEl.hidden = calc.people.length > 0;
-    }
+    if (breakdownEmptyEl) breakdownEmptyEl.hidden = calc.people.length > 0;
     if (breakdownListEl) {
-      breakdownListEl.replaceChildren();
-
+      const frag = document.createDocumentFragment();
       for (const person of calc.people) {
         const li = document.createElement("li");
         li.className = "py-3 first:pt-0 last:pb-0";
@@ -756,11 +642,11 @@ export function initBillSplitter(): void {
           li.append(itemUl);
         }
 
-        breakdownListEl.append(li);
+        frag.append(li);
       }
+      breakdownListEl.replaceChildren(frag);
     }
 
-    // Update plain-text summary preview (also the commandfor target for Copy summary)
     if (summaryTextEl) {
       summaryTextEl.textContent = formatBillSummary(state, calc, summaryDetail);
     }
@@ -817,9 +703,7 @@ export function initBillSplitter(): void {
     const target = state.people.find((p) => p.id === personId);
     state.people = state.people.filter((p) => p.id !== personId);
     if (state.paidById === personId) state.paidById = null;
-    for (const item of state.items) {
-      delete item.shares[personId];
-    }
+    for (const item of state.items) delete item.shares[personId];
     persist();
     renderPeople();
     renderItems();
@@ -867,16 +751,14 @@ export function initBillSplitter(): void {
 
   const duplicateItem = (itemId: string): void => {
     const idx = state.items.findIndex((entry) => entry.id === itemId);
-    if (idx < 0) return;
-    const original = state.items[idx];
+    const original = idx >= 0 ? state.items[idx] : undefined;
     if (!original) return;
-    const copy = {
+    state.items.splice(idx + 1, 0, {
       id: createId("i"),
       name: original.name,
       priceCents: original.priceCents,
       shares: { ...original.shares },
-    };
-    state.items.splice(idx + 1, 0, copy);
+    });
     persist();
     renderItems();
     renderCalculation();
@@ -892,11 +774,146 @@ export function initBillSplitter(): void {
     if (target) announce(`Removed ${target.name || "item"}.`);
   };
 
-  // --- Event listeners ---
+  // --- Delegated list listeners (one listener per list instead of per-row closures) ---
+  peopleListEl?.addEventListener("click", (event) => {
+    const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>(
+      "button[data-remove-person]",
+    );
+    const personId = btn?.dataset.removePerson;
+    if (personId) removePerson(personId);
+  });
+
+  itemsListEl?.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement | null;
+    const row = target?.closest<HTMLLIElement>("li[data-item-id]");
+    const itemId = row?.dataset.itemId;
+    if (!row || !itemId) return;
+    const item = state.items.find((entry) => entry.id === itemId);
+    if (!item) return;
+
+    const actionBtn = target?.closest<HTMLButtonElement>("button[data-item-action]");
+    if (actionBtn) {
+      if (actionBtn.dataset.itemAction === "duplicate") duplicateItem(itemId);
+      else if (actionBtn.dataset.itemAction === "remove") removeItem(itemId);
+      return;
+    }
+
+    const allBtn = target?.closest<HTMLButtonElement>("button[data-item-all]");
+    if (allBtn) {
+      const currentlyAll = state.people.every((p) => (item.shares[p.id] ?? 0) > 0);
+      if (currentlyAll) {
+        item.shares = {};
+      } else {
+        const nextShares: Record<string, number> = {};
+        for (const p of state.people) nextShares[p.id] = 1;
+        item.shares = nextShares;
+      }
+      persist();
+      syncItemPersonChips(row, itemId);
+      updateItemRowHint(itemId);
+      renderCalculation();
+      return;
+    }
+
+    const personBtn = target?.closest<HTMLButtonElement>("button[data-person-id]");
+    const pid = personBtn?.dataset.personId;
+    if (pid) {
+      if ((item.shares[pid] ?? 0) > 0) delete item.shares[pid];
+      else item.shares[pid] = 1;
+      persist();
+      syncItemPersonChips(row, itemId);
+      updateItemRowHint(itemId);
+      renderCalculation();
+    }
+  });
+
+  itemsListEl?.addEventListener("input", (event) => {
+    const input = event.target as HTMLInputElement | null;
+    const field = input?.dataset.itemField;
+    const row = input?.closest<HTMLLIElement>("li[data-item-id]");
+    const item = row?.dataset.itemId
+      ? state.items.find((entry) => entry.id === row.dataset.itemId)
+      : undefined;
+    if (!input || !field || !item) return;
+
+    if (field === "name") {
+      item.name = input.value;
+      input.setAttribute("aria-label", `Item name for ${item.name || "untitled item"}`);
+      persist(false);
+      renderCalculation();
+    } else if (field === "price") {
+      const parsed = parseCurrencyToCents(input.value);
+      if (parsed !== null) {
+        input.removeAttribute("aria-invalid");
+        item.priceCents = parsed;
+        persist(false);
+        updateItemRowHint(item.id);
+        renderCalculation();
+      }
+    }
+  });
+
+  itemsListEl?.addEventListener("focusout", (event) => {
+    const input = event.target as HTMLInputElement | null;
+    if (input?.dataset.itemField !== "price") return;
+    const row = input.closest<HTMLLIElement>("li[data-item-id]");
+    const item = row?.dataset.itemId
+      ? state.items.find((entry) => entry.id === row.dataset.itemId)
+      : undefined;
+    if (!item) return;
+
+    const parsed = parseCurrencyToCents(input.value);
+    if (parsed === null) {
+      input.setAttribute("aria-invalid", "true");
+    } else {
+      input.removeAttribute("aria-invalid");
+      item.priceCents = parsed;
+      input.value = centsToInputString(parsed, true);
+      persist();
+      updateItemRowHint(item.id);
+      renderCalculation();
+    }
+  });
+
+  // --- Shared numeric input binder for tax, tip, fee, and discount ---
+  const bindNumericInput = (
+    input: HTMLInputElement | null,
+    parse: (raw: string) => number | null,
+    apply: (value: number) => void,
+    formatOnBlur?: (value: number) => string,
+  ): void => {
+    if (!input) return;
+    input.addEventListener("input", () => {
+      const parsed = parse(input.value);
+      if (parsed !== null) {
+        input.removeAttribute("aria-invalid");
+        apply(parsed);
+        persist(false);
+        renderCalculation();
+      }
+    });
+    input.addEventListener("blur", () => {
+      const parsed = parse(input.value);
+      if (parsed === null) {
+        input.setAttribute("aria-invalid", "true");
+      } else {
+        input.removeAttribute("aria-invalid");
+        apply(parsed);
+        if (formatOnBlur) input.value = formatOnBlur(parsed);
+        persist();
+        renderCalculation();
+      }
+    });
+  };
+
+  // --- Form & control listeners ---
   titleInput?.addEventListener("input", () => {
     state.title = titleInput.value.slice(0, 120);
-    persist();
+    persist(false);
     renderCalculation();
+  });
+  titleInput?.addEventListener("blur", () => {
+    if (persistTimer !== null) flushPersist();
   });
 
   paidBySelect?.addEventListener("change", () => {
@@ -926,19 +943,18 @@ export function initBillSplitter(): void {
   });
 
   itemPriceInput?.addEventListener("input", () => {
-    if (itemPriceInput.getAttribute("aria-invalid") === "true") {
-      const parsed = parseCurrencyToCents(itemPriceInput.value);
-      if (parsed !== null) {
-        itemPriceInput.removeAttribute("aria-invalid");
-        if (itemErrorEl) {
-          itemErrorEl.textContent = "";
-          itemErrorEl.hidden = true;
-        }
+    if (
+      itemPriceInput.getAttribute("aria-invalid") === "true" &&
+      parseCurrencyToCents(itemPriceInput.value) !== null
+    ) {
+      itemPriceInput.removeAttribute("aria-invalid");
+      if (itemErrorEl) {
+        itemErrorEl.textContent = "";
+        itemErrorEl.hidden = true;
       }
     }
   });
 
-  // Tax controls
   for (const btn of taxModeButtons) {
     btn.addEventListener("click", () => {
       const nextMode = btn.dataset.taxMode as RateMode | undefined;
@@ -953,38 +969,15 @@ export function initBillSplitter(): void {
     });
   }
 
-  taxInput?.addEventListener("input", () => {
-    const parsed =
-      state.taxMode === "amount"
-        ? parseCurrencyToCents(taxInput.value)
-        : parsePercent(taxInput.value);
-    if (parsed !== null) {
-      taxInput.removeAttribute("aria-invalid");
-      state.taxValue = parsed;
-      persist();
-      renderCalculation();
-    }
-  });
+  bindNumericInput(
+    taxInput,
+    (raw) => (state.taxMode === "amount" ? parseCurrencyToCents(raw) : parsePercent(raw)),
+    (value) => {
+      state.taxValue = value;
+    },
+    (value) => (state.taxMode === "amount" ? centsToInputString(value) : String(value || "")),
+  );
 
-  taxInput?.addEventListener("blur", () => {
-    const parsed =
-      state.taxMode === "amount"
-        ? parseCurrencyToCents(taxInput.value)
-        : parsePercent(taxInput.value);
-    if (parsed === null) {
-      taxInput.setAttribute("aria-invalid", "true");
-    } else {
-      taxInput.removeAttribute("aria-invalid");
-      state.taxValue = parsed;
-      if (state.taxMode === "amount") {
-        taxInput.value = centsToInputString(parsed);
-      }
-      persist();
-      renderCalculation();
-    }
-  });
-
-  // Tip controls
   for (const btn of tipModeButtons) {
     btn.addEventListener("click", () => {
       const nextMode = btn.dataset.tipMode as RateMode | undefined;
@@ -1012,36 +1005,14 @@ export function initBillSplitter(): void {
     });
   }
 
-  tipInput?.addEventListener("input", () => {
-    const parsed =
-      state.tipMode === "amount"
-        ? parseCurrencyToCents(tipInput.value)
-        : parsePercent(tipInput.value);
-    if (parsed !== null) {
-      tipInput.removeAttribute("aria-invalid");
-      state.tipValue = parsed;
-      persist();
-      renderCalculation();
-    }
-  });
-
-  tipInput?.addEventListener("blur", () => {
-    const parsed =
-      state.tipMode === "amount"
-        ? parseCurrencyToCents(tipInput.value)
-        : parsePercent(tipInput.value);
-    if (parsed === null) {
-      tipInput.setAttribute("aria-invalid", "true");
-    } else {
-      tipInput.removeAttribute("aria-invalid");
-      state.tipValue = parsed;
-      if (state.tipMode === "amount") {
-        tipInput.value = centsToInputString(parsed);
-      }
-      persist();
-      renderCalculation();
-    }
-  });
+  bindNumericInput(
+    tipInput,
+    (raw) => (state.tipMode === "amount" ? parseCurrencyToCents(raw) : parsePercent(raw)),
+    (value) => {
+      state.tipValue = value;
+    },
+    (value) => (state.tipMode === "amount" ? centsToInputString(value) : String(value || "")),
+  );
 
   for (const btn of tipBasisButtons) {
     btn.addEventListener("click", () => {
@@ -1053,52 +1024,23 @@ export function initBillSplitter(): void {
     });
   }
 
-  // Fees, discounts, split mode
-  feeInput?.addEventListener("input", () => {
-    const parsed = parseCurrencyToCents(feeInput.value);
-    if (parsed !== null) {
-      feeInput.removeAttribute("aria-invalid");
-      state.feeCents = parsed;
-      persist();
-      renderCalculation();
-    }
-  });
+  bindNumericInput(
+    feeInput,
+    parseCurrencyToCents,
+    (value) => {
+      state.feeCents = value;
+    },
+    (value) => centsToInputString(value),
+  );
 
-  feeInput?.addEventListener("blur", () => {
-    const parsed = parseCurrencyToCents(feeInput.value);
-    if (parsed === null) {
-      feeInput.setAttribute("aria-invalid", "true");
-    } else {
-      feeInput.removeAttribute("aria-invalid");
-      state.feeCents = parsed;
-      feeInput.value = centsToInputString(parsed);
-      persist();
-      renderCalculation();
-    }
-  });
-
-  discountInput?.addEventListener("input", () => {
-    const parsed = parseCurrencyToCents(discountInput.value);
-    if (parsed !== null) {
-      discountInput.removeAttribute("aria-invalid");
-      state.discountCents = parsed;
-      persist();
-      renderCalculation();
-    }
-  });
-
-  discountInput?.addEventListener("blur", () => {
-    const parsed = parseCurrencyToCents(discountInput.value);
-    if (parsed === null) {
-      discountInput.setAttribute("aria-invalid", "true");
-    } else {
-      discountInput.removeAttribute("aria-invalid");
-      state.discountCents = parsed;
-      discountInput.value = centsToInputString(parsed);
-      persist();
-      renderCalculation();
-    }
-  });
+  bindNumericInput(
+    discountInput,
+    parseCurrencyToCents,
+    (value) => {
+      state.discountCents = value;
+    },
+    (value) => centsToInputString(value),
+  );
 
   for (const radio of splitModeRadios) {
     radio.addEventListener("change", () => {
@@ -1112,13 +1054,11 @@ export function initBillSplitter(): void {
     });
   }
 
-  // Quick actions: split unassigned, itemized cards toggle, summary detail, sample, reset, undo
   splitUnassignedBtn?.addEventListener("click", () => {
     if (state.people.length === 0) return;
     let updated = 0;
     for (const item of state.items) {
-      const hasAny = state.people.some((p) => (item.shares[p.id] ?? 0) > 0);
-      if (!hasAny) {
+      if (!state.people.some((p) => (item.shares[p.id] ?? 0) > 0)) {
         const shares: Record<string, number> = {};
         for (const p of state.people) shares[p.id] = 1;
         item.shares = shares;
@@ -1148,14 +1088,17 @@ export function initBillSplitter(): void {
     });
   }
 
+  // Lazy-load the sample Din Tai Fung dataset only when requested
   loadSampleBtn?.addEventListener("click", () => {
-    if (state.people.length > 0 || state.items.length > 0 || state.title.trim().length > 0) {
-      undoSnapshot = cloneState(state);
-    }
-    state = createSampleBillState();
-    persist();
-    renderAll();
-    announce("Loaded sample Din Tai Fung receipt.");
+    void import("./bill-splitter-sample").then(({ createSampleBillState }) => {
+      if (state.people.length > 0 || state.items.length > 0 || state.title.trim().length > 0) {
+        undoSnapshot = cloneState(state);
+      }
+      state = createSampleBillState();
+      persist();
+      renderAll();
+      announce("Loaded sample Din Tai Fung receipt.");
+    });
   });
 
   resetBillBtn?.addEventListener("click", () => {
@@ -1252,17 +1195,18 @@ export function initBillSplitter(): void {
       if (event.defaultPrevented) return;
       const targetId = copySummaryBtn.getAttribute("commandfor");
       const target = targetId ? document.getElementById(targetId) : null;
-      if (target) {
-        void copyElementText(copySummaryBtn, target);
-      }
+      if (target) void copyElementText(copySummaryBtn, target);
     });
   }
 
+  // Lazy-load URL hash serialization only when Copy link is clicked
   copyLinkBtn?.addEventListener("click", () => {
-    const token = encodeBillToHash(state);
-    const shareUrl = `${window.location.origin}${window.location.pathname}#s=${token}`;
-    void navigator.clipboard
-      .writeText(shareUrl)
+    void import("./bill-splitter-share")
+      .then(({ encodeBillToHash }) => {
+        const token = encodeBillToHash(state);
+        const shareUrl = `${window.location.origin}${window.location.pathname}#s=${token}`;
+        return navigator.clipboard.writeText(shareUrl);
+      })
       .then(() => {
         reportCopy(copyLinkBtn, true, "Link copied");
       })
@@ -1281,6 +1225,37 @@ export function initBillSplitter(): void {
     }
   });
 
-  // Initial render
-  renderAll();
+  const hydrateFromHash = (fallbackToStore: boolean): void => {
+    const hash = window.location.hash;
+    if (!hash.startsWith("#s=")) return;
+    const token = hash.slice(3);
+    void import("./bill-splitter-share").then(({ decodeBillFromHash }) => {
+      const decoded = decodeBillFromHash(token);
+      if (decoded) {
+        state = decoded;
+        loadedFromShare = true;
+        if (sharedBanner) sharedBanner.hidden = false;
+        renderAll();
+      } else if (fallbackToStore) {
+        const fallbackRead = billStore.read();
+        if (fallbackRead.source !== "fallback") {
+          state = fallbackRead.data;
+          if (saveStatusEl) saveStatusEl.textContent = "Saved locally";
+          renderAll();
+        }
+      }
+    });
+  };
+
+  window.addEventListener("hashchange", () => {
+    hydrateFromHash(false);
+  });
+
+  // Hydrate initial state with zero DOM churn on clean empty visits (preserves initial LCP)
+  if (hasShareHash) {
+    hydrateFromHash(true);
+  } else if (storedRead && storedRead.source !== "fallback") {
+    if (saveStatusEl) saveStatusEl.textContent = "Saved locally";
+    renderAll();
+  }
 }
