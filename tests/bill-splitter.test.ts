@@ -84,10 +84,29 @@ describe("allocateCents (Largest Remainder method)", () => {
       { total: 1770, weights: [1850, 950, 1700, 2150, 1550, 650] },
       { total: 1, weights: [1, 1, 1, 1, 1] },
       { total: 99999, weights: [7, 13, 19, 23, 29, 31, 37] },
+      { total: 100_000_000, weights: [33_333_333, 33_333_333, 33_333_334] },
     ];
     for (const { total, weights } of cases) {
       const alloc = allocateCents(total, weights);
       expect(alloc.reduce((s, n) => s + n, 0)).toBe(total);
+    }
+  });
+
+  test("preserves Hamilton quota bounds and zero-weight safety", () => {
+    const weights = [0, 3, 7, 0, 11];
+    const total = 1000;
+    const W = weights.reduce((s, w) => s + w, 0);
+    const alloc = allocateCents(total, weights);
+
+    expect(alloc.reduce((s, n) => s + n, 0)).toBe(total);
+    expect(alloc[0]).toBe(0);
+    expect(alloc[3]).toBe(0);
+    for (let i = 0; i < weights.length; i += 1) {
+      const w = weights[i] ?? 0;
+      const floor = Math.floor((total * w) / W);
+      const ceil = Math.ceil((total * w) / W);
+      expect(alloc[i]).toBeGreaterThanOrEqual(floor);
+      expect(alloc[i]).toBeLessThanOrEqual(ceil);
     }
   });
 });

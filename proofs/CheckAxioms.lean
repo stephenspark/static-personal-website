@@ -1,0 +1,9 @@
+import BillSplitter
+
+#print axioms BillSplitter.allocateCents_length
+#print axioms BillSplitter.allocateCents_sum
+#print axioms BillSplitter.allocateCents_quota_floor
+#print axioms BillSplitter.allocateCents_quota_ceil
+#print axioms BillSplitter.allocateCents_zero_weight
+#print axioms BillSplitter.proportionalDiscount_le_items
+#print axioms BillSplitter.proportionalBill_conserves_total

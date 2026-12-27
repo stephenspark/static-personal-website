@@ -150,8 +150,10 @@ export function formatPercent(percent: number): string {
 
 /**
  * Allocate an integer number of cents across buckets proportional to non-negative weights
- * using the Largest Remainder (Hamilton) method so allocations always sum to exact `totalCents`.
- * Ties break deterministically by earliest index.
+ * using the Largest Remainder (Hamilton) method in exact integer arithmetic (no floating point)
+ * so allocations always sum to exact `totalCents`. Ties break deterministically by earliest index.
+ *
+ * Formally verified in Lean 4 (`proofs/BillSplitter.lean`).
  */
 export function allocateCents(totalCents: number, weights: readonly number[]): number[] {
   const count = weights.length;
@@ -159,27 +161,37 @@ export function allocateCents(totalCents: number, weights: readonly number[]): n
   const target = Math.round(totalCents);
   if (target === 0) return Array.from({ length: count }, () => 0);
 
-  const sanitized = weights.map((w) => (Number.isFinite(w) && w > 0 ? w : 0));
-  const totalWeight = sanitized.reduce((sum, w) => sum + w, 0);
-  if (totalWeight <= 0) return Array.from({ length: count }, () => 0);
+  const sanitized = weights.map((w) => (Number.isFinite(w) && w > 0 ? Math.round(w) : 0));
+  const totalWeight = sanitized.reduce((sum, w) => sum + BigInt(w), 0n);
+  if (totalWeight <= 0n) return Array.from({ length: count }, () => 0);
 
   const sign = target < 0 ? -1 : 1;
-  const absTarget = Math.abs(target);
+  const absTarget = BigInt(Math.abs(target));
 
-  const exactShares = sanitized.map((w) => (absTarget * w) / totalWeight);
-  const floors = exactShares.map((s) => Math.floor(s));
-  const remainder = absTarget - floors.reduce((sum, f) => sum + f, 0);
+  const floors: number[] = [];
+  const ranked: Array<{ index: number; remainder: bigint }> = [];
+  let floorSum = 0;
 
-  const ranked = exactShares
-    .map((share, index) => ({
-      index,
-      fraction: share - (floors[index] ?? 0),
-      weight: sanitized[index] ?? 0,
-    }))
-    .filter((entry) => entry.weight > 0)
-    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (let index = 0; index < count; index += 1) {
+    const weight = sanitized[index] ?? 0;
+    if (weight <= 0) {
+      floors.push(0);
+      continue;
+    }
+    const numerator = absTarget * BigInt(weight);
+    const floor = Number(numerator / totalWeight);
+    const remainder = numerator % totalWeight;
+    floors.push(floor);
+    floorSum += floor;
+    ranked.push({ index, remainder });
+  }
 
-  for (let i = 0; i < remainder && i < ranked.length; i += 1) {
+  const leftOver = Math.abs(target) - floorSum;
+  ranked.sort((a, b) =>
+    a.remainder !== b.remainder ? (b.remainder > a.remainder ? 1 : -1) : a.index - b.index,
+  );
+
+  for (let i = 0; i < leftOver && i < ranked.length; i += 1) {
     const entry = ranked[i];
     if (entry) {
       floors[entry.index] = (floors[entry.index] ?? 0) + 1;

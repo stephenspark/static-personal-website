@@ -1,0 +1,5 @@
+name = "bill_splitter_proofs"
+version = "0.1.0"
+
+[[lean_lib]]
+name = "BillSplitter"

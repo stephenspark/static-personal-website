@@ -1,0 +1,51 @@
+name: "Lean 4 Proofs"
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "proofs/**"
+      - "src/lib/bill-splitter.ts"
+      - ".github/workflows/lean.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "proofs/**"
+      - "src/lib/bill-splitter.ts"
+      - ".github/workflows/lean.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-proofs:
+    name: Verify Lean 4 Bill Splitter Proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build and verify Lean 4 proofs
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: "proofs"
+
+      - name: Verify zero sorry and standard axioms only
+        working-directory: proofs
+        run: |
+          OUTPUT=$(lake env lean CheckAxioms.lean)
+          echo "$OUTPUT"
+          if echo "$OUTPUT" | grep -q "sorryAx"; then
+            echo "::error::Proofs must not depend on sorryAx"
+            exit 1
+          fi
+          if echo "$OUTPUT" | grep -qvE "^'BillSplitter\.|does not depend on any axioms|depends on axioms: \[(propext|Classical\.choice|Quot\.sound|, )+\]$|^$"; then
+            echo "::error::Unexpected axiom or output detected"
+            exit 1
+          fi
