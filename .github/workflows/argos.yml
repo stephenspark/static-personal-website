@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: argos-${{ github.ref }}
@@ -73,13 +72,6 @@ jobs:
           CI: "true"
           ARGOS_TOKEN: ${{ secrets.ARGOS_CI_TOKEN }}
 
-      - name: Remove one-shot run-argos label
-        if: always() && github.event_name == 'pull_request' && github.event.label.name == 'run-argos'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh pr edit "$PR_NUMBER" --remove-label "run-argos" || true
-
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v6
@@ -87,3 +79,24 @@ jobs:
           name: argos-playwright-report
           path: playwright-report/
           retention-days: 7
+
+  remove-argos-label:
+    name: Remove run-argos Label
+    needs: [argos]
+    if: >-
+      always() &&
+      github.event_name == 'pull_request' &&
+      github.event.label.name == 'run-argos' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Remove one-shot run-argos label
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR_NUMBER" --repo "$GH_REPO" --remove-label "run-argos" || true

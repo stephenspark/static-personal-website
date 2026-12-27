@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: bundle-size-${{ github.ref }}
@@ -18,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout repository
+      - name: Checkout PR head
         uses: actions/checkout@v7
 
       - name: Setup pnpm
@@ -38,9 +37,230 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-astro-assets-
 
-      - name: Report compressed bundle size
-        uses: preactjs/compressed-size-action@v2
+      - name: Install PR head dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build PR head bundle
+        run: pnpm run build:e2e
+
+      - name: Measure PR head gzip bundle sizes
+        env:
+          OUT_FILE: ${{ runner.temp }}/bundle-size-head.json
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import path from "node:path";
+            import zlib from "node:zlib";
+
+            const root = path.resolve(".vercel/output/static/_astro");
+            const stripHash = /[.-][A-Za-z0-9_-]{8}(?=\.(?:js|css)$)/;
+            const sizes = {};
+
+            function walk(dir) {
+              if (!fs.existsSync(dir)) return;
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  walk(full);
+                } else if (entry.isFile() && /\.(?:js|css)$/.test(entry.name)) {
+                  const rel = path.relative(root, full).split(path.sep).join("/");
+                  const normalized = rel.replace(stripHash, "");
+                  const gz = zlib.gzipSync(fs.readFileSync(full), { level: 9 }).length;
+                  sizes[normalized] = (sizes[normalized] ?? 0) + gz;
+                }
+              }
+            }
+
+            walk(root);
+            fs.writeFileSync(process.env.OUT_FILE, JSON.stringify(sizes, null, 2));
+          '
+
+      - name: Checkout PR base
+        uses: actions/checkout@v7
         with:
-          build-script: "build:e2e"
-          pattern: ".vercel/output/static/_astro/**/*.{js,css}"
-          strip-hash: "[.-][A-Za-z0-9_-]{8}(?=\\.(?:js|css)$)"
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base-branch
+
+      - name: Install PR base dependencies
+        working-directory: base-branch
+        run: pnpm install --frozen-lockfile
+
+      - name: Reuse Astro image cache for base build
+        run: |
+          if [ -d node_modules/.astro ]; then
+            cp -r node_modules/.astro base-branch/node_modules/.astro
+          fi
+
+      - name: Build PR base bundle
+        working-directory: base-branch
+        run: pnpm run build:e2e
+
+      - name: Measure PR base gzip sizes and compute diff
+        env:
+          HEAD_FILE: ${{ runner.temp }}/bundle-size-head.json
+          METRICS_FILE: ${{ runner.temp }}/bundle-size-metrics.json
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import path from "node:path";
+            import zlib from "node:zlib";
+
+            const root = path.resolve("base-branch/.vercel/output/static/_astro");
+            const stripHash = /[.-][A-Za-z0-9_-]{8}(?=\.(?:js|css)$)/;
+            const baseSizes = {};
+
+            function walk(dir) {
+              if (!fs.existsSync(dir)) return;
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  walk(full);
+                } else if (entry.isFile() && /\.(?:js|css)$/.test(entry.name)) {
+                  const rel = path.relative(root, full).split(path.sep).join("/");
+                  const normalized = rel.replace(stripHash, "");
+                  const gz = zlib.gzipSync(fs.readFileSync(full), { level: 9 }).length;
+                  baseSizes[normalized] = (baseSizes[normalized] ?? 0) + gz;
+                }
+              }
+            }
+
+            walk(root);
+            const headSizes = JSON.parse(fs.readFileSync(process.env.HEAD_FILE, "utf8"));
+            const names = [...new Set([...Object.keys(headSizes), ...Object.keys(baseSizes)])].sort();
+
+            const files = names.map((name) => {
+              const head = headSizes[name] ?? 0;
+              const base = baseSizes[name] ?? 0;
+              return { name, head, base, delta: head - base };
+            });
+
+            const totalHead = files.reduce((sum, f) => sum + f.head, 0);
+            const totalBase = files.reduce((sum, f) => sum + f.base, 0);
+            const metrics = {
+              totalHead,
+              totalBase,
+              totalDelta: totalHead - totalBase,
+              files,
+            };
+
+            fs.writeFileSync(process.env.METRICS_FILE, JSON.stringify(metrics, null, 2));
+          '
+
+      - name: Upload bundle size metrics artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: bundle-size-metrics
+          path: ${{ runner.temp }}/bundle-size-metrics.json
+          retention-days: 1
+
+  comment-bundle-size:
+    name: Comment Bundle Size
+    needs: [bundle-size]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Download bundle size metrics artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: bundle-size-metrics
+          path: ./bundle-size-metrics
+
+      - name: Create or update bundle size comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const metrics = JSON.parse(
+              fs.readFileSync("./bundle-size-metrics/bundle-size-metrics.json", "utf8"),
+            );
+
+            const formatBytes = (bytes) => {
+              const abs = Math.abs(bytes);
+              if (abs < 1024) return `${bytes} B`;
+              return `${(bytes / 1024).toFixed(2)} kB`;
+            };
+
+            const formatDelta = (delta, base) => {
+              if (delta === 0) return "0 B";
+              const sign = delta > 0 ? "+" : "";
+              const formatted = `${sign}${formatBytes(delta)}`;
+              if (base === 0) return `${formatted} (new)`;
+              if (base + delta === 0) return `${formatted} (removed)`;
+              const pct = ((delta / base) * 100).toFixed(1);
+              return `${formatted} (${sign}${pct}%)`;
+            };
+
+            const sanitizeName = (name) => String(name).replace(/[`|\r\n]/g, "");
+
+            const renderTable = (rows) => [
+              "| File | Size (gzip) | Change |",
+              "| :--- | ---: | ---: |",
+              ...rows.map(
+                (f) =>
+                  `| \`${sanitizeName(f.name)}\` | ${formatBytes(f.head)} | ${formatDelta(f.delta, f.base)} |`,
+              ),
+            ];
+
+            const changed = metrics.files.filter((f) => f.delta !== 0);
+            const unchanged = metrics.files.filter((f) => f.delta === 0);
+
+            const marker = "<!-- bundle-size-report -->";
+            const lines = [
+              marker,
+              "### Bundle Size Report",
+              "",
+              `**Total (gzip):** ${formatBytes(metrics.totalHead)} (${formatDelta(metrics.totalDelta, metrics.totalBase)} vs base)`,
+              "",
+            ];
+
+            if (changed.length > 0) {
+              lines.push(...renderTable(changed), "");
+            } else {
+              lines.push("No bundle size changes detected.", "");
+            }
+
+            if (unchanged.length > 0) {
+              lines.push(
+                `<details><summary>Unchanged files (${unchanged.length})</summary>`,
+                "",
+                ...renderTable(unchanged),
+                "",
+                "</details>",
+              );
+            }
+
+            const body = lines.join("\n");
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (c) => c.user?.type === "Bot" && c.body?.includes(marker),
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
