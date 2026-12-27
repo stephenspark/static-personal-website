@@ -78,7 +78,12 @@ Fully static Astro 7 site deployed to Vercel (no SSR):
 
 ## Definition of Done
 
-Before committing, pushing, or opening/updating a PR (skip E2E/Lighthouse only for pure docs-only edits like `README.md`/`AGENTS.md`):
+Local Git hooks are managed by `lefthook` (`lefthook.yml`) and installed automatically by `pnpm install` via the `prepare` script (skipped automatically when `CI` is set; run `pnpm exec lefthook install` to reinstall manually):
+
+- **`pre-commit`** (staged files only, in parallel): runs `oxfmt --check` and `TSRS_LINT_RUN_EXTERNAL_CODE=1 oxlint --deny-warnings` on staged files, aborting the commit on any formatting or lint error.
+- **`pre-push`**: runs `pnpm check` (`astro sync && tsrs --noEmit --runExternalCode`).
+
+Before committing, pushing, or opening/updating a PR, run the full local verification commands below (skip E2E/Lighthouse only for pure docs-only edits like `README.md`/`AGENTS.md`):
 
 1. **Static & dead-code checks**: Run `pnpm format`, `pnpm check`, `pnpm lint`, `pnpm knip`, and `pnpm format:check` with zero errors and zero warnings.
 2. **Unit, build & CSP verification**: Run `pnpm test` and confirm all unit tests plus the production `astro build` and per-route SHA-256 CSP checks pass. Add/update unit tests for new logic and `tests/build.test.ts` for any added or removed routes.
