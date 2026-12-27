@@ -29,11 +29,12 @@ pnpm-debug.log*
 
 .claude/
 
-# playwright / argos / lighthouse artifacts
+# playwright / argos / lighthouse / coverage artifacts
 playwright-report/
 test-results/
 screenshots/
 .lighthouseci/
+coverage/
 
 # lean 4 build artifacts
 proofs/.lake/

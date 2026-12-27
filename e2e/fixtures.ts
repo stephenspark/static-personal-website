@@ -188,6 +188,10 @@ export async function captureVisual(
   name: string,
   options: ArgosScreenshotOptions = {},
 ): Promise<void> {
+  // Visual snapshots run on Chromium only so cross-browser Firefox/WebKit checks use zero Argos quota
+  if (page.context().browser()?.browserType().name() !== "chromium") {
+    return;
+  }
   await argosScreenshot(page, name, {
     fullPage: true,
     animations: "disabled",

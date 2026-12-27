@@ -34,6 +34,7 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 | `pnpm build`           | Type-check with TypeScript 7.1 and build to `.vercel/output/`        |
 | `pnpm preview`         | Preview production build locally                                     |
 | `pnpm test`            | Run Vitest unit tests and build/CSP validation                       |
+| `pnpm test:coverage`   | Run Vitest unit tests with V8 coverage and build/CSP validation      |
 | `pnpm test:e2e`        | Build with deterministic Glass fixtures and run Playwright/Axe/Argos |
 | `pnpm test:e2e:only`   | Run Playwright E2E/visual suite against an existing production build |
 | `pnpm lighthouse`      | Build with deterministic Glass fixtures and run Lighthouse CI        |
@@ -42,7 +43,7 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 ## Project Structure
 
 ```
-.github/               # CI (lint, test, E2E, Lighthouse), Argos, Lean 4, CodeQL, and Glass rebuild workflows
+.github/               # CI (lint, coverage, cross-browser E2E, Lighthouse), bundle size, Argos, Lean 4, CodeQL, Glass rebuild
 e2e/                   # Local static server, Playwright/Axe/Argos specs, and deterministic fixtures
 patches/               # pnpm patches for third-party packages
 proofs/                # Lean 4 formal verification proofs for bill splitter math
