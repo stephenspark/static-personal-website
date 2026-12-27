@@ -407,8 +407,9 @@ private theorem winner_has_pos_rem {total : Nat} {ws : List Nat} (hW : ws.sum > 
   let W := ws.sum
   let leftover := total - (ws.map (fun w => (total * w) / W)).sum
   let sorted := sortBy remLe (rankedEntries total W ws)
-  by_contra hnotpos
-  have hp0 : p.2 = 0 := by omega
+  cases Nat.eq_zero_or_pos p.2 with
+  | inr hpos => exact hpos
+  | inl hp0 =>
   have hpw : sorted.Pairwise (fun a b => b.2 ≤ a.2) := sortBy_rem_pairwise _
   have hperm : List.Perm sorted (rankedEntries total W ws) := sortBy_perm _ _
   obtain ⟨k, hk_lt, hk_eq⟩ := List.getElem_of_mem hp
@@ -480,7 +481,7 @@ theorem allocateCents_sum (total : Nat) (ws : List Nat) (hW : ws.sum > 0) :
   let ranked := sortBy remLe (rankedEntries total W ws)
   let winners := (ranked.take leftover).map Prod.fst
   change ((withIndices 0 ws).map (fun p => (total * p.2) / W + (if p.1 ∈ winners then 1 else 0))).sum = total
-  rw [sum_map_add, sum_map_withIndices_snd]
+  rw [sum_map_add, sum_map_withIndices_snd 0 ws (fun w => (total * w) / W)]
   have hperm : List.Perm ranked (rankedEntries total W ws) := sortBy_perm _ _
   have hnodup_ranked : (ranked.map Prod.fst).Nodup :=
     (hperm.map Prod.fst).nodup_iff.mpr (rankedEntries_fst_nodup total W ws)
@@ -550,7 +551,7 @@ theorem allocateCents_quota_ceil (total : Nat) (ws : List Nat) (hW : ws.sum > 0)
       have hsub : p.1 - 0 = i := by
         dsimp only at hq_fst
         omega
-      simpa [hsub, w] using hp_val
+      simpa [hsub, w] using hp_val.symm
     have hmod_pos : (total * w) % W > 0 := by simpa [hpw] using hq_pos
     have hdm : W * ((total * w) / W) + (total * w) % W = total * w := Nat.div_add_mod (total * w) W
     have hge : ((total * w) / W + 1) * W ≤ total * w + W - 1 := by
@@ -558,7 +559,8 @@ theorem allocateCents_quota_ceil (total : Nat) (ws : List Nat) (hW : ws.sum > 0)
       omega
     exact (Nat.le_div_iff_mul_le hW).mpr hge
   · simp only [hwin, ↓reduceIte, Nat.add_zero]
-    exact Nat.div_le_div_right (by omega)
+    exact (Nat.le_div_iff_mul_le hW).mpr
+      (Nat.le_trans (Nat.div_mul_le_self (total * w) W) (by omega))
 
 /-- Theorem 5 (Zero-Weight Safety): A bucket with weight 0 always receives 0 cents. -/
 theorem allocateCents_zero_weight (total : Nat) (ws : List Nat)
@@ -757,8 +759,10 @@ theorem proportionalBill_conserves_total (n : Nat) (items : List (Nat × List Na
     rw [addVec_length _ _ (by omega), h1_len]
   change (addVec (addVec (addVec (subVec personItems pDisc) pTax) pTip) pFee).sum =
     ((items.map Prod.fst).sum - discount) + tax + tip + fee
-  rw [addVec_sum _ _ (by omega), addVec_sum _ _ (by omega), addVec_sum _ _ (by omega)]
-  rw [subVec_sum _ _ (by omega)
+  rw [addVec_sum _ _ (h2_len.trans hf_len.symm),
+    addVec_sum _ _ (h1_len.trans htp_len.symm),
+    addVec_sum _ _ (hsub_len.trans htx_len.symm)]
+  rw [subVec_sum _ _ (hpi_len.trans hd_len.symm)
     (fun i hi => proportionalDiscount_le_items discount personItems hpi_pos hdisc_le i hi)]
   rw [allocateCents_sum discount personItems hpi_pos]
   rw [allocateCents_sum tax personItems hpi_pos]
