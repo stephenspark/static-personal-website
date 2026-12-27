@@ -315,26 +315,49 @@ test.describe("interactive behaviors", () => {
     await expect(page.locator("#jwt-empty-state")).toBeVisible();
   });
 
-  test("diff checker compares text and JSON with key sorting, unified view, and stays in-memory", async ({
+  test("diff checker supports Text/JSON/SQL conditional options, Web Worker diffing, auto-collapse, and virtualization", async ({
     page,
   }) => {
     await page.goto("/tools/diff-checker");
     await waitForPageReady(page);
 
+    // Text mode shows Ignore case and hides JSON/SQL options
+    await expect(page.locator("#diff-opts-text")).toBeVisible();
+    await expect(page.locator("#diff-opts-json")).toBeHidden();
+    await expect(page.locator("#diff-opts-sql")).toBeHidden();
+
+    // Switch to JSON mode -> conditional JSON options appear
+    await page.locator('button[data-diff-format="json"]').click();
+    await expect(page.locator("#diff-opts-json")).toBeVisible();
     await page.locator("#diff-load-sample").click();
     await expect(page.locator("#diff-output-region")).toBeVisible();
-    const rawStats = (await page.locator("#diff-stats-badge").textContent()) ?? "";
-
-    // Enabling JSON format & sort collapses key-order noise
+    const sortedStats = (await page.locator("#diff-stats-badge").textContent()) ?? "";
     await page.locator("#diff-json-normalize").click();
-    await expect(page.locator("#diff-stats-badge")).not.toHaveText(rawStats);
-    await expect(page.locator("#diff-split-tbody")).toContainText("production");
+    await expect(page.locator("#diff-stats-badge")).not.toHaveText(sortedStats);
 
-    // Switch to Unified & Changes only view
-    await page.locator('button[data-diff-view="unified"]').click();
-    await page.locator("#diff-changes-only").click();
-    await expect(page.locator("#diff-unified-wrap")).toBeVisible();
-    await expect(page.locator("#diff-unified-tbody")).toContainText("fraudGuardV2");
+    // Switch to SQL mode -> conditional SQL options appear
+    await page.locator('button[data-diff-format="sql"]').click();
+    await expect(page.locator("#diff-opts-sql")).toBeVisible();
+    await page.locator("#diff-load-sample").click();
+    await expect(page.locator("#diff-split-tbody")).toContainText("INNER JOIN");
+
+    // Large 1,200-line diff auto-enables Collapse unchanged and virtualizes DOM rows when expanded
+    await page.locator('button[data-diff-format="text"]').click();
+    const largeLeft = Array.from({ length: 1200 }, (_, i) => `row_${i}=value_${i}`).join("\n");
+    const largeRight = largeLeft.replace("row_600=value_600", "row_600=EDITED");
+    await page.locator("#diff-left-input").fill(largeLeft);
+    await page.locator("#diff-right-input").fill(largeRight);
+
+    await expect(page.locator("#diff-stats-badge")).toHaveText("+1 / −1");
+    await expect(page.locator("#diff-collapse-unchanged")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("button[data-expand-hunk]").first()).toBeVisible();
+
+    // Turning off Collapse unchanged renders 1,200 rows via virtualized scroll (bounded DOM nodes)
+    await page.locator("#diff-collapse-unchanged").click();
+    await expect(page.locator("#diff-split-wrap")).toHaveClass(/diff-virtualized/);
+    const renderedRows = await page.locator("#diff-split-tbody tr").count();
+    expect(renderedRows).toBeGreaterThan(20);
+    expect(renderedRows).toBeLessThan(200);
 
     const stored = await page.evaluate(() => localStorage.getItem("stephenpark:tool:diff-checker"));
     expect(stored).toBeNull();

@@ -5,8 +5,8 @@ import "../../tools/shared/dev-tool.css";
 ---
 
 <Layout
-  title="Text & JSON Diff"
-  description="Compare text, configs, and JSON side-by-side or unified 100% locally in your browser — with optional JSON formatting & key sorting, zero network requests, and zero disk storage."
+  title="Diff Checker"
+  description="Compare text, code, JSON, and SQL side-by-side or unified 100% locally in your browser — powered by a background Web Worker with virtual scrolling and zero network requests."
 >
   <main id="diff-checker-app" class="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-14">
     <div class="animate-fade-up">
@@ -29,7 +29,7 @@ import "../../tools/shared/dev-tool.css";
       <div class="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
           <span style="view-transition-name: tool-title-diff-checker" class="inline-block">
-            Text &amp; JSON Diff
+            Diff Checker
           </span>
         </h1>
 
@@ -61,14 +61,127 @@ import "../../tools/shared/dev-tool.css";
       </div>
 
       <p class="mt-2 max-w-2xl text-sm text-base-content/70">
-        Compare API payloads, configs, policies, or raw text locally with inline word highlights and
-        optional JSON pretty-printing &amp; key sorting.
+        Compare text, configs, JSON, or SQL locally in a background worker with inline highlights,
+        format-aware normalization, and virtualized scrolling (up to 200,000 lines / 10 MB per
+        side).
       </p>
 
       <p id="diff-live-region" role="status" aria-live="polite" class="sr-only"></p>
 
+      <!-- Format Selector & Conditional Options -->
+      <div class="mt-7 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-base-content/10 bg-base-200/45 px-4 py-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div
+            role="group"
+            aria-label="Input type"
+            class="inline-flex rounded-lg border border-base-content/12 bg-base-100/70 p-0.5 font-mono text-xs"
+          >
+            <button type="button" data-diff-format="text" aria-pressed="true" class="dev-seg-btn">
+              Text
+            </button>
+            <button type="button" data-diff-format="json" aria-pressed="false" class="dev-seg-btn">
+              JSON
+            </button>
+            <button type="button" data-diff-format="sql" aria-pressed="false" class="dev-seg-btn">
+              SQL
+            </button>
+          </div>
+
+          <!-- Conditional options: Text -->
+          <div id="diff-opts-text" class="flex flex-wrap items-center gap-2">
+            <button
+              id="diff-ignore-case"
+              type="button"
+              aria-pressed="false"
+              class="dev-seg-btn rounded-lg border border-base-content/14 bg-base-100/70 font-mono text-xs"
+            >
+              Ignore case
+            </button>
+          </div>
+
+          <!-- Conditional options: JSON -->
+          <div id="diff-opts-json" hidden class="flex flex-wrap items-center gap-2">
+            <button
+              id="diff-json-normalize"
+              type="button"
+              aria-pressed="true"
+              class="dev-seg-btn rounded-lg border border-base-content/14 bg-base-100/70 font-mono text-xs"
+            >
+              Format &amp; sort keys
+            </button>
+            <button
+              id="diff-format-json"
+              type="button"
+              class="inline-flex min-h-7 cursor-pointer items-center rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-xs text-base-content/75 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              Format inputs
+            </button>
+          </div>
+
+          <!-- Conditional options: SQL -->
+          <div id="diff-opts-sql" hidden class="flex flex-wrap items-center gap-2">
+            <button
+              id="diff-sql-normalize"
+              type="button"
+              aria-pressed="true"
+              class="dev-seg-btn rounded-lg border border-base-content/14 bg-base-100/70 font-mono text-xs"
+            >
+              Normalize SQL
+            </button>
+            <button
+              id="diff-sql-comments"
+              type="button"
+              aria-pressed="false"
+              class="dev-seg-btn rounded-lg border border-base-content/14 bg-base-100/70 font-mono text-xs"
+            >
+              Ignore comments
+            </button>
+            <button
+              id="diff-format-sql"
+              type="button"
+              class="inline-flex min-h-7 cursor-pointer items-center rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-xs text-base-content/75 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              Format inputs
+            </button>
+          </div>
+
+          <button
+            id="diff-ignore-ws"
+            type="button"
+            aria-pressed="false"
+            class="dev-seg-btn rounded-lg border border-base-content/14 bg-base-100/70 font-mono text-xs"
+          >
+            Ignore whitespace
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="diff-collapse-unchanged"
+            type="button"
+            aria-pressed="false"
+            class="dev-seg-btn rounded-lg border border-base-content/14 bg-base-100/70 font-mono text-xs"
+          >
+            Collapse unchanged
+          </button>
+
+          <div
+            role="group"
+            aria-label="Diff layout"
+            class="inline-flex rounded-lg border border-base-content/12 bg-base-100/70 p-0.5 font-mono text-xs"
+          >
+            <button type="button" data-diff-view="split" aria-pressed="true" class="dev-seg-btn">
+              Side-by-side
+            </button>
+            <button type="button" data-diff-view="unified" aria-pressed="false" class="dev-seg-btn">
+              Unified
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Input Panes -->
-      <div class="mt-7 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section class="flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-4 sm:p-5">
           <label
             for="diff-left-input"
@@ -85,7 +198,7 @@ import "../../tools/shared/dev-tool.css";
             autocapitalize="none"
             spellcheck="false"
             aria-describedby="diff-left-error"
-            placeholder="Paste original text or JSON..."
+            placeholder="Paste original text, code, or config..."
             class="dev-field mt-2.5 min-h-44 w-full flex-1 resize-y p-3 font-mono text-xs leading-relaxed"
           ></textarea>
           <p
@@ -112,7 +225,7 @@ import "../../tools/shared/dev-tool.css";
             autocapitalize="none"
             spellcheck="false"
             aria-describedby="diff-right-error"
-            placeholder="Paste modified text or JSON..."
+            placeholder="Paste modified text, code, or config..."
             class="dev-field mt-2.5 min-h-44 w-full flex-1 resize-y p-3 font-mono text-xs leading-relaxed"
           ></textarea>
           <p
@@ -124,54 +237,14 @@ import "../../tools/shared/dev-tool.css";
         </section>
       </div>
 
-      <!-- Controls Bar -->
-      <div class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-base-content/10 bg-base-200/45 px-4 py-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            id="diff-json-normalize"
-            type="button"
-            aria-pressed="false"
-            class="dev-seg-btn rounded-lg border border-base-content/14 bg-base-100/70 font-mono text-xs"
-          >
-            Format &amp; sort JSON
-          </button>
-          <button
-            id="diff-ignore-ws"
-            type="button"
-            aria-pressed="false"
-            class="dev-seg-btn rounded-lg border border-base-content/14 bg-base-100/70 font-mono text-xs"
-          >
-            Ignore whitespace
-          </button>
-          <button
-            id="diff-changes-only"
-            type="button"
-            aria-pressed="false"
-            class="dev-seg-btn rounded-lg border border-base-content/14 bg-base-100/70 font-mono text-xs"
-          >
-            Changes only
-          </button>
-          <button
-            id="diff-format-inputs"
-            type="button"
-            class="inline-flex min-h-7 cursor-pointer items-center rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-xs text-base-content/75 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            Format JSON inputs
-          </button>
-        </div>
-
-        <div
-          role="group"
-          aria-label="Diff layout"
-          class="inline-flex rounded-lg border border-base-content/12 bg-base-100/70 p-0.5 font-mono text-xs"
-        >
-          <button type="button" data-diff-view="split" aria-pressed="true" class="dev-seg-btn">
-            Side-by-side
-          </button>
-          <button type="button" data-diff-view="unified" aria-pressed="false" class="dev-seg-btn">
-            Unified
-          </button>
-        </div>
+      <!-- Guardrail Limit Alert -->
+      <div
+        id="diff-limit-banner"
+        hidden
+        role="alert"
+        class="dev-badge-err mt-4 rounded-xl px-4 py-3 text-xs font-medium"
+      >
+        <span id="diff-limit-text"></span>
       </div>
 
       <!-- Empty State -->
@@ -179,7 +252,7 @@ import "../../tools/shared/dev-tool.css";
         id="diff-empty-state"
         class="mt-5 rounded-2xl border border-base-content/10 bg-base-200/30 px-6 py-8 text-center text-sm text-base-content/65"
       >
-        Paste original and modified text above (or click
+        Paste original and modified content above (or click
         <strong class="font-medium text-base-content">Load example</strong>) to compare line and
         inline token differences.
       </div>
@@ -195,6 +268,9 @@ import "../../tools/shared/dev-tool.css";
           <div class="flex flex-wrap items-center gap-2.5">
             <span id="diff-stats-badge"></span>
             <span id="diff-stats-detail" class="font-mono text-xs text-base-content/65"></span>
+            <span id="diff-computing-badge" hidden class="font-mono text-[11px] text-primary">
+              Comparing…
+            </span>
           </div>
 
           <div class="flex items-center gap-2">
@@ -221,14 +297,20 @@ import "../../tools/shared/dev-tool.css";
         </div>
 
         <!-- Side-by-side Table -->
-        <div id="diff-split-wrap" class="overflow-x-auto bg-base-100/55">
+        <div
+          id="diff-split-wrap"
+          tabindex="0"
+          role="region"
+          aria-label="Side-by-side diff output"
+          class="overflow-x-auto bg-base-100/55 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+        >
           <table class="w-full min-w-[40rem] border-collapse text-left">
             <caption class="sr-only">Side-by-side line comparison</caption>
-            <thead>
-              <tr class="border-b border-base-content/10 bg-base-200/50 font-mono text-[11px] text-base-content/65 uppercase">
+            <thead class="sticky top-0 z-10">
+              <tr class="border-b border-base-content/10 bg-base-200 font-mono text-[11px] text-base-content/65 uppercase">
                 <th
                   scope="col"
-                  class="w-10 border-r border-base-content/8 px-2 py-1.5 text-right font-medium"
+                  class="w-12 border-r border-base-content/8 px-2 py-1.5 text-right font-medium"
                 >
                   #
                 </th>
@@ -240,7 +322,7 @@ import "../../tools/shared/dev-tool.css";
                 </th>
                 <th
                   scope="col"
-                  class="w-10 border-r border-base-content/8 px-2 py-1.5 text-right font-medium"
+                  class="w-12 border-r border-base-content/8 px-2 py-1.5 text-right font-medium"
                 >
                   #
                 </th>
@@ -254,20 +336,27 @@ import "../../tools/shared/dev-tool.css";
         </div>
 
         <!-- Unified Table -->
-        <div id="diff-unified-wrap" hidden class="overflow-x-auto bg-base-100/55">
+        <div
+          id="diff-unified-wrap"
+          hidden
+          tabindex="0"
+          role="region"
+          aria-label="Unified diff output"
+          class="overflow-x-auto bg-base-100/55 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+        >
           <table class="w-full border-collapse text-left">
             <caption class="sr-only">Unified diff output</caption>
-            <thead>
-              <tr class="border-b border-base-content/10 bg-base-200/50 font-mono text-[11px] text-base-content/65 uppercase">
+            <thead class="sticky top-0 z-10">
+              <tr class="border-b border-base-content/10 bg-base-200 font-mono text-[11px] text-base-content/65 uppercase">
                 <th
                   scope="col"
-                  class="w-10 border-r border-base-content/8 px-2 py-1.5 text-right font-medium"
+                  class="w-12 border-r border-base-content/8 px-2 py-1.5 text-right font-medium"
                 >
                   Old
                 </th>
                 <th
                   scope="col"
-                  class="w-10 border-r border-base-content/8 px-2 py-1.5 text-right font-medium"
+                  class="w-12 border-r border-base-content/8 px-2 py-1.5 text-right font-medium"
                 >
                   New
                 </th>

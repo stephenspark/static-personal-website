@@ -39,12 +39,12 @@ export const TOOLS = [
   },
   {
     slug: "diff-checker",
-    title: "Text & JSON Diff",
+    title: "Diff Checker",
     summary:
-      "Compare text, configs, and JSON side-by-side or unified with inline word highlights and optional JSON formatting & key sorting.",
+      "Compare text, code, JSON, and SQL side-by-side or unified in a background worker with format-aware normalization and virtual scrolling.",
     category: "Developer",
     icon: "diff",
-    capabilities: ["Side-by-side & unified", "JSON sort", "In-memory"],
+    capabilities: ["Text / JSON / SQL", "Side-by-side", "In-memory"],
   },
   {
     slug: "url-decoder",

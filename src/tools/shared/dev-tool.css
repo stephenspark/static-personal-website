@@ -196,6 +196,16 @@
   contain-intrinsic-size: auto 320px;
 }
 
+.diff-virtualized {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.diff-virt-row {
+  height: 24px;
+  line-height: 20px;
+}
+
 @supports not (content-visibility: auto) {
   .diff-output-region {
     contain: layout style paint;
