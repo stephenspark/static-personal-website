@@ -15,17 +15,13 @@ import {
   type SummaryDetailMode,
   type TipBasis,
 } from "./engine";
+import { copyTextWithFeedback, initCopyButtons, reportCopyFeedback } from "../shared/copy";
 import { createToolStore } from "../storage";
 
 const LEGACY_STORAGE_KEYS = ["stephenpark:bill-splitter:v1"] as const;
 const TIP_PRESETS = [0, 15, 18, 20, 22] as const;
 const MAX_PEOPLE = 40;
 const MAX_ITEMS = 200;
-
-interface CommandEventLike extends Event {
-  readonly command: string;
-  readonly source: HTMLElement | null;
-}
 
 function createId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -161,7 +157,6 @@ export function initBillSplitter(): void {
     root.querySelectorAll<HTMLButtonElement>("button[data-summary-detail]"),
   );
   const summaryTextEl = el("bill-summary-text");
-  const copySummaryBtn = el<HTMLButtonElement>("copy-summary-btn");
   const copyLinkBtn = el<HTMLButtonElement>("copy-link-btn");
 
   const billStore = createToolStore<BillState>({
@@ -1147,84 +1142,7 @@ export function initBillSplitter(): void {
     announce("Restored previous bill.");
   });
 
-  // Copy feedback helper (Modern Web Guidance copy-button pattern)
-  const copyTimers = new WeakMap<HTMLButtonElement, number>();
-  let lastCopyFeedback = "";
-
-  const reportCopy = (button: HTMLButtonElement, ok: boolean, successLabel = "Copied"): void => {
-    const tip = button.parentElement?.querySelector<HTMLElement>("[data-copy-tip]");
-    const prevTimer = copyTimers.get(button);
-    if (prevTimer !== undefined) window.clearTimeout(prevTimer);
-
-    button.removeAttribute("data-copied");
-    button.removeAttribute("data-failed");
-
-    let message = ok ? successLabel : "Copy failed";
-    if (message === lastCopyFeedback) message += "\u00A0";
-    lastCopyFeedback = message;
-
-    if (tip) {
-      tip.textContent = "";
-      tip.dataset.visible = "true";
-    }
-    button.getBoundingClientRect();
-    button.setAttribute(ok ? "data-copied" : "data-failed", "");
-
-    if (tip) {
-      requestAnimationFrame(() => {
-        tip.textContent = message;
-      });
-    }
-
-    const timer = window.setTimeout(() => {
-      button.removeAttribute("data-copied");
-      button.removeAttribute("data-failed");
-      if (tip) {
-        tip.dataset.visible = "false";
-        tip.textContent = "";
-      }
-    }, 2200);
-    copyTimers.set(button, timer);
-  };
-
-  const copyElementText = async (button: HTMLButtonElement, target: HTMLElement): Promise<void> => {
-    const text =
-      target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
-        ? target.value
-        : (target.innerText || target.textContent || "").trim();
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      reportCopy(button, true, "Summary copied");
-    } catch {
-      reportCopy(button, false);
-    }
-  };
-
-  // Use Invoker Commands (`command="--copy"`) when supported, with single-path click fallback
-  if ("CommandEvent" in window) {
-    document.addEventListener(
-      "command",
-      (event: Event) => {
-        const cmdEvent = event as CommandEventLike;
-        if (
-          cmdEvent.command === "--copy" &&
-          cmdEvent.source instanceof HTMLButtonElement &&
-          cmdEvent.target instanceof HTMLElement
-        ) {
-          void copyElementText(cmdEvent.source, cmdEvent.target);
-        }
-      },
-      true,
-    );
-  } else {
-    copySummaryBtn?.addEventListener("click", (event) => {
-      if (event.defaultPrevented) return;
-      const targetId = copySummaryBtn.getAttribute("commandfor");
-      const target = targetId ? document.getElementById(targetId) : null;
-      if (target) void copyElementText(copySummaryBtn, target);
-    });
-  }
+  initCopyButtons();
 
   // Lazy-load URL hash serialization only when Copy link is clicked
   copyLinkBtn?.addEventListener("click", () => {
@@ -1232,13 +1150,10 @@ export function initBillSplitter(): void {
       .then(({ encodeBillToHash }) => {
         const token = encodeBillToHash(state);
         const shareUrl = `${window.location.origin}${window.location.pathname}#s=${token}`;
-        return navigator.clipboard.writeText(shareUrl);
-      })
-      .then(() => {
-        reportCopy(copyLinkBtn, true, "Link copied");
+        return copyTextWithFeedback(copyLinkBtn, shareUrl, "Link copied");
       })
       .catch(() => {
-        reportCopy(copyLinkBtn, false);
+        reportCopyFeedback(copyLinkBtn, false);
       });
   });
 

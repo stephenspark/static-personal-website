@@ -7,7 +7,11 @@ const copyTimers = new WeakMap<HTMLButtonElement, number>();
 let lastCopyFeedback = "";
 let copyDelegationBound = false;
 
-function reportCopyFeedback(button: HTMLButtonElement, ok: boolean, successLabel = "Copied"): void {
+export function reportCopyFeedback(
+  button: HTMLButtonElement,
+  ok: boolean,
+  successLabel = "Copied",
+): void {
   const tip = button.parentElement?.querySelector<HTMLElement>("[data-copy-tip]");
   const prevTimer = copyTimers.get(button);
   if (prevTimer !== undefined) window.clearTimeout(prevTimer);
