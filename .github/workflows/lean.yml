@@ -39,7 +39,7 @@ jobs:
       - name: Verify zero sorry and standard axioms only
         working-directory: proofs
         run: |
-          OUTPUT=$(lake env lean CheckAxioms.lean)
+          OUTPUT=$(lake env lean CheckAxioms.lean 2>&1) || { echo "$OUTPUT"; exit 1; }
           echo "$OUTPUT"
           if echo "$OUTPUT" | grep -q "sorryAx"; then
             echo "::error::Proofs must not depend on sorryAx"
