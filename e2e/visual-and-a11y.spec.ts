@@ -80,6 +80,31 @@ const ROUTES: readonly RouteCheck[] = [
   },
 ];
 
+async function expectFooterLinksUnderlined(
+  page: Parameters<typeof waitForPageReady>[0],
+  options: { highContrast?: boolean } = {},
+): Promise<void> {
+  const footerLinks = page.locator("footer a");
+  await expect(footerLinks).toHaveCount(2);
+
+  const styles = await footerLinks.evaluateAll((links) =>
+    links.map((link) => {
+      const computed = getComputedStyle(link);
+      return {
+        textDecorationLine: computed.textDecorationLine,
+        textDecorationThickness: computed.textDecorationThickness,
+      };
+    }),
+  );
+
+  for (const style of styles) {
+    expect(style.textDecorationLine).toContain("underline");
+    if (options.highContrast) {
+      expect(style.textDecorationThickness).toBe("2px");
+    }
+  }
+}
+
 for (const route of ROUTES) {
   test(`${route.slug} renders cleanly in dark mode`, async ({ page, diagnostics }, testInfo) => {
     const project = testInfo.project.name;
@@ -91,6 +116,9 @@ for (const route of ROUTES) {
     expect(response?.headers()["content-security-policy"]).toBeTruthy();
     await route.afterLoad?.(page);
     await waitForPageReady(page);
+    if (route.slug === "home") {
+      await expectFooterLinksUnderlined(page);
+    }
     await expectNoA11yViolations(page);
     await captureVisual(page, `${route.slug}-${project}-dark`);
   });
@@ -110,6 +138,9 @@ for (const route of ROUTES) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "silk");
     await route.afterLoad?.(page);
     await waitForPageReady(page);
+    if (route.slug === "home") {
+      await expectFooterLinksUnderlined(page);
+    }
     await expectNoA11yViolations(page);
     await captureVisual(page, `${route.slug}-${project}-silk`);
   });
@@ -124,6 +155,7 @@ test("home renders cleanly in high-contrast dark mode", async ({ page }, testInf
   await expect(page.locator("html")).toHaveAttribute("data-contrast", "high");
   await expect(page.locator("[data-location-weather]")).toContainText("48°F Partly cloudy");
   await waitForPageReady(page);
+  await expectFooterLinksUnderlined(page, { highContrast: true });
   await expectNoA11yViolations(page);
   await captureVisual(page, "home-desktop-dark-high-contrast");
 });
