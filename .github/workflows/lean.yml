@@ -3,16 +3,8 @@ name: "Lean 4 Proofs"
 on:
   push:
     branches: ["main"]
-    paths:
-      - "proofs/**"
-      - "src/lib/bill-splitter.ts"
-      - ".github/workflows/lean.yml"
   pull_request:
     branches: ["main"]
-    paths:
-      - "proofs/**"
-      - "src/lib/bill-splitter.ts"
-      - ".github/workflows/lean.yml"
   workflow_dispatch:
 
 permissions:
@@ -24,19 +16,59 @@ concurrency:
 
 jobs:
   verify-proofs:
-    name: Verify Lean 4 Bill Splitter Proofs
+    name: Verify Lean 4 Proofs
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect Lean-coupled file changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "run_lean=true" >> "$GITHUB_OUTPUT"
+            echo "Manual dispatch — running Lean 4 proof verification."
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            CHANGED=$(git diff --name-only "${PR_BASE_SHA}...HEAD")
+          elif [ "$PUSH_BEFORE_SHA" = "0000000000000000000000000000000000000000" ] || [ -z "$PUSH_BEFORE_SHA" ]; then
+            echo "run_lean=true" >> "$GITHUB_OUTPUT"
+            echo "Initial push — running Lean 4 proof verification."
+            exit 0
+          else
+            CHANGED=$(git diff --name-only "${PUSH_BEFORE_SHA}..HEAD")
+          fi
+
+          # Add any future formally verified source modules to this pattern.
+          PATTERN='^(proofs/|\.github/workflows/lean\.yml$|src/lib/bill-splitter\.ts$)'
+          MATCHED=$(echo "$CHANGED" | grep -E "$PATTERN" || true)
+
+          if [ -n "$MATCHED" ]; then
+            echo "run_lean=true" >> "$GITHUB_OUTPUT"
+            echo "Lean-coupled files changed:"
+            echo "$MATCHED"
+          else
+            echo "run_lean=false" >> "$GITHUB_OUTPUT"
+            echo "No Lean proofs or formally verified modules changed — skipping Lean build."
+          fi
 
       - name: Build and verify Lean 4 proofs
+        if: steps.changes.outputs.run_lean == 'true'
         uses: leanprover/lean-action@v1
         with:
           lake-package-directory: "proofs"
 
       - name: Verify zero sorry and standard axioms only
+        if: steps.changes.outputs.run_lean == 'true'
         working-directory: proofs
         run: |
           OUTPUT=$(lake env lean CheckAxioms.lean 2>&1) || { echo "$OUTPUT"; exit 1; }
@@ -45,7 +77,7 @@ jobs:
             echo "::error::Proofs must not depend on sorryAx"
             exit 1
           fi
-          if echo "$OUTPUT" | grep -qvE "^'BillSplitter\.[A-Za-z0-9_]+' (does not depend on any axioms|depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\])$|^$"; then
+          if echo "$OUTPUT" | grep -qvE "^'[^']+' (does not depend on any axioms|depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\])$|^$"; then
             echo "::error::Unexpected axiom or output detected"
             exit 1
           fi

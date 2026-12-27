@@ -1,4 +1,4 @@
-name = "bill_splitter_proofs"
+name = "proofs"
 version = "0.1.0"
 defaultTargets = ["BillSplitter"]
 
