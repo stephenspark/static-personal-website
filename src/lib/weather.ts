@@ -219,18 +219,11 @@ export async function fetchLocationWeather(
   }
 }
 
-export async function fetchSeattleWeather(
-  options: { bypassCache?: boolean } = {},
-): Promise<WeatherSnapshot | null> {
-  return fetchLocationWeather(SEATTLE_LOCATION, options);
-}
-
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 type SvgElementSpec =
   | { tag: "path"; d: string }
-  | { tag: "circle"; cx: string; cy: string; r: string }
-  | { tag: "line"; x1: string; y1: string; x2: string; y2: string };
+  | { tag: "circle"; cx: string; cy: string; r: string };
 
 const ICON_SHAPES: Record<WeatherIconName, readonly SvgElementSpec[]> = {
   sun: [
@@ -314,15 +307,10 @@ export function createWeatherIcon(name: WeatherIconName): SVGSVGElement {
     const el = document.createElementNS(SVG_NS, shape.tag);
     if (shape.tag === "path") {
       el.setAttribute("d", shape.d);
-    } else if (shape.tag === "circle") {
+    } else {
       el.setAttribute("cx", shape.cx);
       el.setAttribute("cy", shape.cy);
       el.setAttribute("r", shape.r);
-    } else {
-      el.setAttribute("x1", shape.x1);
-      el.setAttribute("y1", shape.y1);
-      el.setAttribute("x2", shape.x2);
-      el.setAttribute("y2", shape.y2);
     }
     svg.appendChild(el);
   }
