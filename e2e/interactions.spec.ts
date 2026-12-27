@@ -481,22 +481,15 @@ test.describe("sticky scroll container focus visibility", () => {
         const active = document.activeElement as HTMLElement | null;
         const header = document.querySelector<HTMLElement>("body > header");
         const main = document.querySelector<HTMLElement>("main");
-        if (!active || !header || !main) {
-          return { done: true, inMain: false, top: 0, headerBottom: 0, label: "" };
-        }
-        if (header.contains(active)) {
-          return { done: true, inMain: false, top: 0, headerBottom: 0, label: "" };
+        if (!active || !header || !main || header.contains(active)) {
+          return { done: true, inMain: false, label: "" };
         }
         if (!main.contains(active)) {
-          return { done: false, inMain: false, top: 0, headerBottom: 0, label: "" };
+          return { done: false, inMain: false, label: "" };
         }
-        const rect = active.getBoundingClientRect();
-        const headerRect = header.getBoundingClientRect();
         return {
           done: false,
           inMain: true,
-          top: rect.top,
-          headerBottom: headerRect.bottom,
           label: `${active.tagName.toLowerCase()} "${(active.textContent ?? "").trim().slice(0, 40)}"`,
         };
       });
@@ -505,10 +498,21 @@ test.describe("sticky scroll container focus visibility", () => {
       if (!state.inMain) continue;
 
       checkedInMain += 1;
-      expect(
-        state.top,
-        `Reverse-tabbed element ${state.label} was obscured by sticky header (top=${state.top}, headerBottom=${state.headerBottom})`,
-      ).toBeGreaterThanOrEqual(state.headerBottom);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const active = document.activeElement as HTMLElement | null;
+              const header = document.querySelector<HTMLElement>("body > header");
+              if (!active || !header) return Number.NEGATIVE_INFINITY;
+              return active.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+            }),
+          {
+            message: `Reverse-tabbed element ${state.label} was obscured by sticky header`,
+            timeout: 2_000,
+          },
+        )
+        .toBeGreaterThanOrEqual(0);
     }
 
     expect(checkedInMain).toBeGreaterThan(0);
@@ -547,14 +551,10 @@ test.describe("sticky scroll container focus visibility", () => {
         const active = document.activeElement as HTMLElement | null;
         const thead = document.querySelector<HTMLElement>("[data-us-dot-map] thead");
         if (!active || !thead || !active.matches("button[data-map-select]")) {
-          return { isRowButton: false, top: 0, theadBottom: 0, label: "" };
+          return { isRowButton: false, label: "" };
         }
-        const rect = active.getBoundingClientRect();
-        const theadRect = thead.getBoundingClientRect();
         return {
           isRowButton: true,
-          top: rect.top,
-          theadBottom: theadRect.bottom,
           label: `${active.dataset.mapSelect ?? ""} "${(active.textContent ?? "").trim()}"`,
         };
       });
@@ -562,10 +562,21 @@ test.describe("sticky scroll container focus visibility", () => {
       if (!state.isRowButton) break;
 
       checkedRows += 1;
-      expect(
-        state.top,
-        `Reverse-tabbed UsDotMap row button ${state.label} was obscured by sticky thead (top=${state.top}, theadBottom=${state.theadBottom})`,
-      ).toBeGreaterThanOrEqual(state.theadBottom);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const active = document.activeElement as HTMLElement | null;
+              const thead = document.querySelector<HTMLElement>("[data-us-dot-map] thead");
+              if (!active || !thead) return Number.NEGATIVE_INFINITY;
+              return active.getBoundingClientRect().top - thead.getBoundingClientRect().bottom;
+            }),
+          {
+            message: `Reverse-tabbed UsDotMap row button ${state.label} was obscured by sticky thead`,
+            timeout: 2_000,
+          },
+        )
+        .toBeGreaterThanOrEqual(0);
     }
 
     expect(checkedRows).toBeGreaterThanOrEqual(15);
