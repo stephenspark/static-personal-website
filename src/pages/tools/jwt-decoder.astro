@@ -1,0 +1,344 @@
+---
+import Icon from "../../components/Icon.astro";
+import Layout from "../../layouts/Layout.astro";
+import "../../tools/shared/dev-tool.css";
+---
+
+<Layout
+  title="JWT Decoder"
+  description="Decode and verify JSON Web Tokens 100% locally in your browser — zero network requests, zero localStorage persistence."
+>
+  <main id="jwt-decoder-app" class="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-14">
+    <div class="animate-fade-up">
+      <!-- Top bar: Back link & Privacy guarantee -->
+      <div class="flex items-center justify-between gap-4">
+        <a
+          href="/tools"
+          class="inline-flex items-center gap-1.5 font-mono text-xs text-base-content/65 transition-colors hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <Icon name="arrow-left" size={13} />
+          All tools
+        </a>
+        <span class="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] whitespace-nowrap text-base-content/65">
+          <Icon name="shield-check" size={13} class="text-primary" />
+          In-memory only · Never saved or sent
+        </span>
+      </div>
+
+      <!-- Header -->
+      <div class="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
+          <span style="view-transition-name: tool-title-jwt-decoder" class="inline-block">
+            JWT Decoder
+          </span>
+        </h1>
+
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            id="jwt-load-sample"
+            type="button"
+            class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-200/60 px-3 py-1.5 text-xs font-medium text-base-content/85 transition-colors hover:border-base-content/25 hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Icon name="sparkles" size={13} />
+            Load example
+          </button>
+          <button
+            id="jwt-clear-btn"
+            type="button"
+            class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 px-3 py-1.5 text-xs font-medium text-base-content/70 transition-colors hover:border-base-content/25 hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Icon name="rotate-ccw" size={13} />
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <p class="mt-2 max-w-2xl text-sm text-base-content/70">
+        Inspect headers, claims, and live expiration times locally. Tokens stay strictly in tab
+        memory and vanish when you close or refresh.
+      </p>
+
+      <p id="jwt-live-region" role="status" aria-live="polite" class="sr-only"></p>
+
+      <!-- Token Input -->
+      <section class="mt-7 rounded-2xl border border-base-content/10 bg-base-200/45 p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label
+            for="jwt-input"
+            class="text-xs font-semibold tracking-wider text-base-content/75 uppercase"
+          >
+            Encoded Token
+          </label>
+          <span id="jwt-stripped-hint" hidden class="font-mono text-[11px] text-primary"></span>
+        </div>
+        <p id="jwt-input-hint" class="mt-1 text-xs text-base-content/65">
+          Paste a raw JWT or full <code class="font-mono">Authorization: Bearer ...</code> header.
+        </p>
+
+        <textarea
+          id="jwt-input"
+          name="jwt_token"
+          rows="4"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          aria-describedby="jwt-input-hint jwt-error-text"
+          placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          class="dev-field mt-2.5 w-full resize-y p-3.5 font-mono leading-relaxed break-all"
+        ></textarea>
+
+        <div
+          id="jwt-error-box"
+          hidden
+          role="alert"
+          class="dev-badge-err mt-3 rounded-xl px-3.5 py-2.5 text-xs font-medium"
+        >
+          <span id="jwt-error-text"></span>
+        </div>
+      </section>
+
+      <!-- Empty State -->
+      <div
+        id="jwt-empty-state"
+        class="mt-6 rounded-2xl border border-dashed border-base-content/14 px-6 py-10 text-center text-sm text-base-content/65"
+      >
+        Paste a JWT above (or click{" "}
+        <strong class="font-medium text-base-content">Load example</strong>) to decode its header,
+        claims, and expiration status.
+      </div>
+
+      <!-- Decoded Output -->
+      <div id="jwt-output-region" hidden class="mt-6 space-y-6">
+        <!-- Token Anatomy Summary Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-base-content/10 bg-base-200/45 px-5 py-3.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              id="jwt-alg-badge"
+              class="rounded-md bg-primary/14 px-2 py-0.5 font-mono text-xs font-medium text-primary"
+            ></span>
+            <span
+              id="jwt-typ-badge"
+              hidden
+              class="rounded-md border border-base-content/12 bg-base-100/70 px-2 py-0.5 font-mono text-xs text-base-content/80"
+            ></span>
+            <span id="jwt-expiry-badge" hidden></span>
+          </div>
+          <span id="jwt-segment-sizes" class="font-mono text-[11px] text-base-content/65"></span>
+        </div>
+
+        <div
+          id="jwt-unsigned-alert"
+          hidden
+          role="status"
+          class="rounded-xl border border-primary/40 bg-primary/12 px-4 py-3 text-xs font-medium text-base-content"
+        >
+          Warning: this token has no cryptographic signature (
+          <code class="font-mono">alg: none</code>
+          or empty signature) and must not be trusted for authentication.
+        </div>
+
+        <!-- Header & Payload JSON Grid -->
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <!-- Header -->
+          <section class="flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold tracking-tight">Header</h2>
+              <div class="flex items-center gap-2">
+                <span
+                  data-copy-tip
+                  role="status"
+                  class="copy-status-tip font-mono text-[11px] text-primary"
+                ></span>
+                <button
+                  type="button"
+                  data-copy-label="Header copied"
+                  aria-label="Copy decoded header JSON"
+                  {...({ command: "--copy", commandfor: "jwt-header-json" } as Record<
+                    string,
+                    string
+                  >)}
+                  class="copy-btn inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-xs text-base-content/80 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span class="copy-icon-default inline-flex items-center">
+                    <Icon name="copy" size={13} />
+                  </span>
+                  <span class="copy-icon-check items-center text-primary">
+                    <Icon name="check" size={13} />
+                  </span>
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>
+            <pre
+              id="jwt-header-json"
+              tabindex="0"
+              class="dev-code mt-3 max-h-72 flex-1 p-4 whitespace-pre focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            ></pre>
+          </section>
+
+          <!-- Payload -->
+          <section class="flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold tracking-tight">Payload</h2>
+              <div class="flex items-center gap-2">
+                <span
+                  data-copy-tip
+                  role="status"
+                  class="copy-status-tip font-mono text-[11px] text-primary"
+                ></span>
+                <button
+                  type="button"
+                  data-copy-label="Payload copied"
+                  aria-label="Copy decoded payload JSON"
+                  {...({ command: "--copy", commandfor: "jwt-payload-json" } as Record<
+                    string,
+                    string
+                  >)}
+                  class="copy-btn inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-xs text-base-content/80 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span class="copy-icon-default inline-flex items-center">
+                    <Icon name="copy" size={13} />
+                  </span>
+                  <span class="copy-icon-check items-center text-primary">
+                    <Icon name="check" size={13} />
+                  </span>
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>
+            <pre
+              id="jwt-payload-json"
+              tabindex="0"
+              class="dev-code mt-3 max-h-72 flex-1 p-4 whitespace-pre focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            ></pre>
+          </section>
+        </div>
+
+        <!-- Registered Claims Breakdown -->
+        <section class="rounded-2xl border border-base-content/10 bg-base-200/45 p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold tracking-tight">Registered Claims</h2>
+            <div
+              role="group"
+              aria-label="Timestamp timezone"
+              class="inline-flex rounded-lg border border-base-content/12 bg-base-100/70 p-0.5 font-mono text-xs"
+            >
+              <button type="button" data-tz-mode="local" aria-pressed="true" class="dev-seg-btn">
+                Local
+              </button>
+              <button type="button" data-tz-mode="utc" aria-pressed="false" class="dev-seg-btn">
+                UTC
+              </button>
+            </div>
+          </div>
+
+          <p id="jwt-claims-empty" hidden class="mt-3 text-xs text-base-content/65">
+            No standard registered claims (<code class="font-mono">exp</code>,
+            <code class="font-mono">iat</code>, <code class="font-mono">iss</code>,
+            <code class="font-mono">sub</code>, <code class="font-mono">aud</code>) present in this
+            payload.
+          </p>
+          <dl id="jwt-claims-list" class="mt-3 divide-y divide-base-content/8"></dl>
+        </section>
+
+        <!-- Optional Local Web Crypto Signature Verification -->
+        <details
+          id="jwt-verify-details"
+          class="rounded-2xl border border-base-content/10 bg-base-200/45 p-5 sm:p-6"
+        >
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            <span class="inline-flex items-center gap-2">
+              <Icon name="key" size={15} class="text-primary" />
+              Verify Signature (Local Web Crypto)
+            </span>
+            <span class="font-mono text-xs font-normal text-base-content/65">Toggle</span>
+          </summary>
+
+          <form id="jwt-verify-form" class="mt-4 border-t border-base-content/8 pt-4">
+            <p id="jwt-verify-alg-note" class="text-xs text-base-content/70">
+              Paste a JWT above to enable local Web Crypto verification.
+            </p>
+
+            <!-- HMAC Secret input -->
+            <div id="jwt-secret-wrap" class="mt-3 space-y-2.5">
+              <label for="jwt-secret-input" class="block text-xs font-medium text-base-content/75">
+                HMAC Secret
+              </label>
+              <div class="flex gap-2">
+                <input
+                  id="jwt-secret-input"
+                  name="hmac_secret"
+                  type="password"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="your-256-bit-secret"
+                  class="dev-field min-h-10 min-w-0 flex-1 px-3 py-2 font-mono"
+                />
+                <button
+                  id="jwt-secret-toggle"
+                  type="button"
+                  aria-pressed="false"
+                  aria-label="Show secret"
+                  class="secret-toggle-btn inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border border-base-content/14 bg-base-100/70 text-base-content/75 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <span class="secret-icon-show inline-flex items-center">
+                    <Icon name="eye" size={16} />
+                  </span>
+                  <span class="secret-icon-hide items-center">
+                    <Icon name="eye-off" size={16} />
+                  </span>
+                </button>
+              </div>
+              <label class="inline-flex cursor-pointer items-center gap-2 text-xs text-base-content/75">
+                <input id="jwt-secret-base64" type="checkbox" class="h-4 w-4 cursor-pointer" />
+                <span>Secret is base64 / base64url encoded</span>
+              </label>
+            </div>
+
+            <!-- Asymmetric Public Key input -->
+            <div id="jwt-pubkey-wrap" hidden class="mt-3 space-y-2">
+              <label for="jwt-pubkey-input" class="block text-xs font-medium text-base-content/75">
+                Public Key (SPKI PEM or JWK JSON)
+              </label>
+              <textarea
+                id="jwt-pubkey-input"
+                name="public_key"
+                rows="4"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="-----BEGIN PUBLIC KEY-----&#10;...&#10;-----END PUBLIC KEY-----"
+                class="dev-field w-full resize-y p-3 font-mono text-xs"
+              ></textarea>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-primary-content transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <Icon name="shield-check" size={14} />
+                Verify locally
+              </button>
+              <span class="font-mono text-[11px] text-base-content/65">
+                Runs via <code class="font-mono">crypto.subtle</code> in your browser
+              </span>
+            </div>
+
+            <div id="jwt-verify-status" hidden role="status" aria-live="polite"></div>
+          </form>
+        </details>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    import { initJwtDecoder } from "../../tools/jwt-decoder/controller";
+
+    initJwtDecoder();
+  </script>
+</Layout>

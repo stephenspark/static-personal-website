@@ -2,15 +2,29 @@
 import Icon from "../../components/Icon.astro";
 import Layout from "../../layouts/Layout.astro";
 import { TOOLS } from "../../tools/registry";
+
+const categoryCounts = new Map<string, number>();
+for (const tool of TOOLS) {
+  categoryCounts.set(tool.category, (categoryCounts.get(tool.category) ?? 0) + 1);
+}
+const categoryFilters = Array.from(categoryCounts.entries()).map(([name, count]) => ({
+  name,
+  count,
+}));
 ---
 
 <Layout
   title="Tools"
-  description="Small, client-side everyday utilities built by Stephen Park — starting with an itemized receipt bill splitter."
+  description="Client-side everyday and developer utilities built by Stephen Park — receipt bill splitter, JWT decoder, JSON formatter, and URL/Base64 decoder."
 >
   <main class="mx-auto w-full max-w-5xl flex-1 px-6 py-12 sm:py-16">
     <div class="animate-fade-up">
-      <div class="mb-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div
+        class:list={[
+          "flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between",
+          categoryFilters.length > 1 ? "mb-6" : "mb-10",
+        ]}
+      >
         <div>
           <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Tools</h1>
           <p class="mt-1.5 text-sm text-base-content/70">
@@ -30,18 +44,50 @@ import { TOOLS } from "../../tools/registry";
         </button>
       </div>
 
+      {categoryFilters.length > 1 && (
+        <div class="mb-7">
+          <div
+            role="group"
+            aria-label="Filter tools by category"
+            class="flex flex-wrap items-center gap-1.5"
+          >
+            <button
+              type="button"
+              data-tool-category-filter="all"
+              aria-pressed="true"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+            >
+              <span>All</span>
+              <span class="text-[11px] font-normal tabular-nums">{TOOLS.length}</span>
+            </button>
+            {categoryFilters.map((cat) => (
+              <button
+                type="button"
+                data-tool-category-filter={cat.name}
+                aria-pressed="false"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-pressed:hover:bg-primary/20 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:bg-base-content/6 aria-[pressed=false]:hover:text-base-content"
+              >
+                <span>{cat.name}</span>
+                <span class="text-[11px] font-normal tabular-nums">{cat.count}</span>
+              </button>
+            ))}
+          </div>
+          <p id="tools-filter-status" role="status" aria-live="polite" class="sr-only"></p>
+        </div>
+      )}
+
       <p id="tools-storage-status" role="status" aria-live="polite" class="sr-only"></p>
 
       <ol class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {TOOLS.map((tool) => (
-          <li>
+          <li data-tool-category={tool.category}>
             <a
               href={`/tools/${tool.slug}`}
               class="group flex h-full flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-6 transition-colors hover:border-base-content/20 hover:bg-base-200/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <div class="flex items-center justify-between gap-3">
                 <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary/14 text-primary">
-                  <Icon name="receipt" size={18} />
+                  <Icon name={tool.icon} size={18} />
                 </span>
                 <div class="flex items-center gap-2 font-mono text-xs">
                   <span
@@ -117,5 +163,45 @@ import { TOOLS } from "../../tools/registry";
     });
 
     window.addEventListener("storage", syncSavedBadges);
+
+    const filterButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>("button[data-tool-category-filter]"),
+    );
+    const toolCards = Array.from(
+      document.querySelectorAll<HTMLLIElement>("li[data-tool-category]"),
+    );
+    const filterStatusEl = document.getElementById("tools-filter-status");
+
+    if (filterButtons.length > 0 && toolCards.length > 0) {
+      let activeCategory = "all";
+
+      for (const btn of filterButtons) {
+        btn.addEventListener("click", () => {
+          const target = btn.dataset.toolCategoryFilter ?? "all";
+          if (target === activeCategory) return;
+          activeCategory = target;
+
+          let visibleCount = 0;
+          for (const other of filterButtons) {
+            const selected = (other.dataset.toolCategoryFilter ?? "all") === target;
+            other.setAttribute("aria-pressed", selected ? "true" : "false");
+          }
+
+          for (const card of toolCards) {
+            const matches = target === "all" || card.dataset.toolCategory === target;
+            card.hidden = !matches;
+            if (matches) visibleCount += 1;
+          }
+
+          if (filterStatusEl) {
+            const noun = visibleCount === 1 ? "tool" : "tools";
+            filterStatusEl.textContent =
+              target === "all"
+                ? `Showing all ${visibleCount} ${noun}.`
+                : `Showing ${visibleCount} ${target.toLowerCase()} ${noun}.`;
+          }
+        });
+      }
+    }
   </script>
 </Layout>

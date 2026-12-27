@@ -253,6 +253,125 @@ test.describe("interactive behaviors", () => {
     await expect(page.locator("#summary-grand-total")).toHaveText("$130.00");
   });
 
+  test("tools directory filters by category without breaking saved-draft badges", async ({
+    page,
+  }) => {
+    await page.goto("/tools");
+    await waitForPageReady(page);
+
+    const visibleCards = page.locator("li[data-tool-category]:not([hidden])");
+    await expect(visibleCards).toHaveCount(4);
+
+    await page.locator('button[data-tool-category-filter="Developer"]').click();
+    await expect(visibleCards).toHaveCount(3);
+
+    await page.locator('button[data-tool-category-filter="Everyday"]').click();
+    await expect(visibleCards).toHaveCount(1);
+
+    await page.locator('button[data-tool-category-filter="all"]').click();
+    await expect(visibleCards).toHaveCount(4);
+  });
+
+  test("jwt decoder decodes claims, verifies HS256 locally via Web Crypto, and never writes to localStorage", async ({
+    page,
+  }) => {
+    await page.goto("/tools/jwt-decoder");
+    await waitForPageReady(page);
+
+    await page.locator("#jwt-load-sample").click();
+    await expect(page.locator("#jwt-output-region")).toBeVisible();
+    await expect(page.locator("#jwt-alg-badge")).toHaveText("alg: HS256");
+    await expect(page.locator("#jwt-header-json")).toContainText("demo-key-2026");
+    await expect(page.locator("#jwt-payload-json")).toContainText("Alex Rivera");
+    await expect(page.locator("#jwt-claims-list")).toContainText("user_01JDEMO9K3M2");
+
+    // Toggle timestamps to UTC
+    await page.locator('button[data-tz-mode="utc"]').click();
+    await expect(page.locator("#jwt-claims-list")).toContainText("UTC");
+
+    // Expand optional local verification and verify with the sample secret
+    await page.locator("#jwt-verify-details summary").click();
+    await page.locator("#jwt-secret-input").fill("demo-secret-key-not-for-production");
+    await page.locator('#jwt-verify-form button[type="submit"]').click();
+    await expect(page.locator("#jwt-verify-status")).toContainText(
+      "Signature verified locally (HS256).",
+    );
+
+    // Privacy check: zero tool storage written
+    const stored = await page.evaluate(() => localStorage.getItem("stephenpark:tool:jwt-decoder"));
+    expect(stored).toBeNull();
+
+    await expectNoA11yViolations(page);
+    await captureVisual(page, "tools-jwt-decoder-sample", { fullPage: true });
+
+    await page.locator("#jwt-clear-btn").click();
+    await expect(page.locator("#jwt-empty-state")).toBeVisible();
+  });
+
+  test("json formatter formats, sorts keys, minifies, unescapes log strings, and stays in-memory", async ({
+    page,
+  }) => {
+    await page.goto("/tools/json-formatter");
+    await waitForPageReady(page);
+
+    await page.locator("#json-load-sample").click();
+    await expect(page.locator("#json-output-code")).toBeVisible();
+    await expect(page.locator("#json-root-type")).toHaveText("Object (7 keys)");
+
+    await page.locator("#json-sort-keys").click();
+    await page.locator('button[data-json-indent="minify"]').click();
+    await expect(page.locator("#json-output-code")).toContainText('{"environment":"staging"');
+
+    // Paste double-escaped JSON string from logs and unwrap it
+    await page.locator('button[data-json-indent="2"]').click();
+    await page.locator("#json-input").fill('"{\\"event\\":\\"deploy\\",\\"ok\\":true}"');
+    await expect(page.locator("#json-unescape-btn")).toBeVisible();
+    await page.locator("#json-unescape-btn").click();
+    await expect(page.locator("#json-unescape-btn")).toBeHidden();
+    await expect(page.locator("#json-output-code")).toContainText('"event": "deploy"');
+
+    const stored = await page.evaluate(() =>
+      localStorage.getItem("stephenpark:tool:json-formatter"),
+    );
+    expect(stored).toBeNull();
+
+    await expectNoA11yViolations(page);
+  });
+
+  test("url and base64 decoder inspects query params, switches modes, and stays in-memory", async ({
+    page,
+  }) => {
+    await page.goto("/tools/url-decoder");
+    await waitForPageReady(page);
+
+    // Mode 1: URL Inspector
+    await page.locator("#url-load-sample").click();
+    await expect(page.locator("#url-inspect-output")).toBeVisible();
+    await expect(page.locator("#url-params-count")).toHaveText("5 params");
+    await expect(page.locator("#url-params-tbody")).toContainText("web_app_42");
+    await expect(page.locator("#url-params-tbody")).toContainText(
+      "https://app.example.com/callback?next=%2Fdashboard",
+    );
+    await expectNoA11yViolations(page);
+
+    // Mode 2: URL Encode / Decode
+    await page.locator('button[data-codec-tab="url-codec"]').click();
+    await page.locator("#url-load-sample").click();
+    await expect(page.locator("#url-codec-output")).toHaveText(
+      "https://api.example.com/v1/search?q=clean energy&region=us-west-2",
+    );
+    await page.locator("#url-codec-swap").click();
+    await expect(page.locator("#url-codec-output")).toContainText("https%3A%2F%2Fapi.example.com");
+
+    // Mode 3: Base64 / Base64URL
+    await page.locator('button[data-codec-tab="base64"]').click();
+    await page.locator("#url-load-sample").click();
+    await expect(page.locator("#b64-output")).toContainText("Hello 👋");
+
+    const stored = await page.evaluate(() => localStorage.getItem("stephenpark:tool:url-decoder"));
+    expect(stored).toBeNull();
+  });
+
   test("404 page links navigate back to home", async ({ page, diagnostics }) => {
     diagnostics.allow404 = true;
     const response = await page.goto("/missing-route-check");
