@@ -18,8 +18,9 @@ import {
   type SummaryDetailMode,
   type TipBasis,
 } from "./bill-splitter";
+import { createToolStore } from "./tool-storage";
 
-const STORAGE_KEY = "stephenpark:bill-splitter:v1";
+const LEGACY_STORAGE_KEYS = ["stephenpark:bill-splitter:v1"] as const;
 const TIP_PRESETS = [0, 15, 18, 20, 22] as const;
 
 interface CommandEventLike extends Event {
@@ -43,26 +44,6 @@ function loadFromHash(): BillState | null {
   if (!hash.startsWith("#s=")) return null;
   const token = hash.slice(3);
   return decodeBillFromHash(token);
-}
-
-function loadFromStorage(): BillState | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    return sanitizeBillState(parsed);
-  } catch {
-    return null;
-  }
-}
-
-function saveToStorage(state: BillState): boolean {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function clearHashIfPresent(): void {
@@ -197,9 +178,18 @@ export function initBillSplitter(): void {
   const copySummaryBtn = document.getElementById("copy-summary-btn") as HTMLButtonElement | null;
   const copyLinkBtn = document.getElementById("copy-link-btn") as HTMLButtonElement | null;
 
-  // Hydrate initial state
+  const billStore = createToolStore<BillState>({
+    slug: "bill-splitter",
+    version: 1,
+    fallback: createEmptyBillState,
+    sanitize: sanitizeBillState,
+    legacyKeys: LEGACY_STORAGE_KEYS,
+  });
+
+  // Hydrate initial state (URL share hash takes precedence over local draft)
   const sharedState = loadFromHash();
-  let state: BillState = sharedState ?? loadFromStorage() ?? createEmptyBillState();
+  const storedRead = sharedState ? null : billStore.read();
+  let state: BillState = sharedState ?? storedRead?.data ?? createEmptyBillState();
   let undoSnapshot: BillState | null = null;
   let showItemizedCards = false;
   let summaryDetail: SummaryDetailMode = "compact";
@@ -207,6 +197,11 @@ export function initBillSplitter(): void {
 
   if (sharedBanner) {
     sharedBanner.hidden = !loadedFromShare;
+  }
+
+  if (saveStatusEl) {
+    saveStatusEl.textContent =
+      loadedFromShare || storedRead?.source === "fallback" ? "Auto-saves locally" : "Saved locally";
   }
 
   // Centralized polite live region announcer (dedupes repeats for VoiceOver)
@@ -233,9 +228,27 @@ export function initBillSplitter(): void {
       clearHashIfPresent();
       if (sharedBanner) sharedBanner.hidden = true;
     }
-    const saved = saveToStorage(state);
+    const result = billStore.write(state);
     if (saveStatusEl) {
-      saveStatusEl.textContent = saved ? "Saved locally" : "Session only";
+      if (result.ok) {
+        saveStatusEl.textContent = "Saved locally";
+      } else if (result.reason === "quota") {
+        saveStatusEl.textContent = "Storage full — session only";
+      } else {
+        saveStatusEl.textContent = "Session only";
+      }
+    }
+  };
+
+  const clearPersistedDraft = (): void => {
+    if (loadedFromShare) {
+      loadedFromShare = false;
+      clearHashIfPresent();
+      if (sharedBanner) sharedBanner.hidden = true;
+    }
+    billStore.clear();
+    if (saveStatusEl) {
+      saveStatusEl.textContent = "Cleared";
     }
   };
 
@@ -1150,7 +1163,7 @@ export function initBillSplitter(): void {
       undoSnapshot = cloneState(state);
     }
     state = createEmptyBillState();
-    persist();
+    clearPersistedDraft();
     renderAll();
     announce("Bill cleared. You can undo this reset.");
   });
@@ -1256,6 +1269,16 @@ export function initBillSplitter(): void {
       .catch(() => {
         reportCopy(copyLinkBtn, false);
       });
+  });
+
+  // Sync edits made in another browser tab
+  billStore.subscribe((next) => {
+    if (loadedFromShare) return;
+    state = next ?? createEmptyBillState();
+    renderAll();
+    if (saveStatusEl) {
+      saveStatusEl.textContent = next ? "Synced from another tab" : "Cleared";
+    }
   });
 
   // Initial render

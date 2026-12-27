@@ -175,28 +175,47 @@ test.describe("interactive behaviors", () => {
     await page.locator('button[data-tip-preset="20"]').click();
     await expect(page.locator("#summary-grand-total")).toHaveText("$39.00");
 
-    // Verify localStorage persistence across reload
+    // Verify localStorage persistence under shared versioned tool storage envelope
+    const storedEnvelope = await page.evaluate(() => {
+      const raw = localStorage.getItem("stephenpark:tool:bill-splitter");
+      return raw ? (JSON.parse(raw) as { schemaVersion?: number; updatedAt?: string }) : null;
+    });
+    expect(storedEnvelope?.schemaVersion).toBe(1);
+    expect(typeof storedEnvelope?.updatedAt).toBe("string");
+
     await page.reload();
     await expect(page.locator("#summary-grand-total")).toHaveText("$39.00");
     await expect(page.locator("#people-count")).toHaveText("2");
 
+    // Tools directory surfaces saved draft badge and supports clearing all tool drafts
+    await page.goto("/tools");
+    await expect(page.locator('[data-tool-saved-badge="bill-splitter"]')).toBeVisible();
+    await expect(page.locator("#clear-all-tools-btn")).toBeVisible();
+    await page.locator("#clear-all-tools-btn").click();
+    await expect(page.locator('[data-tool-saved-badge="bill-splitter"]')).toBeHidden();
+    await expect(page.locator("#clear-all-tools-btn")).toBeHidden();
+
+    // Return to bill splitter — cleared draft starts fresh
+    await page.goto("/tools/bill-splitter");
+    await expect(page.locator("#summary-grand-total")).toHaveText("$0.00");
+
     // Load sample receipt, verify itemized breakdown, and check accessibility on populated UI
     await page.locator("#load-sample-btn").click();
     await expect(page.locator("#summary-grand-total")).toHaveText("$115.27");
-    await expect(page.locator("#undo-action-btn")).toBeVisible();
     await page.locator("#show-itemized-toggle").click();
     await expectNoA11yViolations(page);
     await captureVisual(page, "tools-bill-splitter-sample", { fullPage: true });
 
-    // Undo restores previous bill
-    await page.locator("#undo-action-btn").click();
-    await expect(page.locator("#summary-grand-total")).toHaveText("$39.00");
-
-    // Reset clears bill and supports undo
+    // Reset clears bill & storage and supports undo
     await page.locator("#reset-bill-btn").click();
     await expect(page.locator("#summary-grand-total")).toHaveText("$0.00");
+    await expect(page.locator("#undo-action-btn")).toBeVisible();
+    const afterReset = await page.evaluate(() =>
+      localStorage.getItem("stephenpark:tool:bill-splitter"),
+    );
+    expect(afterReset).toBeNull();
     await page.locator("#undo-action-btn").click();
-    await expect(page.locator("#summary-grand-total")).toHaveText("$39.00");
+    await expect(page.locator("#summary-grand-total")).toHaveText("$115.27");
   });
 
   test("404 page links navigate back to home", async ({ page, diagnostics }) => {

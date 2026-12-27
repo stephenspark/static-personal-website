@@ -6,7 +6,7 @@ export interface ToolEntry {
   readonly capabilities: readonly string[];
 }
 
-export const TOOLS: readonly ToolEntry[] = [
+export const TOOLS = [
   {
     slug: "bill-splitter",
     title: "Receipt Bill Splitter",
@@ -15,4 +15,6 @@ export const TOOLS: readonly ToolEntry[] = [
     category: "Everyday",
     capabilities: ["Itemized", "Proportional tax & tip", "Offline"],
   },
-] as const;
+] as const satisfies readonly ToolEntry[];
+
+export type ToolSlug = (typeof TOOLS)[number]["slug"];
