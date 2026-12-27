@@ -199,6 +199,11 @@ test.describe("interactive behaviors", () => {
     await page.goto("/tools/bill-splitter");
     await expect(page.locator("#summary-grand-total")).toHaveText("$0.00");
 
+    // Header actions & save status updates must not shift the workspace vertically
+    const workspaceTopBefore = await page
+      .locator("#people-section-heading")
+      .evaluate((node) => node.getBoundingClientRect().top);
+
     // Load sample receipt, verify itemized breakdown, and check accessibility on populated UI
     await page.locator("#load-sample-btn").click();
     await expect(page.locator("#summary-grand-total")).toHaveText("$115.27");
@@ -206,10 +211,14 @@ test.describe("interactive behaviors", () => {
     await expectNoA11yViolations(page);
     await captureVisual(page, "tools-bill-splitter-sample", { fullPage: true });
 
-    // Reset clears bill & storage and supports undo
+    // Reset clears bill & storage and supports undo without shifting header height
     await page.locator("#reset-bill-btn").click();
     await expect(page.locator("#summary-grand-total")).toHaveText("$0.00");
     await expect(page.locator("#undo-action-btn")).toBeVisible();
+    const workspaceTopAfterReset = await page
+      .locator("#people-section-heading")
+      .evaluate((node) => node.getBoundingClientRect().top);
+    expect(workspaceTopAfterReset).toBe(workspaceTopBefore);
     const afterReset = await page.evaluate(() =>
       localStorage.getItem("stephenpark:tool:bill-splitter"),
     );

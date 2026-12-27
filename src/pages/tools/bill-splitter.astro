@@ -10,36 +10,32 @@ import "../../styles/bill-splitter.css";
 >
   <main id="bill-splitter-app" class="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-14">
     <div class="animate-fade-up">
-      <!-- Back Link -->
-      <a
-        href="/tools"
-        class="inline-flex items-center gap-1.5 font-mono text-xs text-base-content/65 transition-colors hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-      >
-        <Icon name="arrow-left" size={13} />
-        All tools
-      </a>
+      <!-- Back Link & Live Storage Status -->
+      <div class="flex items-center justify-between gap-4">
+        <a
+          href="/tools"
+          class="inline-flex items-center gap-1.5 font-mono text-xs text-base-content/65 transition-colors hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <Icon name="arrow-left" size={13} />
+          All tools
+        </a>
+        <span
+          id="bill-save-status"
+          class="shrink-0 font-mono text-[11px] whitespace-nowrap text-base-content/65"
+        >
+          Auto-saves locally
+        </span>
+      </div>
 
       <!-- Header -->
-      <div class="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div class="min-w-0">
-          <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
-            <span style="view-transition-name: tool-title-bill-splitter" class="inline-block">
-              Receipt Bill Splitter
-            </span>
-          </h1>
-          <p class="mt-1.5 text-sm text-base-content/70">
-            Enter items from your receipt, tap who shared each dish, and split tax &amp; tip to the
-            exact penny.
-            <span
-              id="bill-save-status"
-              class="ml-2 inline-block font-mono text-[11px] text-base-content/65"
-            >
-              Auto-saves locally
-            </span>
-          </p>
-        </div>
+      <div class="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
+          <span style="view-transition-name: tool-title-bill-splitter" class="inline-block">
+            Receipt Bill Splitter
+          </span>
+        </h1>
 
-        <div class="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
           <button
             id="undo-action-btn"
             type="button"
@@ -67,6 +63,11 @@ import "../../styles/bill-splitter.css";
           </button>
         </div>
       </div>
+
+      <p class="mt-2 max-w-2xl text-sm text-base-content/70">
+        Enter items from your receipt, tap who shared each dish, and split tax &amp; tip to the
+        exact penny.
+      </p>
 
       <!-- Shared link notice -->
       <div
