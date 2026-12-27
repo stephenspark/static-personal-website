@@ -18,9 +18,8 @@ jobs:
     name: Type-check, Test & Build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: write
+    outputs:
+      coverage-artifact-id: ${{ steps.upload-coverage.outputs.artifact-id }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -55,8 +54,40 @@ jobs:
       - name: Run tests with coverage and production build
         run: pnpm run test:coverage
 
+      - name: Upload test coverage artifact
+        id: upload-coverage
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v6
+        with:
+          name: vitest-coverage
+          path: |
+            ./coverage/coverage-summary.json
+            ./coverage/coverage-final.json
+          if-no-files-found: ignore
+          retention-days: 1
+
+  report-coverage:
+    name: Report Test Coverage
+    needs: [test-and-build]
+    if: >-
+      !cancelled() &&
+      (needs.test-and-build.result == 'success' || needs.test-and-build.result == 'failure') &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.test-and-build.outputs.coverage-artifact-id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Download test coverage artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: vitest-coverage
+          path: ./coverage
+
       - name: Report test coverage
-        if: always()
         uses: davelosert/vitest-coverage-report-action@v2
         with:
           json-summary-path: ./coverage/coverage-summary.json
