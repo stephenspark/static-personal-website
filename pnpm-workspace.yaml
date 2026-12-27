@@ -13,3 +13,20 @@ patchedDependencies:
 
 allowBuilds:
   lefthook: false
+
+minimumReleaseAgeExclude:
+  - "@napi-rs/image-android-arm64@1.17.0"
+  - "@napi-rs/image-darwin-arm64@1.17.0"
+  - "@napi-rs/image-darwin-x64@1.17.0"
+  - "@napi-rs/image-freebsd-x64@1.17.0"
+  - "@napi-rs/image-linux-arm-gnueabihf@1.17.0"
+  - "@napi-rs/image-linux-arm64-gnu@1.17.0"
+  - "@napi-rs/image-linux-arm64-musl@1.17.0"
+  - "@napi-rs/image-linux-x64-gnu@1.17.0"
+  - "@napi-rs/image-linux-x64-musl@1.17.0"
+  - "@napi-rs/image-wasm32-wasi@1.17.0"
+  - "@napi-rs/image-win32-arm64-msvc@1.17.0"
+  - "@napi-rs/image-win32-ia32-msvc@1.17.0"
+  - "@napi-rs/image-win32-x64-msvc@1.17.0"
+  - "@napi-rs/image@1.17.0"
+  - knip@6.59.0
