@@ -4,13 +4,21 @@ export type IconName =
   | "arrow-left"
   | "arrow-up"
   | "arrow-up-right"
+  | "check"
   | "chevron-left"
   | "chevron-right"
   | "close"
   | "contrast"
+  | "copy"
+  | "link"
   | "moon"
   | "pin"
-  | "sun";
+  | "plus"
+  | "receipt"
+  | "rotate-ccw"
+  | "sparkles"
+  | "sun"
+  | "trash";
 
 interface Props {
   name: IconName;
@@ -20,7 +28,8 @@ interface Props {
 
 type IconShape =
   | { tag: "path"; d: string; fill?: string; stroke?: string }
-  | { tag: "circle"; cx: string; cy: string; r: string };
+  | { tag: "circle"; cx: string; cy: string; r: string }
+  | { tag: "rect"; x: string; y: string; width: string; height: string; rx?: string };
 
 const { name, size = 14, class: className } = Astro.props;
 
@@ -41,6 +50,7 @@ const ICON_SHAPES: Record<IconName, readonly IconShape[]> = {
     { tag: "path", d: "M7 7h10v10" },
     { tag: "path", d: "M7 17 17 7" },
   ],
+  check: [{ tag: "path", d: "M20 6 9 17l-5-5" }],
   "chevron-left": [{ tag: "path", d: "m15 18-6-6 6-6" }],
   "chevron-right": [{ tag: "path", d: "m9 18 6-6-6-6" }],
   close: [
@@ -56,6 +66,14 @@ const ICON_SHAPES: Record<IconName, readonly IconShape[]> = {
       stroke: "none",
     },
   ],
+  copy: [
+    { tag: "rect", x: "9", y: "9", width: "13", height: "13", rx: "2" },
+    { tag: "path", d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" },
+  ],
+  link: [
+    { tag: "path", d: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" },
+    { tag: "path", d: "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" },
+  ],
   moon: [{ tag: "path", d: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" }],
   pin: [
     { tag: "path", d: "M12 17v5" },
@@ -63,6 +81,28 @@ const ICON_SHAPES: Record<IconName, readonly IconShape[]> = {
       tag: "path",
       d: "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z",
     },
+  ],
+  plus: [
+    { tag: "path", d: "M5 12h14" },
+    { tag: "path", d: "M12 5v14" },
+  ],
+  receipt: [
+    { tag: "path", d: "M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" },
+    { tag: "path", d: "M8 7h8" },
+    { tag: "path", d: "M8 11h8" },
+    { tag: "path", d: "M8 15h5" },
+  ],
+  "rotate-ccw": [
+    { tag: "path", d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" },
+    { tag: "path", d: "M3 3v5h5" },
+  ],
+  sparkles: [
+    {
+      tag: "path",
+      d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
+    },
+    { tag: "path", d: "M20 2v4" },
+    { tag: "path", d: "M22 4h-4" },
   ],
   sun: [
     { tag: "circle", cx: "12", cy: "12", r: "5" },
@@ -74,6 +114,11 @@ const ICON_SHAPES: Record<IconName, readonly IconShape[]> = {
     { tag: "path", d: "M21 12h2" },
     { tag: "path", d: "m4.22 19.78 1.42-1.42" },
     { tag: "path", d: "m18.36 5.64 1.42-1.42" },
+  ],
+  trash: [
+    { tag: "path", d: "M3 6h18" },
+    { tag: "path", d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" },
+    { tag: "path", d: "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" },
   ],
 };
 
@@ -96,6 +141,8 @@ const shapes = ICON_SHAPES[name];
   {shapes.map((shape) =>
     shape.tag === "circle" ? (
       <circle cx={shape.cx} cy={shape.cy} r={shape.r} />
+    ) : shape.tag === "rect" ? (
+      <rect x={shape.x} y={shape.y} width={shape.width} height={shape.height} rx={shape.rx} />
     ) : (
       <path d={shape.d} fill={shape.fill} stroke={shape.stroke} />
     ),

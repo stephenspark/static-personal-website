@@ -43,6 +43,16 @@ const ROUTES: readonly RouteCheck[] = [
     mobile: true,
   },
   {
+    slug: "tools",
+    path: "/tools",
+    mobile: true,
+  },
+  {
+    slug: "tools-bill-splitter",
+    path: "/tools/bill-splitter",
+    mobile: true,
+  },
+  {
     slug: "404",
     path: "/does-not-exist",
     expectedStatus: 404,

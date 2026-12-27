@@ -142,6 +142,63 @@ test.describe("interactive behaviors", () => {
     );
   });
 
+  test("bill splitter adds people and items, calculates exact split, persists, and shares via hash", async ({
+    page,
+  }) => {
+    await page.goto("/tools/bill-splitter");
+    await waitForPageReady(page);
+
+    // Add people in a comma-separated batch
+    await page.locator("#person-name-input").fill("Alex, Sam");
+    await page.locator('#add-person-form button[type="submit"]').click();
+    await expect(page.locator("#people-count")).toHaveText("2");
+
+    // Add two receipt items
+    await page.locator("#item-name-input").fill("Ramen");
+    await page.locator("#item-price-input").fill("20.00");
+    await page.locator('#add-item-form button[type="submit"]').click();
+
+    await page.locator("#item-name-input").fill("Gyoza");
+    await page.locator("#item-price-input").fill("10.00");
+    await page.locator('#add-item-form button[type="submit"]').click();
+
+    await expect(page.locator("#items-count")).toHaveText("2");
+    await expect(page.locator("#unassigned-alert")).toBeVisible();
+
+    // Assign Ramen to Alex, split Gyoza among everyone
+    await page.getByRole("button", { name: "Alex — Ramen" }).click();
+    await page.getByRole("button", { name: "All — split Gyoza evenly" }).click();
+    await expect(page.locator("#unassigned-alert")).toBeHidden();
+
+    // Set tax to $3.00 and tip preset to 20% ($6.00) -> Grand Total $39.00
+    await page.locator("#tax-value-input").fill("3.00");
+    await page.locator('button[data-tip-preset="20"]').click();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$39.00");
+
+    // Verify localStorage persistence across reload
+    await page.reload();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$39.00");
+    await expect(page.locator("#people-count")).toHaveText("2");
+
+    // Load sample receipt, verify itemized breakdown, and check accessibility on populated UI
+    await page.locator("#load-sample-btn").click();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$115.27");
+    await expect(page.locator("#undo-action-btn")).toBeVisible();
+    await page.locator("#show-itemized-toggle").click();
+    await expectNoA11yViolations(page);
+    await captureVisual(page, "tools-bill-splitter-sample", { fullPage: true });
+
+    // Undo restores previous bill
+    await page.locator("#undo-action-btn").click();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$39.00");
+
+    // Reset clears bill and supports undo
+    await page.locator("#reset-bill-btn").click();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$0.00");
+    await page.locator("#undo-action-btn").click();
+    await expect(page.locator("#summary-grand-total")).toHaveText("$39.00");
+  });
+
   test("404 page links navigate back to home", async ({ page, diagnostics }) => {
     diagnostics.allow404 = true;
     const response = await page.goto("/missing-route-check");

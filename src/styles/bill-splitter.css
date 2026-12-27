@@ -1,0 +1,96 @@
+/* Bill Splitter scoped utilities & semantic feedback states */
+
+:root {
+  --bill-danger: oklch(72% 0.16 25);
+  --bill-danger-bg: color-mix(in oklab, var(--bill-danger) 14%, transparent);
+}
+
+[data-theme="silk"] {
+  --bill-danger: oklch(48% 0.19 25);
+  --bill-danger-bg: color-mix(in oklab, var(--bill-danger) 10%, transparent);
+}
+
+[data-theme="dark"][data-contrast="high"] {
+  --bill-danger: oklch(80% 0.18 25);
+}
+
+[data-theme="silk"][data-contrast="high"] {
+  --bill-danger: oklch(38% 0.21 25);
+}
+
+@media (prefers-contrast: more) {
+  [data-theme="dark"]:not([data-contrast="normal"]) {
+    --bill-danger: oklch(80% 0.18 25);
+  }
+
+  [data-theme="silk"]:not([data-contrast="normal"]) {
+    --bill-danger: oklch(38% 0.21 25);
+  }
+}
+
+.bill-input {
+  font: inherit;
+  font-size: max(1rem, 1em);
+}
+
+@media (pointer: fine) and (min-width: 640px) {
+  .bill-input {
+    font-size: 0.875rem;
+  }
+}
+
+.bill-input[aria-invalid="true"] {
+  border-color: var(--bill-danger);
+  box-shadow: 0 0 0 1px var(--bill-danger);
+}
+
+.bill-error-text {
+  color: var(--bill-danger);
+}
+
+/* Copy button icon swap & accessible live status tip (hidden via opacity, never display:none) */
+.copy-btn .copy-icon-check {
+  display: none;
+}
+
+.copy-btn[data-copied] .copy-icon-default {
+  display: none;
+}
+
+.copy-btn[data-copied] .copy-icon-check {
+  display: inline-flex;
+}
+
+.copy-status-tip {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.copy-status-tip[data-visible="true"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy-status-tip {
+    transition-duration: 0.05s;
+  }
+}
+
+/* Receipt dashed hairline */
+.receipt-divider {
+  border-top: 1px dashed color-mix(in oklab, var(--color-base-content) 18%, transparent);
+}
+
+[data-contrast="high"] .receipt-divider {
+  border-top-color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+}
+
+@media (forced-colors: active) {
+  .bill-input[aria-invalid="true"] {
+    outline: 2px solid Mark;
+  }
+
+  .receipt-divider {
+    border-top: 1px dashed CanvasText;
+  }
+}
