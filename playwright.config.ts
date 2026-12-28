@@ -4,6 +4,7 @@ import { defineConfig } from "@playwright/test";
 const E2E_PORT = Number(process.env.E2E_PORT || "4322");
 const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
 const isCI = Boolean(process.env.CI);
+const includeCrossBrowser = isCI || Boolean(process.env.E2E_ALL_BROWSERS);
 const uploadToArgos = Boolean(isCI && process.env.ARGOS_TOKEN);
 
 const CHROMIUM_LAUNCH_OPTIONS = {
@@ -53,22 +54,26 @@ export default defineConfig({
         launchOptions: CHROMIUM_LAUNCH_OPTIONS,
       },
     },
-    {
-      name: "firefox",
-      testMatch: /interactions\.spec\.ts/,
-      use: {
-        browserName: "firefox",
-        viewport: { width: 1440, height: 900 },
-      },
-    },
-    {
-      name: "webkit",
-      testMatch: /interactions\.spec\.ts/,
-      use: {
-        browserName: "webkit",
-        viewport: { width: 1440, height: 900 },
-      },
-    },
+    ...(includeCrossBrowser
+      ? [
+          {
+            name: "firefox",
+            testMatch: /interactions\.spec\.ts/,
+            use: {
+              browserName: "firefox" as const,
+              viewport: { width: 1440, height: 900 },
+            },
+          },
+          {
+            name: "webkit",
+            testMatch: /interactions\.spec\.ts/,
+            use: {
+              browserName: "webkit" as const,
+              viewport: { width: 1440, height: 900 },
+            },
+          },
+        ]
+      : []),
   ],
   webServer: {
     command: "node e2e/server.mjs",

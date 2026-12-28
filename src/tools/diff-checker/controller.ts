@@ -9,8 +9,11 @@ import {
   type DiffRow,
   type DiffViewMode,
   type DisplayEntry,
+  findChangeHunks,
+  findUnifiedChangeHunks,
   formatSqlText,
   type InlineSegment,
+  isLikelyBinaryText,
   SAMPLE_DIFF_JSON_LEFT,
   SAMPLE_DIFF_JSON_RIGHT,
   SAMPLE_DIFF_SQL_LEFT,
@@ -20,6 +23,7 @@ import {
   toUnifiedPatch,
   tryFormatJsonText,
   type UnifiedLineItem,
+  validateDiffFile,
 } from "./engine";
 import type { DiffWorkerRequest, DiffWorkerResponse } from "./worker";
 
@@ -94,16 +98,23 @@ function createCollapsedRow(
   return tr;
 }
 
-function createSplitRow(entry: DisplayEntry, virtualized: boolean): HTMLTableRowElement {
+function createSplitRow(
+  entry: DisplayEntry,
+  virtualized: boolean,
+  displayIndex: number,
+  activeRowIndex: number | null,
+): HTMLTableRowElement {
   if (entry.type === "collapsed") {
     return createCollapsedRow(entry.hunkKey, entry.hiddenCount, virtualized);
   }
 
   const { row } = entry;
   const tr = document.createElement("tr");
+  tr.dataset.displayIdx = String(displayIndex);
   tr.className = virtualized
     ? "diff-virt-row border-b border-base-content/6 align-middle font-mono text-xs"
     : "border-b border-base-content/6 align-top font-mono text-xs leading-relaxed";
+  if (activeRowIndex === displayIndex) tr.classList.add("diff-row-active");
 
   const cellWhitespace = virtualized ? "whitespace-pre" : "whitespace-pre-wrap break-all";
 
@@ -147,18 +158,25 @@ function createSplitRow(entry: DisplayEntry, virtualized: boolean): HTMLTableRow
   return tr;
 }
 
-function createUnifiedRow(item: UnifiedLineItem, virtualized: boolean): HTMLTableRowElement {
+function createUnifiedRow(
+  item: UnifiedLineItem,
+  virtualized: boolean,
+  displayIndex: number,
+  activeRowIndex: number | null,
+): HTMLTableRowElement {
   if (item.type === "collapsed") {
     return createCollapsedRow(item.hunkKey ?? "", item.hiddenCount ?? 0, virtualized);
   }
 
   const kind = item.kind ?? "equal";
   const tr = document.createElement("tr");
+  tr.dataset.displayIdx = String(displayIndex);
   tr.className = virtualized
     ? "diff-virt-row border-b border-base-content/6 align-middle font-mono text-xs"
     : "border-b border-base-content/6 align-top font-mono text-xs leading-relaxed";
   if (kind === "add") tr.classList.add("diff-row-add");
   else if (kind === "del") tr.classList.add("diff-row-del");
+  if (activeRowIndex === displayIndex) tr.classList.add("diff-row-active");
 
   const lNum = document.createElement("td");
   lNum.className =
@@ -197,6 +215,12 @@ export function initDiffChecker(): void {
   const root = document.getElementById("diff-checker-app");
   if (!root) return;
 
+  const leftPane = byId<HTMLElement>("diff-left-pane");
+  const rightPane = byId<HTMLElement>("diff-right-pane");
+  const leftFileInput = byId<HTMLInputElement>("diff-left-file");
+  const rightFileInput = byId<HTMLInputElement>("diff-right-file");
+  const leftFilenameEl = byId<HTMLElement>("diff-left-filename");
+  const rightFilenameEl = byId<HTMLElement>("diff-right-filename");
   const leftInput = byId<HTMLTextAreaElement>("diff-left-input");
   const rightInput = byId<HTMLTextAreaElement>("diff-right-input");
   const leftErrorBox = byId<HTMLElement>("diff-left-error");
@@ -228,7 +252,12 @@ export function initDiffChecker(): void {
   const viewButtons = Array.from(
     root.querySelectorAll<HTMLButtonElement>("button[data-diff-view]"),
   );
+  const hunkNav = byId<HTMLElement>("diff-hunk-nav");
+  const prevHunkBtn = byId<HTMLButtonElement>("diff-prev-hunk");
+  const nextHunkBtn = byId<HTMLButtonElement>("diff-next-hunk");
+  const hunkCounterEl = byId<HTMLElement>("diff-hunk-counter");
   const copyDiffBtn = byId<HTMLButtonElement>("diff-copy-btn");
+  const downloadDiffBtn = byId<HTMLButtonElement>("diff-download-btn");
 
   const emptyState = byId<HTMLElement>("diff-empty-state");
   const outputRegion = byId<HTMLElement>("diff-output-region");
@@ -240,8 +269,11 @@ export function initDiffChecker(): void {
   const unifiedWrap = byId<HTMLElement>("diff-unified-wrap");
   const unifiedTbody = byId<HTMLTableSectionElement>("diff-unified-tbody");
 
+  const narrowMedia =
+    typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 767px)") : null;
   let inputFormat: DiffInputFormat = "text";
-  let viewMode: DiffViewMode = "split";
+  let viewMode: DiffViewMode = narrowMedia?.matches ? "unified" : "split";
+  let userTouchedViewMode = false;
   let formatJson = true;
   let normalizeSql = true;
   let ignoreSqlComments = false;
@@ -250,10 +282,14 @@ export function initDiffChecker(): void {
   let collapseUnchanged = false;
   let userTouchedCollapse = false;
 
+  let leftFilename = "";
+  let rightFilename = "";
   let lastRows: readonly DiffRow[] = [];
   let expandedHunks = new Set<string>();
   let currentSplitEntries: readonly DisplayEntry[] = [];
   let currentUnifiedItems: readonly UnifiedLineItem[] = [];
+  let currentHunkIndices: number[] = [];
+  let activeHunkPos = -1;
   let isVirtualized = false;
   let lastVirtRange = "";
   let scrollRafId = 0;
@@ -296,6 +332,32 @@ export function initDiffChecker(): void {
     computingBadge.hidden = true;
   };
 
+  const syncViewButtons = (): void => {
+    for (const btn of viewButtons) {
+      btn.setAttribute("aria-pressed", btn.dataset.diffView === viewMode ? "true" : "false");
+    }
+  };
+
+  const syncFilenameChips = (): void => {
+    leftFilenameEl.hidden = leftFilename.length === 0;
+    leftFilenameEl.textContent = leftFilename;
+    rightFilenameEl.hidden = rightFilename.length === 0;
+    rightFilenameEl.textContent = rightFilename;
+  };
+
+  const syncHunkNavUi = (): void => {
+    const count = currentHunkIndices.length;
+    hunkNav.hidden = count === 0;
+    if (count === 0) {
+      hunkCounterEl.textContent = "";
+      return;
+    }
+    hunkCounterEl.textContent =
+      activeHunkPos >= 0
+        ? `${activeHunkPos + 1} / ${count}`
+        : `${count} ${count === 1 ? "change" : "changes"}`;
+  };
+
   const syncModeControls = (): void => {
     for (const btn of formatButtons) {
       btn.setAttribute("aria-pressed", btn.dataset.diffFormat === inputFormat ? "true" : "false");
@@ -305,9 +367,12 @@ export function initDiffChecker(): void {
     sqlOptsGroup.hidden = inputFormat !== "sql";
 
     const placeholders: Record<DiffInputFormat, [string, string]> = {
-      text: ["Paste original text, code, or config...", "Paste modified text, code, or config..."],
-      json: ["Paste original JSON...", "Paste modified JSON..."],
-      sql: ["Paste original SQL query...", "Paste modified SQL query..."],
+      text: [
+        "Paste or drop original text, code, or config...",
+        "Paste or drop modified text, code, or config...",
+      ],
+      json: ["Paste or drop original JSON...", "Paste or drop modified JSON..."],
+      sql: ["Paste or drop original SQL query...", "Paste or drop modified SQL query..."],
     };
     const [leftPh, rightPh] = placeholders[inputFormat];
     leftInput.placeholder = leftPh;
@@ -319,13 +384,18 @@ export function initDiffChecker(): void {
     const container = isSplit ? splitWrap : unifiedWrap;
     const tbody = isSplit ? splitTbody : unifiedTbody;
     const total = isSplit ? currentSplitEntries.length : currentUnifiedItems.length;
+    const activeRowIndex = activeHunkPos >= 0 ? (currentHunkIndices[activeHunkPos] ?? null) : null;
 
     if (!isVirtualized) {
       const frag = document.createDocumentFragment();
       if (isSplit) {
-        for (const entry of currentSplitEntries) frag.appendChild(createSplitRow(entry, false));
+        currentSplitEntries.forEach((entry, idx) =>
+          frag.appendChild(createSplitRow(entry, false, idx, activeRowIndex)),
+        );
       } else {
-        for (const item of currentUnifiedItems) frag.appendChild(createUnifiedRow(item, false));
+        currentUnifiedItems.forEach((item, idx) =>
+          frag.appendChild(createUnifiedRow(item, false, idx, activeRowIndex)),
+        );
       }
       tbody.replaceChildren(frag);
       return;
@@ -337,7 +407,7 @@ export function initDiffChecker(): void {
     const visibleCount = Math.ceil(viewportHeight / VIRTUAL_ROW_HEIGHT) + VIRTUAL_OVERSCAN * 2;
     const end = Math.min(total, start + visibleCount);
 
-    const rangeKey = `${viewMode}:${start}:${end}:${total}`;
+    const rangeKey = `${viewMode}:${start}:${end}:${total}:${activeRowIndex ?? -1}`;
     if (rangeKey === lastVirtRange) return;
     lastVirtRange = rangeKey;
 
@@ -348,12 +418,12 @@ export function initDiffChecker(): void {
     if (isSplit) {
       for (let i = start; i < end; i += 1) {
         const entry = currentSplitEntries[i];
-        if (entry) frag.appendChild(createSplitRow(entry, true));
+        if (entry) frag.appendChild(createSplitRow(entry, true, i, activeRowIndex));
       }
     } else {
       for (let i = start; i < end; i += 1) {
         const item = currentUnifiedItems[i];
-        if (item) frag.appendChild(createUnifiedRow(item, true));
+        if (item) frag.appendChild(createUnifiedRow(item, true, i, activeRowIndex));
       }
     }
     if (end < total) {
@@ -365,6 +435,13 @@ export function initDiffChecker(): void {
   const renderTable = (resetScroll: boolean): void => {
     currentSplitEntries = buildDisplayEntries(lastRows, collapseUnchanged, 3, expandedHunks);
     currentUnifiedItems = viewMode === "unified" ? buildUnifiedItems(currentSplitEntries) : [];
+    currentHunkIndices =
+      viewMode === "split"
+        ? findChangeHunks(currentSplitEntries)
+        : findUnifiedChangeHunks(currentUnifiedItems);
+    if (resetScroll || activeHunkPos >= currentHunkIndices.length) {
+      activeHunkPos = -1;
+    }
 
     const isSplit = viewMode === "split";
     const visibleTotal = isSplit ? currentSplitEntries.length : currentUnifiedItems.length;
@@ -381,7 +458,133 @@ export function initDiffChecker(): void {
       unifiedWrap.scrollTop = 0;
     }
 
+    syncHunkNavUi();
     renderVisibleWindow();
+  };
+
+  const jumpToHunk = (delta: 1 | -1): void => {
+    const count = currentHunkIndices.length;
+    if (count === 0) return;
+
+    if (activeHunkPos < 0) {
+      activeHunkPos = delta > 0 ? 0 : count - 1;
+    } else {
+      activeHunkPos = (activeHunkPos + delta + count) % count;
+    }
+
+    const rowIdx = currentHunkIndices[activeHunkPos];
+    if (rowIdx === undefined) return;
+
+    syncHunkNavUi();
+    const isSplit = viewMode === "split";
+    const container = isSplit ? splitWrap : unifiedWrap;
+    const tbody = isSplit ? splitTbody : unifiedTbody;
+
+    if (isVirtualized) {
+      const targetTop = Math.max(
+        0,
+        rowIdx * VIRTUAL_ROW_HEIGHT - Math.floor((container.clientHeight || 560) / 3),
+      );
+      container.scrollTop = targetTop;
+      lastVirtRange = "";
+      renderVisibleWindow();
+    } else {
+      renderVisibleWindow();
+      const targetRow = tbody.querySelector<HTMLTableRowElement>(
+        `tr[data-display-idx="${rowIdx}"]`,
+      );
+      targetRow?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    announce(`Jumped to change ${activeHunkPos + 1} of ${count}.`);
+  };
+
+  const loadFileIntoSide = async (side: "left" | "right", file: File): Promise<void> => {
+    const errorEl = side === "left" ? leftErrorBox : rightErrorBox;
+    const inputEl = side === "left" ? leftInput : rightInput;
+    const validationErr = validateDiffFile(file.size, file.type);
+    if (validationErr) {
+      errorEl.hidden = false;
+      errorEl.textContent = validationErr;
+      inputEl.setAttribute("aria-invalid", "true");
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      if (isLikelyBinaryText(text)) {
+        errorEl.hidden = false;
+        errorEl.textContent =
+          "Binary files cannot be compared as text. Choose a text, code, JSON, SQL, or config file.";
+        inputEl.setAttribute("aria-invalid", "true");
+        return;
+      }
+      errorEl.hidden = true;
+      inputEl.removeAttribute("aria-invalid");
+      inputEl.value = text;
+      if (side === "left") leftFilename = file.name;
+      else rightFilename = file.name;
+      syncFilenameChips();
+
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith(".json") && inputFormat !== "json") {
+        inputFormat = "json";
+        syncModeControls();
+      } else if (lower.endsWith(".sql") && inputFormat !== "sql") {
+        inputFormat = "sql";
+        syncModeControls();
+      }
+
+      runDiff();
+      announce(`Loaded ${file.name} into ${side === "left" ? "Original" : "Modified"}.`);
+    } catch {
+      errorEl.hidden = false;
+      errorEl.textContent = "Could not read the selected file.";
+      inputEl.setAttribute("aria-invalid", "true");
+    }
+  };
+
+  const bindFilePane = (
+    pane: HTMLElement,
+    fileInput: HTMLInputElement,
+    side: "left" | "right",
+  ): void => {
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files?.[0];
+      if (file) void loadFileIntoSide(side, file);
+      fileInput.value = "";
+    });
+
+    pane.addEventListener("dragenter", (e) => {
+      if (e.dataTransfer?.types.includes("Files")) {
+        e.preventDefault();
+        pane.classList.add("dropzone-active");
+      }
+    });
+    pane.addEventListener("dragover", (e) => {
+      if (e.dataTransfer?.types.includes("Files")) {
+        e.preventDefault();
+        pane.classList.add("dropzone-active");
+      }
+    });
+    pane.addEventListener("dragleave", (e) => {
+      if (!pane.contains(e.relatedTarget as Node | null)) {
+        pane.classList.remove("dropzone-active");
+      }
+    });
+    pane.addEventListener("drop", (e) => {
+      const files = e.dataTransfer?.files;
+      pane.classList.remove("dropzone-active");
+      if (!files || files.length === 0) return;
+      e.preventDefault();
+      if (files.length >= 2) {
+        const first = files[0];
+        const second = files[1];
+        if (first) void loadFileIntoSide("left", first);
+        if (second) void loadFileIntoSide("right", second);
+      } else if (files[0]) {
+        void loadFileIntoSide(side, files[0]);
+      }
+    });
   };
 
   const applyDiffResult = (result: DiffResult): void => {
@@ -619,23 +822,39 @@ export function initDiffChecker(): void {
     btn.addEventListener("click", () => {
       const next = btn.dataset.diffView as DiffViewMode | undefined;
       if (!next || next === viewMode) return;
+      userTouchedViewMode = true;
       viewMode = next;
-      for (const other of viewButtons) {
-        other.setAttribute("aria-pressed", other.dataset.diffView === viewMode ? "true" : "false");
-      }
+      syncViewButtons();
       if (lastRows.length > 0) renderTable(true);
     });
   }
+
+  narrowMedia?.addEventListener("change", (event) => {
+    if (userTouchedViewMode) return;
+    viewMode = event.matches ? "unified" : "split";
+    syncViewButtons();
+    if (lastRows.length > 0) renderTable(true);
+  });
+
+  prevHunkBtn.addEventListener("click", () => jumpToHunk(-1));
+  nextHunkBtn.addEventListener("click", () => jumpToHunk(1));
 
   swapBtn.addEventListener("click", () => {
     const tmp = leftInput.value;
     leftInput.value = rightInput.value;
     rightInput.value = tmp;
+    const tmpName = leftFilename;
+    leftFilename = rightFilename;
+    rightFilename = tmpName;
+    syncFilenameChips();
     runDiff();
     announce("Swapped original and modified inputs.");
   });
 
   loadSampleBtn.addEventListener("click", () => {
+    leftFilename = "";
+    rightFilename = "";
+    syncFilenameChips();
     if (inputFormat === "json") {
       leftInput.value = SAMPLE_DIFF_JSON_LEFT;
       rightInput.value = SAMPLE_DIFF_JSON_RIGHT;
@@ -653,6 +872,9 @@ export function initDiffChecker(): void {
   clearBtn.addEventListener("click", () => {
     leftInput.value = "";
     rightInput.value = "";
+    leftFilename = "";
+    rightFilename = "";
+    syncFilenameChips();
     userTouchedCollapse = false;
     collapseUnchanged = false;
     collapseToggle.setAttribute("aria-pressed", "false");
@@ -663,8 +885,36 @@ export function initDiffChecker(): void {
 
   copyDiffBtn.addEventListener("click", () => {
     if (lastRows.length === 0) return;
-    void copyTextWithFeedback(copyDiffBtn, toUnifiedPatch(lastRows), "Diff copied");
+    void copyTextWithFeedback(
+      copyDiffBtn,
+      toUnifiedPatch(
+        lastRows,
+        leftFilename || rightFilename ? { left: leftFilename, right: rightFilename } : undefined,
+      ),
+      "Diff copied",
+    );
   });
+
+  downloadDiffBtn.addEventListener("click", () => {
+    if (lastRows.length === 0) return;
+    const patch = toUnifiedPatch(lastRows, {
+      left: leftFilename || "original",
+      right: rightFilename || "modified",
+    });
+    const blob = new Blob([`${patch}\n`], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "changes.diff";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    announce("Downloaded unified diff patch.");
+  });
+
+  bindFilePane(leftPane, leftFileInput, "left");
+  bindFilePane(rightPane, rightFileInput, "right");
 
   window.addEventListener("pagehide", () => {
     worker?.terminate();
@@ -672,6 +922,8 @@ export function initDiffChecker(): void {
   });
 
   syncModeControls();
+  syncViewButtons();
+  syncFilenameChips();
   if (leftInput.value.length > 0 || rightInput.value.length > 0) {
     runDiff();
   }

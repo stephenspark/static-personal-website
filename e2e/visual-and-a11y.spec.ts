@@ -123,6 +123,51 @@ for (const route of ROUTES) {
     ).toBeGreaterThanOrEqual(72);
     await route.afterLoad?.(page);
     await waitForPageReady(page);
+    if (project === "mobile") {
+      const overflowPx = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(
+        overflowPx,
+        `Horizontal overflow detected on mobile ${route.path}`,
+      ).toBeLessThanOrEqual(0);
+
+      if (route.path.startsWith("/tools/")) {
+        const backLinkHeight = await page
+          .locator('main a[href="/tools"]')
+          .first()
+          .evaluate((node) => node.getBoundingClientRect().height);
+        expect(
+          backLinkHeight,
+          `"All tools" back link wrapped onto multiple lines on mobile ${route.path}`,
+        ).toBeLessThanOrEqual(28);
+      }
+
+      if (route.slug === "tools-diff-checker") {
+        await expect(page.locator('button[data-diff-view="unified"]')).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        await expect(page.locator("#diff-empty-state")).toContainText("click Load example");
+      }
+
+      if (route.slug === "journal-bouldering") {
+        const chartBleeds = await page.locator("[data-bar-chart]").evaluateAll((figures) =>
+          figures.map((fig) => {
+            const figRect = fig.getBoundingClientRect();
+            const svg = fig.querySelector<SVGSVGElement>("svg:not(.hidden)");
+            const svgRect = svg?.getBoundingClientRect();
+            if (!svgRect) return 0;
+            return Math.max(
+              0,
+              Math.round(figRect.left - svgRect.left),
+              Math.round(svgRect.right - figRect.right),
+            );
+          }),
+        );
+        expect(chartBleeds, "Mobile bar chart bled outside card").toEqual([0, 0, 0, 0]);
+      }
+    }
     if (route.slug === "home") {
       await expectFooterLinksUnderlined(page);
     }

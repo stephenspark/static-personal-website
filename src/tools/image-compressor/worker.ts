@@ -1,34 +1,51 @@
-import { formatShortLabel, type OutputImageFormat, validateImageDimensions } from "./engine";
+import {
+  computeTargetDimensions,
+  formatShortLabel,
+  type OutputImageFormat,
+  type ResizeMode,
+  validateImageDimensions,
+} from "./engine";
 
-export type ImageWorkerRequest =
-  | { readonly type: "load"; readonly id: number; readonly file: File }
-  | {
-      readonly type: "encode";
-      readonly id: number;
-      readonly width: number;
-      readonly height: number;
-      readonly format: OutputImageFormat;
-      readonly quality: number;
-    }
-  | { readonly type: "clear" };
+export interface ImageEncodeSettings {
+  readonly mode: ResizeMode;
+  readonly maxWidth: number;
+  readonly maxHeight: number;
+  readonly exactWidth: number;
+  readonly exactHeight: number;
+  readonly allowUpscale: boolean;
+  readonly format: OutputImageFormat;
+  readonly quality: number;
+}
+
+export interface ImageWorkerRequest {
+  readonly type: "process";
+  readonly id: number;
+  readonly itemId: string;
+  readonly file: File;
+  readonly settings: ImageEncodeSettings;
+  readonly wantPreview: boolean;
+}
 
 export type ImageWorkerResponse =
   | {
-      readonly type: "loaded";
+      readonly type: "processed";
       readonly id: number;
-      readonly width: number;
-      readonly height: number;
-      readonly previewBitmap: ImageBitmap;
-    }
-  | {
-      readonly type: "encoded";
-      readonly id: number;
-      readonly width: number;
-      readonly height: number;
+      readonly itemId: string;
+      readonly srcWidth: number;
+      readonly srcHeight: number;
+      readonly outWidth: number;
+      readonly outHeight: number;
+      readonly resized: boolean;
       readonly format: OutputImageFormat;
       readonly blob: Blob;
+      readonly previewBitmap?: ImageBitmap;
     }
-  | { readonly type: "error"; readonly id: number; readonly message: string };
+  | {
+      readonly type: "error";
+      readonly id: number;
+      readonly itemId: string;
+      readonly message: string;
+    };
 
 interface WorkerPostScope {
   postMessage(message: ImageWorkerResponse, transfer?: Transferable[]): void;
@@ -36,106 +53,102 @@ interface WorkerPostScope {
 
 const workerScope = self as unknown as WorkerPostScope;
 
-let currentBitmap: ImageBitmap | null = null;
-
-function disposeBitmap(): void {
-  if (currentBitmap) {
-    currentBitmap.close();
-    currentBitmap = null;
-  }
-}
-
-async function handleLoad(id: number, file: File): Promise<void> {
+async function handleProcess(req: ImageWorkerRequest): Promise<void> {
+  let bitmap: ImageBitmap | null = null;
   try {
-    const bitmap = await createImageBitmap(file);
+    bitmap = await createImageBitmap(req.file);
     const dimError = validateImageDimensions(bitmap.width, bitmap.height);
     if (dimError) {
-      bitmap.close();
-      const errResp: ImageWorkerResponse = { type: "error", id, message: dimError };
-      self.postMessage(errResp);
+      const errResp: ImageWorkerResponse = {
+        type: "error",
+        id: req.id,
+        itemId: req.itemId,
+        message: dimError,
+      };
+      workerScope.postMessage(errResp);
       return;
     }
 
-    disposeBitmap();
-    currentBitmap = bitmap;
+    const srcWidth = bitmap.width;
+    const srcHeight = bitmap.height;
+    const dims = computeTargetDimensions({
+      srcWidth,
+      srcHeight,
+      mode: req.settings.mode,
+      maxWidth: req.settings.maxWidth,
+      maxHeight: req.settings.maxHeight,
+      exactWidth: req.settings.exactWidth,
+      exactHeight: req.settings.exactHeight,
+      allowUpscale: req.settings.allowUpscale,
+    });
 
-    // Render a compact <= 960px preview bitmap off-thread so the main thread never holds full-res RGBA
-    const maxPreviewEdge = 960;
-    const scale = Math.min(1, maxPreviewEdge / Math.max(bitmap.width, bitmap.height, 1));
-    const previewW = Math.max(1, Math.round(bitmap.width * scale));
-    const previewH = Math.max(1, Math.round(bitmap.height * scale));
-    const previewCanvas = new OffscreenCanvas(previewW, previewH);
-    const previewCtx = previewCanvas.getContext("2d");
-    if (!previewCtx) throw new Error("OffscreenCanvas 2D context unavailable.");
-    previewCtx.imageSmoothingEnabled = true;
-    previewCtx.imageSmoothingQuality = "high";
-    previewCtx.drawImage(bitmap, 0, 0, previewW, previewH);
-    const previewBitmap = previewCanvas.transferToImageBitmap();
+    let previewBitmap: ImageBitmap | undefined;
+    if (req.wantPreview) {
+      const maxPreviewEdge = 960;
+      const scale = Math.min(1, maxPreviewEdge / Math.max(srcWidth, srcHeight, 1));
+      const previewW = Math.max(1, Math.round(srcWidth * scale));
+      const previewH = Math.max(1, Math.round(srcHeight * scale));
+      const previewCanvas = new OffscreenCanvas(previewW, previewH);
+      const previewCtx = previewCanvas.getContext("2d");
+      if (!previewCtx) throw new Error("OffscreenCanvas 2D context unavailable.");
+      previewCtx.imageSmoothingEnabled = true;
+      previewCtx.imageSmoothingQuality = "high";
+      previewCtx.drawImage(bitmap, 0, 0, previewW, previewH);
+      previewBitmap = previewCanvas.transferToImageBitmap();
+    }
 
-    const resp: ImageWorkerResponse = {
-      type: "loaded",
-      id,
-      width: bitmap.width,
-      height: bitmap.height,
-      previewBitmap,
-    };
-    workerScope.postMessage(resp, [previewBitmap]);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Could not decode image file.";
-    const errResp: ImageWorkerResponse = { type: "error", id, message: msg };
-    self.postMessage(errResp);
-  }
-}
-
-async function handleEncode(
-  id: number,
-  width: number,
-  height: number,
-  format: OutputImageFormat,
-  quality: number,
-): Promise<void> {
-  if (!currentBitmap) return;
-
-  try {
-    const canvas = new OffscreenCanvas(width, height);
+    const canvas = new OffscreenCanvas(dims.width, dims.height);
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("OffscreenCanvas 2D context unavailable.");
 
-    if (format === "image/jpeg") {
+    if (req.settings.format === "image/jpeg") {
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, width, height);
+      ctx.fillRect(0, 0, dims.width, dims.height);
     }
 
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(currentBitmap, 0, 0, width, height);
+    ctx.drawImage(bitmap, 0, 0, dims.width, dims.height);
 
     const blob = await canvas.convertToBlob({
-      type: format,
-      quality: format === "image/png" ? undefined : quality / 100,
+      type: req.settings.format,
+      quality: req.settings.format === "image/png" ? undefined : req.settings.quality / 100,
     });
 
-    const resp: ImageWorkerResponse = { type: "encoded", id, width, height, format, blob };
-    self.postMessage(resp);
+    const resp: ImageWorkerResponse = {
+      type: "processed",
+      id: req.id,
+      itemId: req.itemId,
+      srcWidth,
+      srcHeight,
+      outWidth: dims.width,
+      outHeight: dims.height,
+      resized: dims.resized,
+      format: req.settings.format,
+      blob,
+      previewBitmap,
+    };
+    workerScope.postMessage(resp, previewBitmap ? [previewBitmap] : undefined);
   } catch (err) {
     const msg =
       err instanceof Error
         ? err.message
-        : `Browser could not encode ${formatShortLabel(format)} for this image.`;
-    const errResp: ImageWorkerResponse = { type: "error", id, message: msg };
-    self.postMessage(errResp);
+        : `Browser could not encode ${formatShortLabel(req.settings.format)} for this image.`;
+    const errResp: ImageWorkerResponse = {
+      type: "error",
+      id: req.id,
+      itemId: req.itemId,
+      message: msg,
+    };
+    workerScope.postMessage(errResp);
+  } finally {
+    // Always release decoded RGBA memory immediately so 20-image batches stay bounded to 1 bitmap
+    bitmap?.close();
   }
 }
 
 self.addEventListener("message", (event: MessageEvent<ImageWorkerRequest>) => {
-  const data = event.data;
-  if (data.type === "clear") {
-    disposeBitmap();
-    return;
+  if (event.data.type === "process") {
+    void handleProcess(event.data);
   }
-  if (data.type === "load") {
-    void handleLoad(data.id, data.file);
-    return;
-  }
-  void handleEncode(data.id, data.width, data.height, data.format, data.quality);
 });

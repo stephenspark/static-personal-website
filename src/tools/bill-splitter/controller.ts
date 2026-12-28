@@ -372,15 +372,113 @@ export function initBillSplitter(): void {
       hintEl.textContent = `${assignedPeople[0]?.name ?? ""} · ${formatCents(item.priceCents)}`;
       hintEl.className = "font-mono text-xs text-base-content/65 tabular-nums";
     } else {
-      const perPerson = Math.round(item.priceCents / assignedPeople.length);
-      hintEl.textContent = `~${formatCents(perPerson)} each · ${assignedPeople.length} people`;
+      const weights = assignedPeople.map((p) => item.shares[p.id] ?? 1);
+      const firstWeight = weights[0] ?? 1;
+      const isEven = weights.every((w) => w === firstWeight);
+      if (isEven) {
+        const perPerson = Math.round(item.priceCents / assignedPeople.length);
+        hintEl.textContent = `~${formatCents(perPerson)} each · ${assignedPeople.length} people`;
+      } else {
+        const totalShares = weights.reduce((sum, w) => sum + w, 0);
+        hintEl.textContent = `${totalShares} shares · ${assignedPeople.length} people (uneven)`;
+      }
       hintEl.className = "font-mono text-xs text-base-content/65 tabular-nums";
     }
 
     if (allBtn) {
-      const allSelected = state.people.length > 0 && assignedPeople.length === state.people.length;
-      allBtn.setAttribute("aria-pressed", allSelected ? "true" : "false");
+      const allSelectedEven =
+        state.people.length > 0 && state.people.every((p) => (item.shares[p.id] ?? 0) === 1);
+      allBtn.setAttribute("aria-pressed", allSelectedEven ? "true" : "false");
     }
+  };
+
+  const buildItemChipGroupContent = (
+    chipGroup: HTMLElement,
+    item: BillState["items"][number],
+  ): void => {
+    const frag = document.createDocumentFragment();
+    if (state.people.length === 0) {
+      const noPeopleHint = document.createElement("span");
+      noPeopleHint.className = "text-xs text-base-content/65";
+      noPeopleHint.textContent = "Add people above to assign this item";
+      frag.append(noPeopleHint);
+      chipGroup.replaceChildren(frag);
+      return;
+    }
+
+    const itemLabel = item.name || "item";
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.dataset.itemAll = item.id;
+    const allSelectedEven = state.people.every((p) => (item.shares[p.id] ?? 0) === 1);
+    allBtn.setAttribute("aria-pressed", allSelectedEven ? "true" : "false");
+    allBtn.setAttribute("aria-label", `All — split ${itemLabel} evenly`);
+    allBtn.className = "bill-chip-btn font-mono";
+    allBtn.textContent = "All";
+    frag.append(allBtn);
+
+    for (const person of state.people) {
+      const weight = item.shares[person.id] ?? 0;
+      const assigned = weight > 0;
+
+      const pill = document.createElement("div");
+      pill.className = "bill-share-pill";
+      pill.dataset.assigned = assigned ? "true" : "false";
+
+      const personBtn = document.createElement("button");
+      personBtn.type = "button";
+      personBtn.dataset.personId = person.id;
+      personBtn.setAttribute("aria-pressed", assigned ? "true" : "false");
+      personBtn.setAttribute("aria-label", `${person.name} — ${itemLabel}`);
+      personBtn.className = "bill-chip-btn";
+      personBtn.textContent = person.name;
+      pill.append(personBtn);
+
+      if (assigned) {
+        if (weight > 1) {
+          const decBtn = document.createElement("button");
+          decBtn.type = "button";
+          decBtn.dataset.sharePerson = person.id;
+          decBtn.dataset.shareDelta = "-1";
+          decBtn.className = "bill-share-step";
+          decBtn.setAttribute(
+            "aria-label",
+            `Decrease shares for ${person.name} on ${itemLabel} (currently ${weight})`,
+          );
+          const minus = document.createElement("span");
+          minus.setAttribute("aria-hidden", "true");
+          minus.textContent = "−";
+          decBtn.append(minus);
+          pill.append(decBtn);
+
+          const countEl = document.createElement("span");
+          countEl.className = "bill-share-count";
+          countEl.title = `${weight} shares`;
+          countEl.textContent = `${weight}×`;
+          pill.append(countEl);
+        }
+
+        const incBtn = document.createElement("button");
+        incBtn.type = "button";
+        incBtn.dataset.sharePerson = person.id;
+        incBtn.dataset.shareDelta = "1";
+        incBtn.disabled = weight >= 99;
+        incBtn.className = "bill-share-step";
+        incBtn.setAttribute(
+          "aria-label",
+          `Increase shares for ${person.name} on ${itemLabel} (currently ${weight})`,
+        );
+        const plus = document.createElement("span");
+        plus.setAttribute("aria-hidden", "true");
+        plus.textContent = "+";
+        incBtn.append(plus);
+        pill.append(incBtn);
+      }
+
+      frag.append(pill);
+    }
+
+    chipGroup.replaceChildren(frag);
   };
 
   const renderItems = (): void => {
@@ -395,7 +493,7 @@ export function initBillSplitter(): void {
       li.className = "rounded-xl border border-base-content/10 bg-base-100/70 p-3.5 sm:p-4";
 
       const topRow = document.createElement("div");
-      topRow.className = "flex flex-wrap items-center gap-2 sm:flex-nowrap";
+      topRow.className = "flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap";
 
       const nameField = document.createElement("input");
       nameField.type = "text";
@@ -450,38 +548,11 @@ export function initBillSplitter(): void {
       assignRow.className = "mt-2.5 flex flex-wrap items-center justify-between gap-2";
 
       const chipGroup = document.createElement("div");
+      chipGroup.dataset.itemChips = item.id;
       chipGroup.setAttribute("role", "group");
       chipGroup.setAttribute("aria-label", `Assign ${item.name || "item"} to people`);
       chipGroup.className = "flex flex-wrap items-center gap-1.5";
-
-      if (state.people.length === 0) {
-        const noPeopleHint = document.createElement("span");
-        noPeopleHint.className = "text-xs text-base-content/65";
-        noPeopleHint.textContent = "Add people above to assign this item";
-        chipGroup.append(noPeopleHint);
-      } else {
-        const allBtn = document.createElement("button");
-        allBtn.type = "button";
-        allBtn.dataset.itemAll = item.id;
-        const allSelected = state.people.every((p) => (item.shares[p.id] ?? 0) > 0);
-        allBtn.setAttribute("aria-pressed", allSelected ? "true" : "false");
-        allBtn.setAttribute("aria-label", `All — split ${item.name || "item"} evenly`);
-        allBtn.className = "bill-chip-btn font-mono";
-        allBtn.textContent = "All";
-        chipGroup.append(allBtn);
-
-        for (const person of state.people) {
-          const assigned = (item.shares[person.id] ?? 0) > 0;
-          const personBtn = document.createElement("button");
-          personBtn.type = "button";
-          personBtn.dataset.personId = person.id;
-          personBtn.setAttribute("aria-pressed", assigned ? "true" : "false");
-          personBtn.setAttribute("aria-label", `${person.name} — ${item.name || "item"}`);
-          personBtn.className = "bill-chip-btn";
-          personBtn.textContent = person.name;
-          chipGroup.append(personBtn);
-        }
-      }
+      buildItemChipGroupContent(chipGroup, item);
 
       const hintEl = document.createElement("span");
       hintEl.dataset.itemHint = item.id;
@@ -497,11 +568,9 @@ export function initBillSplitter(): void {
 
   const syncItemPersonChips = (rowEl: HTMLElement, itemId: string): void => {
     const item = state.items.find((entry) => entry.id === itemId);
-    if (!item) return;
-    for (const btn of rowEl.querySelectorAll<HTMLButtonElement>("button[data-person-id]")) {
-      const pid = btn.dataset.personId ?? "";
-      btn.setAttribute("aria-pressed", (item.shares[pid] ?? 0) > 0 ? "true" : "false");
-    }
+    const chipGroup = rowEl.querySelector<HTMLElement>(`[data-item-chips="${itemId}"]`);
+    if (!item || !chipGroup) return;
+    buildItemChipGroupContent(chipGroup, item);
   };
 
   const renderCalculation = (): void => {
@@ -822,8 +891,8 @@ export function initBillSplitter(): void {
 
     const allBtn = target?.closest<HTMLButtonElement>("button[data-item-all]");
     if (allBtn) {
-      const currentlyAll = state.people.every((p) => (item.shares[p.id] ?? 0) > 0);
-      if (currentlyAll) {
+      const currentlyAllEven = state.people.every((p) => (item.shares[p.id] ?? 0) === 1);
+      if (currentlyAllEven) {
         item.shares = {};
       } else {
         const nextShares: Record<string, number> = {};
@@ -834,6 +903,35 @@ export function initBillSplitter(): void {
       syncItemPersonChips(row, itemId);
       updateItemRowHint(itemId);
       renderCalculation();
+      row.querySelector<HTMLButtonElement>(`button[data-item-all="${itemId}"]`)?.focus();
+      return;
+    }
+
+    const shareStepBtn = target?.closest<HTMLButtonElement>("button[data-share-delta]");
+    if (shareStepBtn) {
+      const pid = shareStepBtn.dataset.sharePerson;
+      const delta = Number(shareStepBtn.dataset.shareDelta ?? "0");
+      if (pid && (delta === 1 || delta === -1)) {
+        const current = item.shares[pid] ?? 0;
+        const next = Math.min(99, Math.max(0, current + delta));
+        if (next <= 0) delete item.shares[pid];
+        else item.shares[pid] = next;
+        persist();
+        syncItemPersonChips(row, itemId);
+        updateItemRowHint(itemId);
+        renderCalculation();
+        const person = state.people.find((p) => p.id === pid);
+        if (person) {
+          announce(
+            `${person.name} set to ${next} ${next === 1 ? "share" : "shares"} on ${item.name || "item"}.`,
+          );
+        }
+        const focusTarget =
+          row.querySelector<HTMLButtonElement>(
+            `button[data-share-person="${pid}"][data-share-delta="${delta}"]`,
+          ) ?? row.querySelector<HTMLButtonElement>(`button[data-person-id="${pid}"]`);
+        focusTarget?.focus();
+      }
       return;
     }
 
@@ -846,6 +944,7 @@ export function initBillSplitter(): void {
       syncItemPersonChips(row, itemId);
       updateItemRowHint(itemId);
       renderCalculation();
+      row.querySelector<HTMLButtonElement>(`button[data-person-id="${pid}"]`)?.focus();
     }
   });
 

@@ -11,6 +11,7 @@ export default defineConfig({
       exclude: [
         "src/lib/theme-init.ts",
         "src/lib/glass-fixture.ts",
+        "src/lib/chart-tooltips.ts",
         "src/tools/**/controller.ts",
         "src/tools/**/worker.ts",
         "src/tools/shared/**",

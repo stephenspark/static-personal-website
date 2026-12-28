@@ -10,7 +10,7 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 | :------------------- | :---------------------------------------------------------------------- |
 | Framework            | Astro 7 + MDX + Sitemap + `@astrojs/vercel` (`staticHeaders`)           |
 | Styling              | Tailwind CSS v4 + `@tailwindcss/typography`                             |
-| Data Viz             | Observable Plot + `us-atlas` / `topojson-client`                        |
+| Data Viz             | Build-time static SVG + `d3-geo` / `us-atlas` / `topojson-client`       |
 | Analytics            | Vercel Analytics + Speed Insights                                       |
 | Testing & Audits     | Vitest + Playwright + `@axe-core/playwright` + Argos + Lighthouse CI    |
 | Formal Verification  | Lean 4 (bill splitter rounding & conservation proofs)                   |
@@ -46,12 +46,13 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 
 ```
 .github/               # CI (audit, lint, coverage, cross-browser E2E, Lighthouse), scheduled audit, Dependabot, bundle size, Argos, Lean 4, CodeQL, Glass rebuild
+docs/                  # Deep-dive architecture, styling, testing, and CI reference docs
 e2e/                   # Local static server, Playwright/Axe/Argos specs, and deterministic fixtures
 patches/               # pnpm patches for third-party packages
 proofs/                # Lean 4 formal verification proofs for bill splitter math
 public/                # Static assets served verbatim (favicon)
 src/
-├── components/        # Shared Astro UI, gallery, lightbox, and Observable Plot components
+├── components/        # Shared Astro UI, gallery, lightbox, and static SVG chart/map components
 ├── content/           # Astro Content Collections (Markdown/MDX journal entries)
 ├── data/              # Static datasets powering journal visualizations
 ├── fixtures/          # Deterministic local photo fixtures for E2E & Lighthouse builds
