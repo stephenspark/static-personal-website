@@ -28,6 +28,10 @@ pnpm lighthouse:only             # Run Lighthouse CI against an existing `.verce
 
 - **Runtime & Package Manager**: Node `^26.15.1` and pnpm `12.31.0` (`packageManager` + `devEngines` in `package.json`). `pnpm-workspace.yaml` enables `shellEmulator: true`, security `overrides`, and minimal `patchedDependencies` for `@vercel/analytics@2.0.1` and `@vercel/speed-insights@2.1.1`.
 - **Static Quality Tooling**: `tsrs` (Rust TS 7.1 checker with `@astrojs/ts-content-mapper`), `oxlint` (`.oxlintrc.json`, `typeAware: true` via `tsrs` with `TSRS_LINT_RUN_EXTERNAL_CODE=1`), `knip` (`knip.json`), and `oxfmt` (`.oxfmtrc.json`, Astro + Tailwind class sorting).
+- **Agent TypeScript LSP (`.agents/plugins/ts-lsp/`)**: Workspace plugin wrapping `tsrs --lsp -stdio` as a zero-dependency MCP server (`definition`, `references`, `hover`, `document_symbols`, `workspace_symbols`, `diagnostics`, `rename_preview`).
+  - **Use `ts-lsp`** for semantic TS/JS queries (`.ts`/`.js`/`.mjs`): jumping to definitions/types, finding exact references without comment/string/same-name noise, inspecting inferred types (`hover`), outlining files, per-file type diagnostics, and read-only rename previews. Pass `symbol` alongside 1-based `line` for reliable column resolution.
+  - **Use `rg`** for `.astro` templates/frontmatter, `.mdx`, `.css`, configs, `proofs/*.lean`, literal strings, Tailwind classes, DOM IDs/`data-*`/ARIA attributes, and regex sweeps (`tsrs --lsp` does not run `@astrojs/ts-content-mapper`).
+  - **Cross-boundary exports (`.ts` ↔ `.astro`)**: Pair `ts-lsp` `references`/`rename_preview` with `rg` over `src/**/*.astro`, and run `pnpm check` to validate both together.
 
 ## Architecture & Reference Docs
 

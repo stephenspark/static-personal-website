@@ -45,6 +45,7 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 ## Project Structure
 
 ```
+.agents/               # Workspace agent plugins (zero-dependency TypeScript 7.1 `tsrs` LSP MCP server & rules)
 .github/               # CI (audit, lint, coverage, cross-browser E2E, Lighthouse), scheduled audit, Dependabot, bundle size, Argos, Lean 4, CodeQL, Glass rebuild
 docs/                  # Deep-dive architecture, styling, testing, and CI reference docs
 e2e/                   # Local static server, Playwright/Axe/Argos specs, and deterministic fixtures

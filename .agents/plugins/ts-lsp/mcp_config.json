@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ts-lsp": {
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/server.mjs"]
+    }
+  }
+}
