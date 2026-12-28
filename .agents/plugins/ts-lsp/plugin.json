@@ -1,0 +1,6 @@
+{
+  "name": "ts-lsp",
+  "displayName": "TypeScript LSP (tsrs)",
+  "description": "Zero-dependency MCP bridge over the repository's TypeScript 7.1 (tsrs) language server for semantic definitions, references, hover types, symbols, diagnostics, and rename previews.",
+  "version": "1.0.0"
+}
