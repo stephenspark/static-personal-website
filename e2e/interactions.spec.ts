@@ -507,6 +507,7 @@ test.describe("sticky scroll container focus visibility", () => {
     await footerLink.focus();
 
     let checkedInMain = 0;
+    let reachedHeader = false;
     for (let step = 0; step < 120; step += 1) {
       await page.keyboard.press("Shift+Tab");
 
@@ -515,19 +516,28 @@ test.describe("sticky scroll container focus visibility", () => {
         const header = document.querySelector<HTMLElement>("body > header");
         const main = document.querySelector<HTMLElement>("main");
         if (!active || !header || !main || header.contains(active)) {
-          return { done: true, inMain: false, label: "" };
+          return {
+            done: true,
+            reachedHeader: Boolean(header && active && header.contains(active)),
+            inMain: false,
+            label: "",
+          };
         }
         if (!main.contains(active)) {
-          return { done: false, inMain: false, label: "" };
+          return { done: false, reachedHeader: false, inMain: false, label: "" };
         }
         return {
           done: false,
+          reachedHeader: false,
           inMain: true,
           label: `${active.tagName.toLowerCase()} "${(active.textContent ?? "").trim().slice(0, 40)}"`,
         };
       });
 
-      if (state.done) break;
+      if (state.done) {
+        reachedHeader = state.reachedHeader;
+        break;
+      }
       if (!state.inMain) continue;
 
       checkedInMain += 1;
@@ -549,5 +559,6 @@ test.describe("sticky scroll container focus visibility", () => {
     }
 
     expect(checkedInMain).toBeGreaterThan(0);
+    expect(reachedHeader, "Expected Shift+Tab loop to reach <header>").toBe(true);
   });
 });
