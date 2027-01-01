@@ -1,5 +1,4 @@
 import { defineConfig, fontProviders } from "astro/config";
-import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import vercel from "@astrojs/vercel";
 import { napiImageService } from "@astrojs/image-napi";
@@ -16,7 +15,7 @@ export default defineConfig({
     prefetchAll: true,
   },
   markdown: {
-    syntaxHighlight: "prism",
+    syntaxHighlight: false,
   },
   security: {
     csp: {
@@ -44,7 +43,7 @@ export default defineConfig({
       },
     },
   },
-  integrations: [mdx(), sitemap()],
+  integrations: [sitemap()],
   fonts: [
     {
       provider: fontProviders.google(),

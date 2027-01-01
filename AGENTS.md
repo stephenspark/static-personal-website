@@ -11,7 +11,7 @@ pnpm run audit                   # Check for high/critical dependency advisories
 pnpm knip                        # Check for unused files, exports, and dependencies (`knip.json`)
 pnpm lint                        # Run Oxlint with type-aware rules via `tsrs` (`--deny-warnings`)
 pnpm lint:fix                    # Auto-fix Oxlint diagnostics
-pnpm format                      # Format files with Oxfmt (`.astro`, MDX, CSS, TS, Tailwind class sorting)
+pnpm format                      # Format files with Oxfmt (`.astro`, CSS, TS, Tailwind class sorting)
 pnpm format:check                # Verify formatting without modifying files
 pnpm build                       # Run `astro sync`, `tsrs` TS 7.1 type-check, and `astro build` → .vercel/output/
 pnpm preview                     # Preview production build locally
@@ -30,7 +30,7 @@ pnpm lighthouse:only             # Run Lighthouse CI against an existing `.verce
 - **Static Quality Tooling**: `tsrs` (Rust TS 7.1 checker with `@astrojs/ts-content-mapper`), `oxlint` (`.oxlintrc.json`, `typeAware: true` via `tsrs` with `TSRS_LINT_RUN_EXTERNAL_CODE=1`), `knip` (`knip.json`), and `oxfmt` (`.oxfmtrc.json`, Astro + Tailwind class sorting).
 - **Agent TypeScript LSP (`.agents/plugins/ts-lsp/`)**: Workspace plugin wrapping `tsrs --lsp -stdio` as a zero-dependency MCP server (`definition`, `references`, `hover`, `document_symbols`, `workspace_symbols`, `diagnostics`, `rename_preview`).
   - **Use `ts-lsp`** for semantic TS/JS queries (`.ts`/`.js`/`.mjs`): jumping to definitions/types, finding exact references without comment/string/same-name noise, inspecting inferred types (`hover`), outlining files, per-file type diagnostics, and read-only rename previews. Pass `symbol` alongside 1-based `line` for reliable column resolution.
-  - **Use `rg`** for `.astro` templates/frontmatter, `.mdx`, `.css`, configs, `proofs/*.lean`, literal strings, Tailwind classes, DOM IDs/`data-*`/ARIA attributes, and regex sweeps (`tsrs --lsp` does not run `@astrojs/ts-content-mapper`).
+  - **Use `rg`** for `.astro` templates/frontmatter, `.css`, configs, `proofs/*.lean`, literal strings, Tailwind classes, DOM IDs/`data-*`/ARIA attributes, and regex sweeps (`tsrs --lsp` does not run `@astrojs/ts-content-mapper`).
   - **Cross-boundary exports (`.ts` ↔ `.astro`)**: Pair `ts-lsp` `references`/`rename_preview` with `rg` over `src/**/*.astro`, and run `pnpm check` to validate both together.
 
 ## Architecture & Reference Docs
@@ -39,7 +39,6 @@ Fully static Astro 7 + Tailwind CSS v4 (CSS-first, no `tailwind.config.mjs`) sit
 
 - **`/`**: Home page with live Seattle clock + Open-Meteo weather (`LocationStatus.astro`).
 - **`/photos`**: Build-time Glass photography masonry gallery + native `<dialog>` lightbox (`src/lib/glass.ts`).
-- **`/journal` & `/journal/[slug]`**: MDX Content Collections with build-time static SVG charts & U.S. Albers map (`src/lib/charts.ts`, `src/lib/chart-tooltips.ts`, zero client plotting libraries).
 - **`/tools` & `/tools/*`**: Feature-sliced client-side utilities (`bill-splitter`, `image-compressor`, `jwt-decoder`, `diff-checker`, `url-decoder`) registered in `src/tools/registry.ts`; persistent drafts must use `createToolStore()` in `src/tools/storage.ts`, while security-sensitive tools (`jwt-decoder`, `diff-checker`, `url-decoder`) and `image-compressor` stay strictly in-memory.
 
 Load the relevant reference doc before making non-trivial edits in its domain:

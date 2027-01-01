@@ -10,13 +10,11 @@ import "../styles/global.css";
 interface Props {
   title?: string;
   description?: string;
-  ogType?: "website" | "article";
 }
 
 const {
   title = "Stephen Park",
   description = "Senior Software Engineer based in Seattle, WA. Personal website and photography portfolio.",
-  ogType = "website",
 } = Astro.props;
 
 const pageTitle = title === "Stephen Park" ? title : `${title} | Stephen Park`;
@@ -24,8 +22,6 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? Astro.url);
 const pathname = Astro.url.pathname;
 const isHome = pathname === "/";
 const isPhotos = pathname === "/photos" || pathname === "/photos/";
-const isJournalIndex = pathname === "/journal" || pathname === "/journal/";
-const isJournalSection = isJournalIndex || pathname.startsWith("/journal/");
 const isToolsIndex = pathname === "/tools" || pathname === "/tools/";
 const isToolsSection = isToolsIndex || pathname.startsWith("/tools/");
 
@@ -50,7 +46,7 @@ Astro.csp?.insertScriptHash(THEME_INIT_SCRIPT_HASH);
     <!-- Open Graph -->
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:type" content={ogType} />
+    <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalURL} />
     <!-- Restore theme & contrast before render to prevent flash -->
     <script is:inline set:html={THEME_INIT_SCRIPT} />
@@ -82,18 +78,6 @@ Astro.csp?.insertScriptHash(THEME_INIT_SCRIPT_HASH);
             ]}
           >
             Photos
-          </a>
-          <a
-            href="/journal"
-            aria-current={isJournalIndex ? "page" : undefined}
-            class:list={[
-              "rounded-lg px-3 py-1.5 text-sm transition-colors",
-              isJournalSection
-                ? "bg-base-content/8 font-medium text-base-content"
-                : "text-base-content/70 hover:bg-base-content/5 hover:text-base-content",
-            ]}
-          >
-            Journal
           </a>
           <a
             href="/tools"

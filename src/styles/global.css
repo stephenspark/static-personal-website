@@ -18,7 +18,6 @@
 /* Neutral obsidian dark (amber accent) & warm alabaster paper light */
 :root {
   --site-header-offset: calc(3.5rem + 1px + 1rem);
-  --table-header-offset: 2.5rem;
   color-scheme: light dark;
   background-color: var(--color-base-100);
   color: var(--color-base-content);
@@ -209,7 +208,7 @@ html {
   }
 
   /* Keep :root and sticky header live & immediately clickable during navigation;
-     only explicitly named elements (e.g., journal/tool titles) morph across pages. */
+     only explicitly named elements (e.g., tool titles) morph across pages. */
   :root {
     view-transition-name: none;
   }

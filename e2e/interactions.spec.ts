@@ -92,79 +92,6 @@ test.describe("interactive behaviors", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("journal map directory renders lazily on expand and supports stepping and filtering", async ({
-    page,
-  }) => {
-    await page.goto("/journal/indoor-bouldering-by-the-numbers");
-    await waitForPageReady(page);
-
-    // Interactive pointer tooltips work on static LineChart and BarChart SVGs
-    const lineSvg = page.locator("[data-line-chart] svg:visible").first();
-    await lineSvg.scrollIntoViewIfNeeded();
-    const lineBox = await lineSvg.boundingBox();
-    expect(lineBox).not.toBeNull();
-    if (lineBox) {
-      await page.mouse.move(lineBox.x + lineBox.width * 0.5, lineBox.y + lineBox.height * 0.5);
-      await expect(lineSvg.locator("[data-tip-layer] text")).toBeVisible();
-      await page.mouse.move(0, 0);
-      await expect(lineSvg.locator("[data-tip-layer] text")).toHaveCount(0);
-    }
-
-    const barSvg = page.locator("[data-bar-chart] svg:visible").first();
-    await barSvg.scrollIntoViewIfNeeded();
-    const barBox = await barSvg.boundingBox();
-    expect(barBox).not.toBeNull();
-    if (barBox) {
-      await page.mouse.move(barBox.x + barBox.width * 0.5, barBox.y + barBox.height * 0.5);
-      await expect(barSvg.locator("[data-tip-layer] text")).toBeVisible();
-      await page.mouse.move(0, 0);
-      await expect(barSvg.locator("[data-tip-layer] text")).toHaveCount(0);
-    }
-
-    const mapFigure = page.locator("[data-us-dot-map]");
-    await mapFigure.scrollIntoViewIfNeeded();
-
-    const tbodyRows = mapFigure.locator("[data-map-tbody] tr");
-    // Regression guard: directory rows are not pre-rendered into static HTML
-    await expect(tbodyRows).toHaveCount(0);
-
-    // Prev/next stepping works before opening the directory
-    await mapFigure.locator("[data-map-next]").click();
-    await expect(mapFigure.locator("[data-map-readout]")).toContainText("(1 / 526)");
-    await expect(mapFigure.locator("[data-map-clear]")).toBeVisible();
-
-    // Expanding <details> lazily renders all 526 rows and preserves active selection
-    const directory = mapFigure.locator("[data-map-directory]");
-    await directory.locator("summary").click();
-    await expect(directory).toHaveAttribute("open", "");
-    await expect(tbodyRows).toHaveCount(526);
-    await expect(mapFigure.locator('button[data-map-select="0"]')).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-
-    // Search filters rows live (debounced 120ms)
-    await mapFigure.locator("[data-map-search]").fill("Seattle");
-    await expect(mapFigure.locator("[data-map-filter-count]")).not.toHaveText("Showing 526 of 526");
-    await expect(mapFigure.locator("[data-map-filter-count]")).toContainText(/Showing \d+ of 526/);
-    const visibleRows = mapFigure.locator("[data-map-tbody] tr:not([hidden])");
-    const visibleCount = await visibleRows.count();
-    expect(visibleCount).toBeGreaterThan(0);
-    expect(visibleCount).toBeLessThan(30);
-
-    await captureVisual(page, "journal-map-directory-open", {
-      element: mapFigure,
-      fullPage: false,
-    });
-
-    // Clear resets selection
-    await mapFigure.locator("[data-map-clear]").click();
-    await expect(mapFigure.locator("[data-map-clear]")).toBeHidden();
-    await expect(mapFigure.locator("[data-map-readout]")).toContainText(
-      "Step through 526 mapped locations",
-    );
-  });
-
   test("bill splitter adds people and items, calculates exact split, persists, and shares via hash", async ({
     page,
   }) => {
@@ -527,9 +454,6 @@ test.describe("interactive behaviors", () => {
     await expect(page).toHaveURL(/\/photos\/?$/);
 
     // Click immediately without waiting for the view-transition animation to settle
-    await nav.getByRole("link", { name: "Journal" }).click();
-    await expect(page).toHaveURL(/\/journal\/?$/);
-
     await nav.getByRole("link", { name: "Tools" }).click();
     await expect(page).toHaveURL(/\/tools\/?$/);
 
@@ -567,21 +491,24 @@ test.describe("sticky scroll container focus visibility", () => {
   test("reverse keyboard navigation keeps focused controls below the sticky site header", async ({
     page,
   }) => {
-    await page.goto("/journal/indoor-bouldering-by-the-numbers");
+    await page.goto("/tools/bill-splitter");
     await waitForPageReady(page);
+    await page.locator("#load-sample-btn").click();
+    await expect(page.locator("#people-count")).not.toHaveText("0");
 
     const htmlScrollPaddingTop = await page.evaluate(() =>
       Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
     );
     expect(htmlScrollPaddingTop).toBeGreaterThanOrEqual(72);
 
-    // Start from the footer at the bottom of the long article and Shift+Tab upward
+    // Start from the footer at the bottom of the page and Shift+Tab upward
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const footerLink = page.locator("footer a").last();
     await footerLink.focus();
 
     let checkedInMain = 0;
-    for (let step = 0; step < 60; step += 1) {
+    let reachedHeader = false;
+    for (let step = 0; step < 120; step += 1) {
       await page.keyboard.press("Shift+Tab");
 
       const state = await page.evaluate(() => {
@@ -589,19 +516,28 @@ test.describe("sticky scroll container focus visibility", () => {
         const header = document.querySelector<HTMLElement>("body > header");
         const main = document.querySelector<HTMLElement>("main");
         if (!active || !header || !main || header.contains(active)) {
-          return { done: true, inMain: false, label: "" };
+          return {
+            done: true,
+            reachedHeader: Boolean(header && active && header.contains(active)),
+            inMain: false,
+            label: "",
+          };
         }
         if (!main.contains(active)) {
-          return { done: false, inMain: false, label: "" };
+          return { done: false, reachedHeader: false, inMain: false, label: "" };
         }
         return {
           done: false,
+          reachedHeader: false,
           inMain: true,
           label: `${active.tagName.toLowerCase()} "${(active.textContent ?? "").trim().slice(0, 40)}"`,
         };
       });
 
-      if (state.done) break;
+      if (state.done) {
+        reachedHeader = state.reachedHeader;
+        break;
+      }
       if (!state.inMain) continue;
 
       checkedInMain += 1;
@@ -623,69 +559,6 @@ test.describe("sticky scroll container focus visibility", () => {
     }
 
     expect(checkedInMain).toBeGreaterThan(0);
-  });
-
-  test("reverse keyboard navigation inside UsDotMap keeps focused row buttons below sticky thead", async ({
-    page,
-  }) => {
-    await page.goto("/journal/indoor-bouldering-by-the-numbers");
-    await waitForPageReady(page);
-
-    const mapFigure = page.locator("[data-us-dot-map]");
-    await mapFigure.scrollIntoViewIfNeeded();
-
-    const directory = mapFigure.locator("[data-map-directory]");
-    await directory.locator("summary").click();
-    await expect(directory).toHaveAttribute("open", "");
-    await expect(mapFigure.locator("[data-map-tbody] tr")).toHaveCount(526);
-
-    const scrollRegion = mapFigure.locator('div[role="region"]');
-    const regionScrollPaddingTop = await scrollRegion.evaluate((el) =>
-      Number.parseFloat(getComputedStyle(el).scrollPaddingTop),
-    );
-    expect(regionScrollPaddingTop).toBeGreaterThanOrEqual(40);
-
-    // Focus a row well below the initial fold and Shift+Tab upward through sticky <thead>
-    const startButton = mapFigure.locator('button[data-map-select="25"]');
-    await startButton.scrollIntoViewIfNeeded();
-    await startButton.focus();
-
-    let checkedRows = 0;
-    for (let step = 0; step < 20; step += 1) {
-      await page.keyboard.press("Shift+Tab");
-
-      const state = await page.evaluate(() => {
-        const active = document.activeElement as HTMLElement | null;
-        const thead = document.querySelector<HTMLElement>("[data-us-dot-map] thead");
-        if (!active || !thead || !active.matches("button[data-map-select]")) {
-          return { isRowButton: false, label: "" };
-        }
-        return {
-          isRowButton: true,
-          label: `${active.dataset.mapSelect ?? ""} "${(active.textContent ?? "").trim()}"`,
-        };
-      });
-
-      if (!state.isRowButton) break;
-
-      checkedRows += 1;
-      await expect
-        .poll(
-          () =>
-            page.evaluate(() => {
-              const active = document.activeElement as HTMLElement | null;
-              const thead = document.querySelector<HTMLElement>("[data-us-dot-map] thead");
-              if (!active || !thead) return Number.NEGATIVE_INFINITY;
-              return active.getBoundingClientRect().top - thead.getBoundingClientRect().bottom;
-            }),
-          {
-            message: `Reverse-tabbed UsDotMap row button ${state.label} was obscured by sticky thead`,
-            timeout: 2_000,
-          },
-        )
-        .toBeGreaterThanOrEqual(0);
-    }
-
-    expect(checkedRows).toBeGreaterThanOrEqual(15);
+    expect(reachedHeader, "Expected Shift+Tab loop to reach <header>").toBe(true);
   });
 });

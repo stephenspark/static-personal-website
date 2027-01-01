@@ -33,16 +33,6 @@ const ROUTES: readonly RouteCheck[] = [
     },
   },
   {
-    slug: "journal",
-    path: "/journal",
-    mobile: true,
-  },
-  {
-    slug: "journal-bouldering",
-    path: "/journal/indoor-bouldering-by-the-numbers",
-    mobile: true,
-  },
-  {
     slug: "tools",
     path: "/tools",
     mobile: true,
@@ -149,23 +139,6 @@ for (const route of ROUTES) {
           "true",
         );
         await expect(page.locator("#diff-empty-state")).toContainText("click Load example");
-      }
-
-      if (route.slug === "journal-bouldering") {
-        const chartBleeds = await page.locator("[data-bar-chart]").evaluateAll((figures) =>
-          figures.map((fig) => {
-            const figRect = fig.getBoundingClientRect();
-            const svg = fig.querySelector<SVGSVGElement>("svg:not(.hidden)");
-            const svgRect = svg?.getBoundingClientRect();
-            if (!svgRect) return 0;
-            return Math.max(
-              0,
-              Math.round(figRect.left - svgRect.left),
-              Math.round(svgRect.right - figRect.right),
-            );
-          }),
-        );
-        expect(chartBleeds, "Mobile bar chart bled outside card").toEqual([0, 0, 0, 0]);
       }
     }
     if (route.slug === "home") {

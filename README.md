@@ -8,9 +8,8 @@ Built with [Astro](https://astro.build) and [Tailwind CSS v4](https://tailwindcs
 
 | Layer                | Technology                                                              |
 | :------------------- | :---------------------------------------------------------------------- |
-| Framework            | Astro 7 + MDX + Sitemap + `@astrojs/vercel` (`staticHeaders`)           |
-| Styling              | Tailwind CSS v4 + `@tailwindcss/typography`                             |
-| Data Viz             | Build-time static SVG + `d3-geo` / `us-atlas` / `topojson-client`       |
+| Framework            | Astro 7 + Sitemap + `@astrojs/vercel` (`staticHeaders`)                 |
+| Styling              | Tailwind CSS v4                                                         |
 | Analytics            | Vercel Analytics + Speed Insights                                       |
 | Testing & Audits     | Vitest + Playwright + `@axe-core/playwright` + Argos + Lighthouse CI    |
 | Formal Verification  | Lean 4 (bill splitter rounding & conservation proofs)                   |
@@ -53,14 +52,12 @@ patches/               # pnpm patches for third-party packages
 proofs/                # Lean 4 formal verification proofs for bill splitter math
 public/                # Static assets served verbatim (favicon)
 src/
-├── components/        # Shared Astro UI, gallery, lightbox, and static SVG chart/map components
-├── content/           # Astro Content Collections (Markdown/MDX journal entries)
-├── data/              # Static datasets powering journal visualizations
+├── components/        # Shared Astro UI, gallery, and lightbox components
 ├── fixtures/          # Deterministic local photo fixtures for E2E & Lighthouse builds
 ├── layouts/           # Root HTML layout (nav, theme/contrast toggles, metadata, analytics)
-├── lib/               # Build-time loaders and site-wide helpers (Glass, journal, weather, theme)
-├── pages/             # File-based routes (/, /photos, /journal, /tools, /404, /robots.txt)
-├── styles/            # Tailwind v4 OKLCH themes and route-scoped journal typography
+├── lib/               # Build-time loaders and site-wide helpers (Glass, JSON, weather, theme)
+├── pages/             # File-based routes (/, /photos, /tools, /404, /robots.txt)
+├── styles/            # Tailwind v4 OKLCH themes and global styles
 └── tools/             # Client-side utilities (bill splitter, image compressor, JWT, diff, URL/Base64) & storage
 tests/                 # Vitest unit tests and end-to-end build/CSP verification
 ```
