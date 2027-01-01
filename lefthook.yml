@@ -2,7 +2,7 @@ pre-commit:
   parallel: true
   jobs:
     - name: format
-      glob: "*.{astro,cjs,css,html,js,json,jsonc,md,mdx,mjs,ts,tsx,yaml,yml}"
+      glob: "*.{astro,cjs,css,html,js,json,jsonc,md,mjs,ts,tsx,yaml,yml}"
       run: pnpm exec oxfmt --no-error-on-unmatched-pattern --check {staged_files}
     - name: lint
       glob: "*.{astro,cjs,js,mjs,ts,tsx}"

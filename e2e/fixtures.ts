@@ -108,19 +108,6 @@ export async function setThemeAndContrast(
 export async function waitForPageReady(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 
-  // Ensure static/enhanced SVGs inside charts & maps are present and visible
-  const chartMounts = page.locator("[data-chart-mount], [data-map-mount]");
-  const mountCount = await chartMounts.count();
-  for (let i = 0; i < mountCount; i += 1) {
-    const mount = chartMounts.nth(i);
-    await mount.scrollIntoViewIfNeeded();
-    await expect(mount.locator("svg:visible").first()).toBeVisible({ timeout: 10_000 });
-  }
-
-  if (mountCount > 0) {
-    await page.evaluate(() => window.scrollTo(0, 0));
-  }
-
   // Ensure every visible <img> with a src is eagerly fetched, fully decoded, and painted
   const brokenImages = await page.evaluate(async () => {
     const imgs = Array.from(document.querySelectorAll("img"));

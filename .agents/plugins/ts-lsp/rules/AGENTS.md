@@ -19,7 +19,7 @@ Tip: Pass `symbol` alongside the 1-based `line` whenever possible (e.g. `{ path,
 
 Use `rg` (or file search) instead of `ts-lsp` for:
 
-- **Non-TS/JS files**: `.astro` templates/frontmatter, `.mdx` journal posts, `.css` stylesheets, JSON/YAML/TOML configs, Markdown docs, and `proofs/*.lean`. (`tsrs --lsp` does not run `@astrojs/ts-content-mapper` in LSP mode.)
+- **Non-TS/JS files**: `.astro` templates/frontmatter, `.css` stylesheets, JSON/YAML/TOML configs, Markdown docs, and `proofs/*.lean`. (`tsrs --lsp` does not run `@astrojs/ts-content-mapper` in LSP mode.)
 - **Strings, markup, and styling**: Error messages, UI copy, CSS/Tailwind classes, DOM IDs, `data-*` attributes, ARIA labels, URLs, and comments.
 - **Regex / pattern sweeps**: Broad hygiene checks such as searching for `innerHTML`, `createObjectURL`, or `border-dashed`.
 
