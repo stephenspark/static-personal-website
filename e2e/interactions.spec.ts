@@ -507,7 +507,7 @@ test.describe("sticky scroll container focus visibility", () => {
     await footerLink.focus();
 
     let checkedInMain = 0;
-    for (let step = 0; step < 60; step += 1) {
+    for (let step = 0; step < 120; step += 1) {
       await page.keyboard.press("Shift+Tab");
 
       const state = await page.evaluate(() => {

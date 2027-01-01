@@ -185,7 +185,6 @@ overrides:
   css-select: ^7.0.0
   css-what: ^8.1.0
   path-to-regexp: ^6.3.0
-  postcss-selector-parser: ^6.1.6
   tar: ^8.0.2
 
 patchedDependencies:

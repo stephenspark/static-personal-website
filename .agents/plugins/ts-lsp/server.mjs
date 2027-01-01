@@ -105,7 +105,7 @@ export function getLanguageId(filePath) {
   const lang = LANGUAGE_IDS.get(ext);
   if (!lang) {
     throw new Error(
-      `Unsupported file extension '${ext || "(none)"}' for ts-lsp. Supported: ${[...LANGUAGE_IDS.keys()].join(", ")}. Use rg for .astro, .mdx, .css, and config files.`,
+      `Unsupported file extension '${ext || "(none)"}' for ts-lsp. Supported: ${[...LANGUAGE_IDS.keys()].join(", ")}. Use rg for .astro, .css, and config files.`,
     );
   }
   return lang;
