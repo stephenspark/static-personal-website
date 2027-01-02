@@ -63,6 +63,11 @@ const ROUTES: readonly RouteCheck[] = [
     mobile: true,
   },
   {
+    slug: "tools-openapi-viewer",
+    path: "/tools/openapi-viewer",
+    mobile: true,
+  },
+  {
     slug: "404",
     path: "/does-not-exist",
     expectedStatus: 404,

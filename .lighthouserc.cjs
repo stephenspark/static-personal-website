@@ -34,6 +34,7 @@ module.exports = {
         "http://127.0.0.1:4323/tools/jwt-decoder",
         "http://127.0.0.1:4323/tools/diff-checker",
         "http://127.0.0.1:4323/tools/url-decoder",
+        "http://127.0.0.1:4323/tools/openapi-viewer",
       ],
       settings: {
         chromeFlags: "--headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu",

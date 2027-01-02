@@ -87,6 +87,10 @@ test("astro build exits with code 0 and emits verified per-route hashed CSP head
       route: "/tools/url-decoder",
       htmlPath: ".vercel/output/static/tools/url-decoder/index.html",
     },
+    {
+      route: "/tools/openapi-viewer",
+      htmlPath: ".vercel/output/static/tools/openapi-viewer/index.html",
+    },
     { route: "/404", htmlPath: ".vercel/output/static/404.html" },
   ];
 

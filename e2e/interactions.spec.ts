@@ -217,7 +217,7 @@ test.describe("interactive behaviors", () => {
     await waitForPageReady(page);
 
     const visibleCards = page.locator("li[data-tool-category]:not([hidden])");
-    await expect(visibleCards).toHaveCount(5);
+    await expect(visibleCards).toHaveCount(6);
 
     // Every pair of cards in the same desktop grid row must share the exact same bottom tag baseline
     const tagBottoms = await page
@@ -225,15 +225,16 @@ test.describe("interactive behaviors", () => {
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().bottom)));
     expect(Math.abs((tagBottoms[0] ?? 0) - (tagBottoms[1] ?? 0))).toBeLessThanOrEqual(1);
     expect(Math.abs((tagBottoms[2] ?? 0) - (tagBottoms[3] ?? 0))).toBeLessThanOrEqual(1);
+    expect(Math.abs((tagBottoms[4] ?? 0) - (tagBottoms[5] ?? 0))).toBeLessThanOrEqual(1);
 
     await page.locator('button[data-tool-category-filter="Developer"]').click();
-    await expect(visibleCards).toHaveCount(3);
+    await expect(visibleCards).toHaveCount(4);
 
     await page.locator('button[data-tool-category-filter="Everyday"]').click();
     await expect(visibleCards).toHaveCount(2);
 
     await page.locator('button[data-tool-category-filter="all"]').click();
-    await expect(visibleCards).toHaveCount(5);
+    await expect(visibleCards).toHaveCount(6);
   });
 
   test("jwt decoder decodes claims, verifies HS256 locally via Web Crypto, and never writes to localStorage", async ({
@@ -468,6 +469,112 @@ test.describe("interactive behaviors", () => {
     await page.getByRole("link", { name: "Back to Home" }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: "Stephen Park" })).toBeVisible();
+  });
+
+  test("diff checker toggles full-width Focus Mode without persisting to localStorage", async ({
+    page,
+  }) => {
+    await page.goto("/tools/diff-checker");
+    await waitForPageReady(page);
+
+    const toggle = page.locator("#diff-workspace-toggle");
+    const html = page.locator("html");
+    const footer = page.locator("footer");
+
+    const initialMainWidth = await page
+      .locator("main")
+      .evaluate((el) => el.getBoundingClientRect().width);
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(footer).toBeVisible();
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(html).toHaveAttribute("data-workspace", "expanded");
+    await expect(footer).toBeHidden();
+    const expandedMainWidth = await page
+      .locator("main")
+      .evaluate((el) => el.getBoundingClientRect().width);
+    expect(expandedMainWidth).toBeGreaterThan(initialMainWidth);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(html).not.toHaveAttribute("data-workspace");
+    await expect(footer).toBeVisible();
+
+    const stored = await page.evaluate(() => localStorage.getItem("stephenpark:tool:diff-checker"));
+    expect(stored).toBeNull();
+  });
+
+  test("openapi viewer loads example, filters, expands endpoints, toggles input & Focus Mode, rejects Swagger 2.0, and stays in-memory", async ({
+    page,
+  }) => {
+    await page.goto("/tools/openapi-viewer");
+    await waitForPageReady(page);
+
+    await page.locator("#oas-load-sample").click();
+    await expect(page.locator("#oas-api-title")).toHaveText("Trail Notes API");
+    await expect(page.locator("details.oas-op")).toHaveCount(4);
+
+    // Filter by tag and search
+    await page.locator('button[data-oas-tag="Reports"]').click();
+    await expect(page.locator("details.oas-op")).toHaveCount(2);
+    await page.locator("#oas-search").fill("create");
+    await expect(page.locator("details.oas-op")).toHaveCount(1);
+
+    // Expand all syncs aria-expanded when toggled back individually
+    const toggleAll = page.locator("#oas-toggle-all");
+    await toggleAll.click();
+    await expect(toggleAll).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("details.oas-op").first()).toHaveAttribute("open", "");
+    await expect(page.locator("[data-oas-curl]").first()).toContainText(
+      "https://api.example.com/v1/reports",
+    );
+
+    // Switching server updates copyable curl URL dynamically
+    await page.locator("#oas-server-select").selectOption("https://staging-api.example.com/v1");
+    await expect(page.locator("[data-oas-curl]").first()).toContainText(
+      "https://staging-api.example.com/v1/reports",
+    );
+
+    await page.locator("details.oas-op summary").first().click();
+    await expect(toggleAll).toHaveAttribute("aria-expanded", "false");
+
+    // Clear filters & expand one card for visual/a11y check
+    await page.locator("#oas-search").fill("");
+    await page.locator('button[data-oas-tag="all"]').click();
+    await page.locator("details.oas-op summary").nth(2).click();
+    await expectNoA11yViolations(page);
+    await captureVisual(page, "tools-openapi-viewer-sample", { fullPage: true });
+
+    // Collapse/restore input pane and toggle Focus Mode
+    const inputToggle = page.locator("#oas-input-toggle");
+    await inputToggle.click();
+    await expect(inputToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#oas-input-pane")).toBeHidden();
+    await inputToggle.click();
+    await expect(inputToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#oas-input-pane")).toBeVisible();
+
+    const workspaceToggle = page.locator("#oas-workspace-toggle");
+    await workspaceToggle.click();
+    await expect(page.locator("html")).toHaveAttribute("data-workspace", "expanded");
+    await expect(page.locator("footer")).toBeHidden();
+    await workspaceToggle.click();
+    await expect(page.locator("html")).not.toHaveAttribute("data-workspace");
+
+    // Swagger 2.0 JSON produces a clear error
+    await page
+      .locator("#oas-json-input")
+      .fill(
+        JSON.stringify({ swagger: "2.0", info: { title: "Legacy", version: "1.0" }, paths: {} }),
+      );
+    await expect(page.locator("#oas-error")).toContainText("Swagger 2.0");
+    await expect(page.locator("#oas-json-input")).toHaveAttribute("aria-invalid", "true");
+
+    const stored = await page.evaluate(() =>
+      localStorage.getItem("stephenpark:tool:openapi-viewer"),
+    );
+    expect(stored).toBeNull();
   });
 });
 

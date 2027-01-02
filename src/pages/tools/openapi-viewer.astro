@@ -1,0 +1,360 @@
+---
+import Icon from "../../components/Icon.astro";
+import Layout from "../../layouts/Layout.astro";
+import "../../tools/shared/dev-tool.css";
+---
+
+<Layout
+  title="OpenAPI Viewer"
+  description="Paste or upload an OpenAPI 3.0 or 3.1 JSON specification to browse endpoints, resolved schemas, sample payloads, validation notes, and copyable curl snippets 100% locally in your browser."
+>
+  <main id="openapi-viewer-app" class="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:py-14">
+    <div class="animate-fade-up">
+      <!-- Top bar -->
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <a
+          href="/tools"
+          class="inline-flex shrink-0 items-center gap-1.5 font-mono text-xs whitespace-nowrap text-base-content/65 transition-colors hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <Icon name="arrow-left" size={13} />
+          All tools
+        </a>
+        <span class="inline-flex min-w-0 items-center gap-1.5 font-mono text-[11px] leading-snug text-base-content/65">
+          <Icon name="shield-check" size={13} class="shrink-0 text-primary" />
+          In-memory only · Never saved or sent
+        </span>
+      </div>
+
+      <!-- Header -->
+      <div class="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
+          <span style="view-transition-name: tool-title-openapi-viewer" class="inline-block">
+            OpenAPI Viewer
+          </span>
+        </h1>
+
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            id="oas-workspace-toggle"
+            type="button"
+            aria-pressed="false"
+            title="Expand to full-width workspace"
+            class="workspace-toggle-btn hidden min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 px-3 py-1.5 text-xs font-medium text-base-content/75 transition-colors hover:border-base-content/25 hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary/40 aria-pressed:bg-primary/14 aria-pressed:text-primary md:inline-flex"
+          >
+            <span class="workspace-icon-enter inline-flex">
+              <Icon name="maximize" size={13} />
+            </span>
+            <span class="workspace-icon-exit">
+              <Icon name="minimize" size={13} />
+            </span>
+            Full width
+          </button>
+          <button
+            id="oas-input-toggle"
+            type="button"
+            aria-expanded="true"
+            class="hidden min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 px-3 py-1.5 text-xs font-medium text-base-content/75 transition-colors hover:border-base-content/25 hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:inline-flex"
+          >
+            Hide input
+          </button>
+          <button
+            id="oas-load-sample"
+            type="button"
+            class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-200/60 px-3 py-1.5 text-xs font-medium text-base-content/85 transition-colors hover:border-base-content/25 hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Icon name="sparkles" size={13} />
+            Load example
+          </button>
+          <button
+            id="oas-clear-btn"
+            type="button"
+            class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 px-3 py-1.5 text-xs font-medium text-base-content/70 transition-colors hover:border-base-content/25 hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Icon name="rotate-ccw" size={13} />
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <p class="mt-2 max-w-2xl text-sm text-base-content/70">
+        Paste or upload an OpenAPI 3.0 / 3.1 JSON spec (up to 5 MB) to inspect endpoints, resolved
+        local <code>$ref</code> schemas, sample payloads, validation warnings, and copyable{" "}
+        <code>curl</code> snippets offline.
+      </p>
+
+      <p id="oas-live-region" role="status" aria-live="polite" class="sr-only"></p>
+
+      <!-- Mobile pane switcher -->
+      <div
+        role="group"
+        aria-label="OpenAPI view"
+        class="mt-6 inline-flex rounded-lg border border-base-content/12 bg-base-100/70 p-0.5 font-mono text-xs lg:hidden"
+      >
+        <button type="button" data-oas-tab="input" aria-pressed="true" class="dev-seg-btn">
+          Input
+        </button>
+        <button type="button" data-oas-tab="preview" aria-pressed="false" class="dev-seg-btn">
+          Preview
+        </button>
+      </div>
+
+      <!-- Split workspace -->
+      <div
+        id="oas-workspace-grid"
+        data-oas-mobile-tab="input"
+        data-oas-input-collapsed="false"
+        class="oas-grid mt-5 grid grid-cols-1 items-start gap-4 lg:mt-7"
+      >
+        <!-- Left Input Pane -->
+        <section
+          id="oas-input-pane"
+          class="oas-input-pane flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-4 transition-colors sm:p-5"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex min-w-0 items-center gap-2">
+              <label
+                for="oas-json-input"
+                class="text-xs font-semibold tracking-wider text-base-content/75 uppercase"
+              >
+                OpenAPI JSON
+              </label>
+              <span
+                id="oas-filename"
+                hidden
+                class="max-w-44 truncate rounded-md bg-base-100/80 px-2 py-0.5 font-mono text-[11px] text-primary"
+              ></span>
+            </div>
+            <label
+              for="oas-file-input"
+              class="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-base-content/22 bg-base-100/70 px-2.5 py-1 font-mono text-[11px] text-base-content/80 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary hover:border-primary/50 hover:text-base-content"
+            >
+              <Icon name="upload" size={12} />
+              <span>Open .json</span>
+              <input
+                id="oas-file-input"
+                type="file"
+                accept=".json,application/json,text/plain"
+                class="sr-only"
+              />
+            </label>
+          </div>
+
+          <p id="oas-input-hint" class="mt-2 font-mono text-[11px] text-base-content/65">
+            Drop a .json file anywhere in this panel or paste raw OpenAPI 3.0/3.1 JSON below.
+          </p>
+
+          <textarea
+            id="oas-json-input"
+            name="openapi_json"
+            rows="18"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="oas-input-hint oas-error"
+            placeholder='{ "openapi": "3.1.0", "info": { "title": "...", "version": "1.0.0" }, "paths": {} }'
+            class="dev-field mt-2.5 min-h-[22rem] w-full flex-1 resize-y p-3 font-mono text-xs leading-relaxed"
+          ></textarea>
+
+          <p
+            id="oas-error"
+            hidden
+            role="alert"
+            class="dev-badge-err mt-3 rounded-lg px-3 py-2 font-mono text-[11px] leading-relaxed"
+          ></p>
+        </section>
+
+        <!-- Right Docs Preview Pane -->
+        <section
+          id="oas-preview-pane"
+          aria-label="API documentation preview"
+          class="oas-preview-pane min-w-0 rounded-2xl border border-base-content/10 bg-base-200/30 p-4 sm:p-6"
+        >
+          <!-- Empty state (rendered statically for fast LCP) -->
+          <div id="oas-empty-state" class="py-12 text-center">
+            <span class="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/12 text-primary">
+              <Icon name="braces" size={18} />
+            </span>
+            <h2 class="mt-3 text-base font-semibold text-base-content">No specification loaded</h2>
+            <p class="mx-auto mt-1.5 max-w-sm text-sm text-base-content/65">
+              Paste an OpenAPI 3.0 or 3.1 JSON document, drop a <code>.json</code> file on the input
+              pane, or click Load example to explore endpoints and schemas.
+            </p>
+          </div>
+
+          <!-- Populated docs container -->
+          <div id="oas-docs" hidden class="min-w-0 space-y-5">
+            <!-- Parsing indicator -->
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-base-content/10 pb-4">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2
+                    id="oas-api-title"
+                    class="text-xl font-bold tracking-tight text-base-content"
+                  ></h2>
+                  <span
+                    id="oas-api-version"
+                    class="rounded-md border border-base-content/14 bg-base-100/75 px-2 py-0.5 font-mono text-[11px] text-base-content/75"
+                  ></span>
+                  <span
+                    id="oas-spec-version"
+                    class="rounded-md bg-primary/14 px-2 py-0.5 font-mono text-[11px] font-medium text-primary"
+                  ></span>
+                </div>
+                <p
+                  id="oas-api-desc"
+                  hidden
+                  class="mt-2 max-w-3xl text-sm leading-relaxed whitespace-pre-wrap text-base-content/75"
+                ></p>
+              </div>
+              <span
+                id="oas-parsing-badge"
+                hidden
+                class="shrink-0 rounded-md border border-base-content/14 bg-base-100/75 px-2 py-0.5 font-mono text-[11px] text-base-content/70"
+              >
+                Parsing...
+              </span>
+            </div>
+
+            <!-- Stats, server & security strip -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div
+                id="oas-stats"
+                class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-base-content/70"
+              ></div>
+
+              <div id="oas-server-wrap" hidden class="flex min-w-0 items-center gap-2">
+                <label
+                  for="oas-server-select"
+                  class="shrink-0 font-mono text-[11px] text-base-content/65"
+                >
+                  Server
+                </label>
+                <select
+                  id="oas-server-select"
+                  class="dev-field max-w-xs min-w-0 truncate rounded-lg px-2.5 py-1 font-mono text-xs"
+                ></select>
+              </div>
+            </div>
+
+            <!-- Validation diagnostics -->
+            <details
+              id="oas-diagnostics-details"
+              hidden
+              class="oas-disclosure rounded-xl border border-base-content/12 bg-base-100/60"
+            >
+              <summary class="flex cursor-pointer items-center gap-2 px-3.5 py-2.5 font-mono text-xs font-medium text-base-content/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                <Icon
+                  name="chevron-down"
+                  size={13}
+                  class="oas-chevron shrink-0 text-base-content/65"
+                />
+                <span id="oas-diagnostics-summary"></span>
+              </summary>
+              <ul
+                id="oas-diagnostics-list"
+                tabindex="0"
+                role="region"
+                aria-label="Validation diagnostics"
+                class="max-h-56 space-y-1.5 overflow-y-auto border-t border-base-content/10 px-3.5 py-3 font-mono text-[11px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+              ></ul>
+            </details>
+
+            <!-- Security schemes -->
+            <details
+              id="oas-security-details"
+              hidden
+              class="oas-disclosure rounded-xl border border-base-content/12 bg-base-100/60"
+            >
+              <summary class="flex cursor-pointer items-center gap-2 px-3.5 py-2.5 font-mono text-xs font-medium text-base-content/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                <Icon
+                  name="chevron-down"
+                  size={13}
+                  class="oas-chevron shrink-0 text-base-content/65"
+                />
+                <span id="oas-security-summary">Security schemes</span>
+              </summary>
+              <div
+                id="oas-security-list"
+                class="grid grid-cols-1 gap-2 border-t border-base-content/10 px-3.5 py-3 sm:grid-cols-2"
+              ></div>
+            </details>
+
+            <!-- Filter & expand controls -->
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div class="min-w-0 flex-1">
+                <label for="oas-search" class="sr-only">
+                  Filter endpoints
+                </label>
+                <input
+                  id="oas-search"
+                  type="search"
+                  autocomplete="off"
+                  placeholder="Filter endpoints by path, method, tag, or summary..."
+                  class="dev-field w-full rounded-lg px-3 py-1.5 font-mono text-xs"
+                />
+              </div>
+              <button
+                id="oas-toggle-all"
+                type="button"
+                aria-expanded="false"
+                class="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-base-content/14 bg-base-100/70 px-3 py-1 font-mono text-xs text-base-content/75 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                Expand all
+              </button>
+            </div>
+
+            <div
+              id="oas-tag-filters"
+              role="group"
+              aria-label="Filter endpoints by tag"
+              class="oas-filter-row"
+            ></div>
+
+            <p
+              id="oas-filter-empty"
+              hidden
+              class="rounded-xl border border-base-content/10 bg-base-100/50 px-4 py-6 text-center text-sm text-base-content/65"
+            >
+              No endpoints match the current filter.
+            </p>
+
+            <!-- Endpoint groups -->
+            <div id="oas-groups" class="oas-preview-scroll space-y-6"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <style>
+    @media (min-width: 1024px) {
+      .oas-grid[data-oas-input-collapsed="false"] {
+        grid-template-columns: minmax(19rem, 34%) minmax(0, 1fr);
+      }
+
+      .oas-grid[data-oas-input-collapsed="true"] {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .oas-grid[data-oas-input-collapsed="true"] > .oas-input-pane {
+        display: none;
+      }
+    }
+
+    @media (max-width: 1023px) {
+      .oas-grid[data-oas-mobile-tab="input"] > .oas-preview-pane {
+        display: none;
+      }
+
+      .oas-grid[data-oas-mobile-tab="preview"] > .oas-input-pane {
+        display: none;
+      }
+    }
+  </style>
+
+  <script>
+    import { initOpenApiViewer } from "../../tools/openapi-viewer/controller";
+    initOpenApiViewer();
+  </script>
+</Layout>

@@ -1,4 +1,4 @@
-export type ToolIconName = "receipt" | "key" | "diff" | "globe" | "image";
+export type ToolIconName = "receipt" | "key" | "diff" | "globe" | "image" | "braces";
 
 export interface ToolEntry {
   readonly slug: string;
@@ -54,6 +54,15 @@ export const TOOLS = [
     category: "Developer",
     icon: "globe",
     capabilities: ["Query params", "URL codec", "Base64URL"],
+  },
+  {
+    slug: "openapi-viewer",
+    title: "OpenAPI Viewer",
+    summary:
+      "Paste or upload an OpenAPI 3.0/3.1 JSON spec to browse endpoints, resolved schemas, sample payloads, validation notes, and copyable curl snippets locally.",
+    category: "Developer",
+    icon: "braces",
+    capabilities: ["OpenAPI 3.x JSON", "Schema & $ref", "In-memory"],
   },
 ] as const satisfies readonly ToolEntry[];
 

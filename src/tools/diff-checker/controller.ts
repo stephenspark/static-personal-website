@@ -1,4 +1,5 @@
 import { copyTextWithFeedback } from "../shared/copy";
+import { initWorkspaceToggle } from "../shared/workspace";
 import {
   buildDisplayEntries,
   buildUnifiedItems,
@@ -916,7 +917,13 @@ export function initDiffChecker(): void {
   bindFilePane(leftPane, leftFileInput, "left");
   bindFilePane(rightPane, rightFileInput, "right");
 
+  const workspaceToggle = document.getElementById(
+    "diff-workspace-toggle",
+  ) as HTMLButtonElement | null;
+  const disposeWorkspace = workspaceToggle ? initWorkspaceToggle(workspaceToggle) : null;
+
   window.addEventListener("pagehide", () => {
+    disposeWorkspace?.();
     worker?.terminate();
     worker = null;
   });
