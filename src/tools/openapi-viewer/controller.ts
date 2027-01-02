@@ -17,6 +17,7 @@ import type { OpenApiWorkerRequest, OpenApiWorkerResponse } from "./worker";
 
 const PARSE_DEBOUNCE_MS = 120;
 const SEARCH_DEBOUNCE_MS = 60;
+const FILTER_ANNOUNCE_MS = 260;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 interface RenderedCard {
@@ -82,7 +83,11 @@ function createChevronSvg(): SVGSVGElement {
   ]);
 }
 
-function createCopyButton(label: string, getText: () => string): HTMLElement {
+function createCopyButton(
+  label: string,
+  accessibleLabel: string,
+  getText: () => string,
+): HTMLElement {
   const wrap = document.createElement("span");
   wrap.className = "inline-flex items-center gap-1.5";
 
@@ -94,6 +99,7 @@ function createCopyButton(label: string, getText: () => string): HTMLElement {
 
   const btn = document.createElement("button");
   btn.type = "button";
+  btn.setAttribute("aria-label", accessibleLabel);
   btn.className =
     "copy-btn inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md border border-base-content/14 bg-base-100/80 px-2 py-0.5 font-mono text-[11px] text-base-content/75 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary";
 
@@ -243,7 +249,9 @@ function renderMediaBlock(
   mediaLabel.textContent = mediaType;
   mediaHeader.appendChild(mediaLabel);
   if (sampleJson) {
-    mediaHeader.appendChild(createCopyButton("Copy JSON", () => sampleJson));
+    mediaHeader.appendChild(
+      createCopyButton("Copy JSON", `Copy JSON for ${regionLabel}`, () => sampleJson),
+    );
   }
   wrap.appendChild(mediaHeader);
 
@@ -460,7 +468,11 @@ function buildOperationBody(
   curlEl.textContent = buildCurlSnippet(op, getBaseUrl(), doc.securitySchemes);
   curlHead.append(
     curlHeading,
-    createCopyButton("Copy curl", () => curlEl.textContent ?? ""),
+    createCopyButton(
+      "Copy curl",
+      `Copy curl for ${op.method} ${op.path}`,
+      () => curlEl.textContent ?? "",
+    ),
   );
 
   const curlPre = document.createElement("pre");
@@ -604,14 +616,18 @@ export function initOpenApiViewer(): void {
 
   let activeDoc: ParsedOpenApiDoc | null = null;
   let renderedGroups: RenderedGroup[] = [];
-  let activeTag = "all";
+  let activeTag: string | null = null;
   let inputCollapsed = false;
   let requestSeq = 0;
   let fileLoadSeq = 0;
   let latestRawText = "";
   let switchToPreviewOnOk = false;
+  let parseInFlight = false;
+  let workerDisabled = false;
+  let syncQueued = false;
   let debounceTimer: number | null = null;
   let searchDebounceTimer: number | null = null;
+  let filterAnnounceTimer: number | null = null;
   let worker: Worker | null = null;
 
   const announce = (msg: string): void => {
@@ -680,26 +696,53 @@ export function initOpenApiViewer(): void {
     announce(message);
   };
 
+  const cancelFilterAnnouncement = (): void => {
+    if (filterAnnounceTimer !== null) {
+      window.clearTimeout(filterAnnounceTimer);
+      filterAnnounceTimer = null;
+    }
+  };
+
+  const cancelPendingParse = (): void => {
+    if (debounceTimer !== null) {
+      window.clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    requestSeq += 1;
+    latestRawText = "";
+    switchToPreviewOnOk = false;
+    parseInFlight = false;
+    parsingBadge.hidden = true;
+  };
+
   const syncToggleAllButton = (): void => {
-    const visibleCards: RenderedCard[] = [];
+    let hasVisible = false;
+    let allOpen = true;
     for (const group of renderedGroups) {
       if (group.section.hidden) continue;
       for (const card of group.cards) {
-        if (!card.details.hidden) visibleCards.push(card);
+        if (card.details.hidden) continue;
+        hasVisible = true;
+        if (!card.details.open) {
+          allOpen = false;
+          break;
+        }
       }
+      if (hasVisible && !allOpen) break;
     }
-    const allOpen = visibleCards.length > 0 && visibleCards.every((c) => c.details.open);
-    toggleAllBtn.setAttribute("aria-expanded", allOpen ? "true" : "false");
-    toggleAllBtn.textContent = allOpen ? "Collapse all" : "Expand all";
-    toggleAllBtn.disabled = visibleCards.length === 0;
+    const expanded = hasVisible && allOpen;
+    toggleAllBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
+    toggleAllBtn.textContent = expanded ? "Collapse all" : "Expand all";
+    toggleAllBtn.disabled = !hasVisible;
   };
 
-  const applyFilters = (): void => {
-    const query = searchInput.value.trim().toLowerCase();
+  const applyFilters = (announceCount = false): void => {
+    const rawQuery = searchInput.value.trim();
+    const query = rawQuery.toLowerCase();
     let totalVisible = 0;
 
     for (const group of renderedGroups) {
-      const tagMatches = activeTag === "all" || group.tag === activeTag;
+      const tagMatches = activeTag === null || group.tag === activeTag;
       let groupVisible = 0;
 
       for (const card of group.cards) {
@@ -715,6 +758,20 @@ export function initOpenApiViewer(): void {
 
     filterEmptyEl.hidden = totalVisible > 0;
     syncToggleAllButton();
+
+    if (announceCount) {
+      cancelFilterAnnouncement();
+      filterAnnounceTimer = window.setTimeout(() => {
+        filterAnnounceTimer = null;
+        if (totalVisible === 0) {
+          announce("No endpoints match the current filter.");
+        } else {
+          const noun = totalVisible === 1 ? "endpoint" : "endpoints";
+          const suffix = rawQuery ? ` matching '${rawQuery}'` : activeTag ? ` in ${activeTag}` : "";
+          announce(`Showing ${totalVisible} ${noun}${suffix}.`);
+        }
+      }, FILTER_ANNOUNCE_MS);
+    }
   };
 
   const buildOperationGroups = (doc: ParsedOpenApiDoc): void => {
@@ -773,16 +830,20 @@ export function initOpenApiViewer(): void {
 
     tagFiltersEl.hidden = false;
     const frag = document.createDocumentFragment();
-    const entries: Array<{ name: string; label: string; count: number }> = [
-      { name: "all", label: "All", count: doc.operations.length },
-      ...doc.tags.map((t) => ({ name: t.name, label: t.name, count: t.operations.length })),
+    const entries: Array<{ key: string | null; label: string; count: number }> = [
+      { key: null, label: "All", count: doc.operations.length },
+      ...doc.tags.map((t) => ({ key: t.name, label: t.name, count: t.operations.length })),
     ];
 
     for (const entry of entries) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.dataset.oasTag = entry.name;
-      btn.setAttribute("aria-pressed", entry.name === activeTag ? "true" : "false");
+      if (entry.key === null) {
+        btn.dataset.oasTagAll = "";
+      } else {
+        btn.dataset.oasTag = entry.key;
+      }
+      btn.setAttribute("aria-pressed", entry.key === activeTag ? "true" : "false");
       btn.className =
         "inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:border aria-[pressed=false]:border-base-content/12 aria-[pressed=false]:bg-base-100/60 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:text-base-content";
       const labelSpan = document.createElement("span");
@@ -793,14 +854,16 @@ export function initOpenApiViewer(): void {
       btn.append(labelSpan, countSpan);
 
       btn.addEventListener("click", () => {
-        if (activeTag === entry.name) return;
-        activeTag = entry.name;
+        if (activeTag === entry.key) return;
+        activeTag = entry.key;
         for (const other of tagFiltersEl.querySelectorAll<HTMLButtonElement>(
-          "button[data-oas-tag]",
+          "button[data-oas-tag], button[data-oas-tag-all]",
         )) {
-          other.setAttribute("aria-pressed", other.dataset.oasTag === activeTag ? "true" : "false");
+          const isAllBtn = other.hasAttribute("data-oas-tag-all");
+          const pressed = isAllBtn ? activeTag === null : other.dataset.oasTag === activeTag;
+          other.setAttribute("aria-pressed", pressed ? "true" : "false");
         }
-        applyFilters();
+        applyFilters(true);
       });
 
       frag.appendChild(btn);
@@ -810,9 +873,10 @@ export function initOpenApiViewer(): void {
   };
 
   const renderDoc = (doc: ParsedOpenApiDoc): void => {
+    cancelFilterAnnouncement();
     activeDoc = doc;
-    if (activeTag !== "all" && !doc.tags.some((t) => t.name === activeTag)) {
-      activeTag = "all";
+    if (activeTag !== null && !doc.tags.some((t) => t.name === activeTag)) {
+      activeTag = null;
     }
 
     errorEl.hidden = true;
@@ -840,6 +904,9 @@ export function initOpenApiViewer(): void {
       `${doc.schemaCount} ${doc.schemaCount === 1 ? "schema" : "schemas"}`,
       formatByteSize(doc.byteSize),
     ];
+    if (doc.cardsTruncated) {
+      statLabels.push("Tag groups capped at 1,500 cards");
+    }
     for (const text of statLabels) {
       const chip = document.createElement("span");
       chip.className =
@@ -946,6 +1013,7 @@ export function initOpenApiViewer(): void {
   };
 
   const applyResult = (result: OpenApiParseResult): void => {
+    parseInFlight = false;
     parsingBadge.hidden = true;
     const shouldSwitch = switchToPreviewOnOk;
     switchToPreviewOnOk = false;
@@ -966,7 +1034,25 @@ export function initOpenApiViewer(): void {
     worker = null;
   };
 
+  const handleWorkerFailure = (): void => {
+    terminateWorker();
+    workerDisabled = true;
+    if (debounceTimer !== null) {
+      window.clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    if (!parseInFlight) return;
+    if (latestRawText.trim().length > 0) {
+      applyResult(parseOpenApiSpec(latestRawText));
+    } else {
+      parseInFlight = false;
+      switchToPreviewOnOk = false;
+      showInputError("Failed to parse specification in background worker.");
+    }
+  };
+
   const ensureWorker = (): Worker | null => {
+    if (workerDisabled) return null;
     if (worker) return worker;
     if (typeof Worker === "undefined") return null;
     try {
@@ -975,17 +1061,11 @@ export function initOpenApiViewer(): void {
         if (event.data.id !== requestSeq) return;
         applyResult(event.data.result);
       });
-      worker.addEventListener("error", () => {
-        terminateWorker();
-        if (latestRawText.trim().length > 0) {
-          applyResult(parseOpenApiSpec(latestRawText));
-        } else {
-          switchToPreviewOnOk = false;
-          showInputError("Failed to parse specification in background worker.");
-        }
-      });
+      worker.addEventListener("error", handleWorkerFailure);
+      worker.addEventListener("messageerror", handleWorkerFailure);
       return worker;
     } catch {
+      workerDisabled = true;
       return null;
     }
   };
@@ -997,13 +1077,8 @@ export function initOpenApiViewer(): void {
     }
 
     const rawText = jsonInput.value;
-    latestRawText = rawText;
-    switchToPreviewOnOk = openPreviewOnSuccess;
-
     if (rawText.trim().length === 0) {
-      requestSeq += 1;
-      switchToPreviewOnOk = false;
-      parsingBadge.hidden = true;
+      cancelPendingParse();
       errorEl.hidden = true;
       errorEl.textContent = "";
       jsonInput.removeAttribute("aria-invalid");
@@ -1012,14 +1087,17 @@ export function initOpenApiViewer(): void {
     }
 
     if (rawText.length > MAX_SPEC_BYTES) {
-      requestSeq += 1;
-      switchToPreviewOnOk = false;
+      cancelPendingParse();
       showInputError("Specification is too large (exceeds 5 MB). Maximum supported size is 5 MB.");
       return;
     }
 
+    latestRawText = rawText;
+    switchToPreviewOnOk = openPreviewOnSuccess;
+
     const dispatch = (): void => {
       const id = ++requestSeq;
+      parseInFlight = true;
       parsingBadge.hidden = false;
       const w = ensureWorker();
       if (w) {
@@ -1041,6 +1119,7 @@ export function initOpenApiViewer(): void {
     const seq = ++fileLoadSeq;
     const fileError = validateSpecFile(file);
     if (fileError) {
+      cancelPendingParse();
       setFilename("");
       showInputError(fileError);
       setMobileTab("input");
@@ -1054,6 +1133,7 @@ export function initOpenApiViewer(): void {
       scheduleParse(true, true);
     } catch {
       if (seq !== fileLoadSeq) return;
+      cancelPendingParse();
       setFilename("");
       showInputError("Could not read the selected file.");
       setMobileTab("input");
@@ -1097,19 +1177,15 @@ export function initOpenApiViewer(): void {
     setFilename("trail-notes-openapi.json");
     jsonInput.value = SAMPLE_OPENAPI_JSON;
     searchInput.value = "";
-    activeTag = "all";
+    activeTag = null;
     scheduleParse(true, true);
   });
 
   clearBtn.addEventListener("click", () => {
     fileLoadSeq += 1;
-    requestSeq += 1;
-    latestRawText = "";
-    switchToPreviewOnOk = false;
-    if (debounceTimer !== null) {
-      window.clearTimeout(debounceTimer);
-      debounceTimer = null;
-    }
+    cancelPendingParse();
+    cancelFilterAnnouncement();
+    terminateWorker();
     if (searchDebounceTimer !== null) {
       window.clearTimeout(searchDebounceTimer);
       searchDebounceTimer = null;
@@ -1117,8 +1193,7 @@ export function initOpenApiViewer(): void {
     setFilename("");
     jsonInput.value = "";
     searchInput.value = "";
-    activeTag = "all";
-    parsingBadge.hidden = true;
+    activeTag = null;
     errorEl.hidden = true;
     errorEl.textContent = "";
     jsonInput.removeAttribute("aria-invalid");
@@ -1154,7 +1229,7 @@ export function initOpenApiViewer(): void {
     }
     searchDebounceTimer = window.setTimeout(() => {
       searchDebounceTimer = null;
-      applyFilters();
+      applyFilters(true);
     }, SEARCH_DEBOUNCE_MS);
   });
 
@@ -1191,9 +1266,18 @@ export function initOpenApiViewer(): void {
   groupsEl.addEventListener(
     "toggle",
     (event) => {
-      if (event.target instanceof HTMLDetailsElement && event.target.classList.contains("oas-op")) {
-        syncToggleAllButton();
+      if (
+        syncQueued ||
+        !(event.target instanceof HTMLDetailsElement) ||
+        !event.target.classList.contains("oas-op")
+      ) {
+        return;
       }
+      syncQueued = true;
+      queueMicrotask(() => {
+        syncQueued = false;
+        syncToggleAllButton();
+      });
     },
     { capture: true },
   );
@@ -1201,8 +1285,21 @@ export function initOpenApiViewer(): void {
   const disposeWorkspace = workspaceToggleBtn ? initWorkspaceToggle(workspaceToggleBtn) : null;
 
   window.addEventListener("pagehide", (event) => {
-    if (debounceTimer !== null) window.clearTimeout(debounceTimer);
-    if (searchDebounceTimer !== null) window.clearTimeout(searchDebounceTimer);
+    if (debounceTimer !== null) {
+      window.clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    if (searchDebounceTimer !== null) {
+      window.clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = null;
+    }
+    cancelFilterAnnouncement();
+    if (parseInFlight) {
+      requestSeq += 1;
+      parseInFlight = false;
+    }
+    switchToPreviewOnOk = false;
+    parsingBadge.hidden = true;
     if (!event.persisted) {
       disposeWorkspace?.();
     }

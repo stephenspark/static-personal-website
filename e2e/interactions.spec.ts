@@ -542,13 +542,18 @@ test.describe("interactive behaviors", () => {
       "https://staging-api.example.com/v1/reports",
     );
 
-    // Copy button triggers accessible live status feedback
-    const copyCurlBtn = visibleOps.first().getByRole("button", { name: "Copy curl" });
+    // Copy button triggers accessible live status feedback (disambiguated per WCAG 2.5.3)
+    const copyCurlBtn = visibleOps.first().getByRole("button", { name: /Copy curl/ });
+    await expect(copyCurlBtn).toHaveAttribute("aria-label", "Copy curl for POST /reports");
     await copyCurlBtn.click();
-    await expect(copyCurlBtn.locator("..").locator("[data-copy-tip]")).toHaveAttribute(
-      "data-visible",
-      "true",
-    );
+    const copyTip = copyCurlBtn.locator("..").locator("[data-copy-tip]");
+    if (browserName === "chromium") {
+      await expect(copyCurlBtn).toHaveAttribute("data-copied", "");
+      await expect(copyTip).toContainText("Copied");
+    } else {
+      // Non-Chromium headless browsers may deny clipboard writes without user-gesture config
+      await expect(copyTip).toHaveText(/^(Copied|Copy failed)\u00A0?$/);
+    }
 
     await visibleOps.first().locator("summary").click();
     await expect(toggleAll).toHaveAttribute("aria-expanded", "false");
@@ -556,7 +561,7 @@ test.describe("interactive behaviors", () => {
     // Clear filters & expand one card for deterministic visual/a11y check (dark + silk)
     await page.locator("#oas-search").fill("");
     await expect(visibleOps).toHaveCount(2);
-    await page.locator('button[data-oas-tag="all"]').click();
+    await page.locator("button[data-oas-tag-all]").click();
     await expect(visibleOps).toHaveCount(4);
     const targetCard = visibleOps.nth(2);
     if ((await targetCard.getAttribute("open")) === null) {

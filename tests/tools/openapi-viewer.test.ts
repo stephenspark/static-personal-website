@@ -123,7 +123,7 @@ describe("openapi-viewer engine", () => {
     expect(resolveJsonPointer(doc, "#")).toEqual({ ok: true, value: doc });
   });
 
-  it("supports OpenAPI 3.1 type arrays, boolean schemas, $ref sibling keywords, chained $refs, allOf/oneOf/anyOf, and $ref examples", () => {
+  it("supports OpenAPI 3.1 type arrays, boolean schemas (inline + $ref siblings), $ref properties/required merge, chained $refs, allOf/oneOf/anyOf, and $ref examples", () => {
     const spec = JSON.stringify({
       openapi: "3.1.0",
       info: { title: "OAS 3.1 API", version: "2.0.0" },
@@ -133,7 +133,13 @@ describe("openapi-viewer engine", () => {
           DenyAll: false,
           Base: {
             type: "object",
+            required: ["id"],
             properties: { id: { type: "string", format: "uuid" } },
+          },
+          Extended: {
+            $ref: "#/components/schemas/Base",
+            required: ["label"],
+            properties: { label: { type: "string" } },
           },
           Alias: { $ref: "#/components/schemas/Base" },
           Composed: {
@@ -142,8 +148,15 @@ describe("openapi-viewer engine", () => {
               name: { type: ["string", "null"] },
               choice: { oneOf: [{ const: "alpha" }, { type: "integer" }] },
               anything: { anyOf: [{ type: "boolean" }] },
-              allowed: { $ref: "#/components/schemas/AllowAll" },
+              allowed: {
+                $ref: "#/components/schemas/AllowAll",
+                enum: ["yes", "no"],
+                default: "yes",
+              },
               denied: { $ref: "#/components/schemas/DenyAll" },
+              inlineTrue: true,
+              inlineFalse: false,
+              extended: { $ref: "#/components/schemas/Extended" },
             },
           },
         },
@@ -195,39 +208,57 @@ describe("openapi-viewer engine", () => {
     expect(reqMedia?.sampleJson).toContain('"id": "00000000-0000-4000-8000-000000000000"');
     expect(reqMedia?.sampleJson).toContain('"name": "string"');
     expect(reqMedia?.sampleJson).toContain('"choice": "alpha"');
+    expect(reqMedia?.sampleJson).toContain('"allowed": "yes"');
 
     const resMedia = op?.responses[0]?.contents[0];
     expect(resMedia?.sampleJson).toContain('"id": "abc-123"');
-    expect(resMedia?.schema?.properties.find((p) => p.name === "allowed")?.typeLabel).toContain(
-      "any",
-    );
+    const allowedProp = resMedia?.schema?.properties.find((p) => p.name === "allowed");
+    expect(allowedProp?.typeLabel).toContain("any");
+    expect(allowedProp?.enumValues).toEqual(["yes", "no"]);
+    expect(allowedProp?.defaultValue).toBe("yes");
     expect(resMedia?.schema?.properties.find((p) => p.name === "denied")?.typeLabel).toContain(
       "never",
     );
+    expect(resMedia?.schema?.properties.find((p) => p.name === "inlineTrue")?.typeLabel).toBe(
+      "any",
+    );
+    expect(resMedia?.schema?.properties.find((p) => p.name === "inlineFalse")?.typeLabel).toBe(
+      "never",
+    );
+    const extendedProp = resMedia?.schema?.properties.find((p) => p.name === "extended");
+    expect(extendedProp?.properties.map((p) => [p.name, p.required])).toEqual([
+      ["id", true],
+      ["label", true],
+    ]);
     expect(resMedia?.schema?.properties.find((p) => p.name === "name")?.typeLabel).toBe(
       "string | null",
     );
   });
 
-  it("handles circular $refs, deep $ref chains, non-object $refs, and external $refs without throwing", () => {
+  it("handles circular $refs, deep 35-hop $ref chains hitting MAX_REF_DEPTH, non-object $refs, and external $refs without throwing", () => {
+    const schemas: Record<string, unknown> = {
+      NotAnObject: "oops",
+      Node: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          parent: { $ref: "#/components/schemas/Node" },
+          ext: { $ref: "https://example.com/shared.json#/Thing" },
+          missing: { $ref: "#/components/schemas/DoesNotExist" },
+          bad: { $ref: "#/components/schemas/NotAnObject" },
+          deep: { $ref: "#/components/schemas/Hop0" },
+        },
+      },
+    };
+    for (let i = 0; i < 35; i += 1) {
+      schemas[`Hop${i}`] =
+        i < 34 ? { $ref: `#/components/schemas/Hop${i + 1}` } : { type: "string" };
+    }
+
     const spec = JSON.stringify({
       openapi: "3.0.3",
       info: { title: "Graph API", version: "1.0.0" },
-      components: {
-        schemas: {
-          NotAnObject: "oops",
-          Node: {
-            type: "object",
-            properties: {
-              id: { type: "string" },
-              parent: { $ref: "#/components/schemas/Node" },
-              ext: { $ref: "https://example.com/shared.json#/Thing" },
-              missing: { $ref: "#/components/schemas/DoesNotExist" },
-              bad: { $ref: "#/components/schemas/NotAnObject" },
-            },
-          },
-        },
-      },
+      components: { schemas },
       paths: {
         "/nodes/{id}": {
           get: {
@@ -253,6 +284,7 @@ describe("openapi-viewer engine", () => {
 
     const schema = result.doc.operations[0]?.responses[0]?.contents[0]?.schema;
     expect(schema?.properties.find((p) => p.name === "parent")?.circular).toBe(true);
+    expect(schema?.properties.find((p) => p.name === "deep")?.circular).toBe(true);
     expect(schema?.properties.find((p) => p.name === "ext")?.externalRef).toBe(
       "https://example.com/shared.json#/Thing",
     );
@@ -293,8 +325,8 @@ describe("openapi-viewer engine", () => {
     }
   });
 
-  it("deduplicates and caps op.tags and enforces spec-wide schema/operation/diagnostic budgets", () => {
-    // 1. Duplicate tags must not amplify card counts
+  it("deduplicates and caps op.tags, separates cardsTruncated from operationsTruncated, and enforces DoS budgets", () => {
+    // 1. Duplicate tags & >20 distinct tags capped at MAX_TAGS_PER_OP = 20
     const dupTagSpec = JSON.stringify({
       openapi: "3.1.0",
       info: { title: "Tag Flood", version: "1.0.0" },
@@ -305,20 +337,48 @@ describe("openapi-viewer engine", () => {
             responses: { "200": { description: "ok" } },
           },
         },
+        "/many-tags": {
+          get: {
+            tags: Array.from({ length: 30 }, (_, i) => `t${i}`),
+            responses: { "200": { description: "ok" } },
+          },
+        },
       },
     });
     const dupResult = parseOpenApiSpec(dupTagSpec);
     expect(dupResult.ok).toBe(true);
     if (dupResult.ok) {
-      expect(dupResult.doc.tags).toHaveLength(1);
-      expect(dupResult.doc.tags[0]?.operations).toHaveLength(1);
+      expect(dupResult.doc.operations.find((o) => o.path === "/spam")?.tags).toEqual(["dup"]);
+      expect(dupResult.doc.operations.find((o) => o.path === "/many-tags")?.tags).toHaveLength(20);
     }
 
-    // 2. Spec-wide schema node budget truncates at leaf without repeating on every ancestor
+    // 2. MAX_GROUPED_CARDS sets cardsTruncated without falsely marking operationsTruncated
+    const cardFloodPaths: Record<string, unknown> = {};
+    const twentyTags = Array.from({ length: 20 }, (_, i) => `g${i}`);
+    for (let i = 0; i < 80; i += 1) {
+      cardFloodPaths[`/c/${i}`] = {
+        get: { tags: twentyTags, responses: { "200": { description: "ok" } } },
+      };
+    }
+    const cardFloodRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Card Flood", version: "1.0.0" },
+        paths: cardFloodPaths,
+      }),
+    );
+    expect(cardFloodRes.ok).toBe(true);
+    if (cardFloodRes.ok) {
+      expect(cardFloodRes.doc.operations).toHaveLength(80);
+      expect(cardFloodRes.doc.operationsTruncated).toBe(false);
+      expect(cardFloodRes.doc.cardsTruncated).toBe(true);
+    }
+
+    // 3. Spec-wide schema node budget keeps ancestor truncated=false with a trailing truncated child
     const wideProps: Record<string, { type: string }> = {};
     for (let i = 0; i < 60; i += 1) wideProps[`p${i}`] = { type: "string" };
     const manyOps: Record<string, unknown> = {};
-    for (let i = 0; i < 45; i += 1) {
+    for (let i = 0; i < 40; i += 1) {
       manyOps[`/op/${i}`] = {
         get: {
           responses: {
@@ -341,13 +401,16 @@ describe("openapi-viewer engine", () => {
     );
     expect(budgetResult.ok).toBe(true);
     if (budgetResult.ok) {
-      const lastSchema =
-        budgetResult.doc.operations[budgetResult.doc.operations.length - 1]?.responses[0]
-          ?.contents[0]?.schema;
-      expect(lastSchema?.truncated).toBe(true);
+      const schemas = budgetResult.doc.operations
+        .map((op) => op.responses[0]?.contents[0]?.schema)
+        .filter((s): s is NonNullable<typeof s> => Boolean(s));
+      const midBoundary = schemas.find(
+        (s) => !s.truncated && s.properties.some((p) => p.truncated),
+      );
+      expect(midBoundary).toBeDefined();
     }
 
-    // 3. operationsTruncated is false when exactly 1,000 ops are followed by an empty path item
+    // 4. operationsTruncated is false at 1,000 + {} and true at 1,001
     const exact1000: Record<string, unknown> = {};
     for (let i = 0; i < 1_000; i += 1) {
       exact1000[`/p/${i}`] = { get: { responses: { "200": { description: "ok" } } } };
@@ -366,7 +429,72 @@ describe("openapi-viewer engine", () => {
       expect(exactRes.doc.operationsTruncated).toBe(false);
     }
 
-    // 4. Diagnostics cap stops at 200
+    exact1000["/p/1000"] = { get: { responses: { "200": { description: "ok" } } } };
+    const overRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Over", version: "1.0.0" },
+        paths: exact1000,
+      }),
+    );
+    expect(overRes.ok).toBe(true);
+    if (overRes.ok) {
+      expect(overRes.doc.operations).toHaveLength(1_000);
+      expect(overRes.doc.operationsTruncated).toBe(true);
+    }
+
+    // 5. Large primitive string examples & oversized object examples truncate/skip cleanly
+    const bigSampleRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Big Sample", version: "1.0.0" },
+        paths: {
+          "/big-str": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: { "application/json": { example: "a".repeat(60_000) } },
+                },
+              },
+            },
+          },
+          "/big-obj": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      schema: {
+                        type: "object",
+                        example: Object.fromEntries(
+                          Array.from({ length: 600 }, (_, i) => [`k${i}`, i]),
+                        ),
+                      },
+                      example: Object.fromEntries(
+                        Array.from({ length: 600 }, (_, i) => [`k${i}`, i]),
+                      ),
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(bigSampleRes.ok).toBe(true);
+    if (bigSampleRes.ok) {
+      const strSample = bigSampleRes.doc.operations[0]?.responses[0]?.contents[0]?.sampleJson;
+      expect(strSample).toContain("... (truncated)");
+      expect(strSample!.length).toBeLessThan(25_000);
+      const objMedia = bigSampleRes.doc.operations[1]?.responses[0]?.contents[0];
+      expect(objMedia?.schema?.exampleValue).toBe("{...}");
+      expect(objMedia?.sampleJson).toBeNull();
+    }
+
+    // 6. Diagnostics cap stops at 200
     const badPath: Record<string, unknown> = {};
     for (let i = 0; i < 250; i += 1) {
       badPath[`badmethod${i}`] = {};
@@ -414,7 +542,7 @@ describe("openapi-viewer engine", () => {
     expect(messages.some((m) => m.includes('unrecognized HTTP method "bogus"'))).toBe(true);
   });
 
-  it("substitutes server variables defaults into parsed server URLs", () => {
+  it("substitutes server variables defaults and guards against template expansion OOM", () => {
     const result = parseOpenApiSpec(
       JSON.stringify({
         openapi: "3.1.0",
@@ -427,6 +555,10 @@ describe("openapi-viewer engine", () => {
               base: { default: "v2" },
             },
           },
+          {
+            url: `https://${"{a}".repeat(100)}`,
+            variables: { a: { default: "A".repeat(400) } },
+          },
         ],
         paths: {},
       }),
@@ -434,6 +566,8 @@ describe("openapi-viewer engine", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.doc.servers[0]?.url).toBe("https://api.example.com/v2");
+    expect(result.doc.servers[1]?.url).toContain("{a}");
+    expect(result.doc.diagnostics.some((d) => d.message.includes("exceeded"))).toBe(true);
   });
 
   it("builds shell-safe curl snippets, blocks option/scheme injection, handles HEAD & apiKey query/cookie, and strips control/bidi chars", () => {
@@ -457,7 +591,7 @@ describe("openapi-viewer engine", () => {
     expect(snippet).toContain("-H 'Content-Type: application/json'");
     expect(snippet).toContain("--data-raw '{");
 
-    // Refuses curl option injection and non-HTTP schemes
+    // Refuses curl option injection, backslash-relative, and non-HTTP schemes
     expect(buildCurlSnippet(postOp, "-K/tmp", result.doc.securitySchemes)).toContain(
       "# Refused to generate curl command",
     );
@@ -467,20 +601,23 @@ describe("openapi-viewer engine", () => {
     expect(buildCurlSnippet(postOp, "//evil.example/api", result.doc.securitySchemes)).toContain(
       "# Refused to generate curl command",
     );
+    expect(buildCurlSnippet(postOp, "/\\evil.example", result.doc.securitySchemes)).toContain(
+      "# Refused to generate curl command",
+    );
 
-    // Allows relative single-leading-/ paths
+    // Allows root "/" and relative single-leading-/ paths
+    expect(buildCurlSnippet(postOp, "/", result.doc.securitySchemes)).toContain("-- '/reports'");
     expect(buildCurlSnippet(postOp, "/api/v1", result.doc.securitySchemes)).toContain(
       "-- '/api/v1/reports'",
     );
 
-    // HEAD emits -I rather than -X HEAD; query & cookie apiKey schemes are placed correctly
+    // HEAD emits -I and omits Content-Type / --data-raw even if requestBody is present
     const headQuery = buildCurlSnippet(
       {
         ...postOp,
         method: "HEAD",
         path: "/ping",
         parameters: [],
-        requestBody: null,
         securityRequirements: ["qKey"],
       },
       "https://api.example.com",
@@ -499,6 +636,8 @@ describe("openapi-viewer engine", () => {
     expect(headQuery).toContain(
       "curl -I --proto '=http,https' -- 'https://api.example.com/ping?api_key=<api-key>'",
     );
+    expect(headQuery).not.toContain("--data-raw");
+    expect(headQuery).not.toContain("Content-Type");
 
     const cookieKey = buildCurlSnippet(
       {
