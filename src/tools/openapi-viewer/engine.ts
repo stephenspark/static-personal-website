@@ -11,6 +11,7 @@ const MAX_SERIALIZED_SAMPLES = 500;
 const MAX_TOTAL_SAMPLE_CHARS = 512_000;
 const MAX_OPERATIONS = 1_000;
 const MAX_GROUPED_CARDS = 1_500;
+const MAX_GROUPED_CARD_WEIGHT = 10_000;
 const MAX_TAGS_PER_OP = 20;
 const MAX_OP_TAG_SCAN = 200;
 const MAX_PARAMS_PER_OP = 100;
@@ -203,7 +204,6 @@ interface ParseBudgets {
 
 interface ResolvedRefObject {
   readonly value: Record<string, unknown> | null;
-  readonly refName: string | null;
   readonly circular: boolean;
 }
 
@@ -251,6 +251,52 @@ function asBoundedString(value: unknown, maxLen: number): string | null {
   if (value.length <= maxLen) return value;
   const suffix = maxLen >= 1024 ? "… (truncated)" : "…";
   return `${value.slice(0, maxLen - suffix.length)}${suffix}`;
+}
+
+function diagToken(value: string): string {
+  return asBoundedString(value, MAX_DIAG_FIELD_LEN) ?? value;
+}
+
+function countSchemaNodes(node: SchemaNode | null): number {
+  if (!node) return 0;
+  let total = 1;
+  for (const prop of node.properties) total += countSchemaNodes(prop);
+  total += countSchemaNodes(node.items);
+  for (const variant of node.variants) total += countSchemaNodes(variant);
+  return total;
+}
+
+function computeOperationWeight(op: OpenApiOperation): number {
+  let weight = op.parameters.length + op.responses.length;
+  if (op.requestBody) {
+    for (const content of op.requestBody.contents) {
+      weight += countSchemaNodes(content.schema);
+    }
+  }
+  for (const resp of op.responses) {
+    for (const content of resp.contents) {
+      weight += countSchemaNodes(content.schema);
+    }
+  }
+  return Math.max(1, weight);
+}
+
+function isAllowedCurlUrl(candidate: string): boolean {
+  if (/^\/(?![/\\])/.test(candidate)) return true;
+  if (!/^https?:\/\/(?![/\\])/i.test(candidate)) return false;
+  const authority = /^https?:\/\/([^/?#\\]+)/i.exec(candidate)?.[1];
+  if (!authority || authority.includes("@") || authority.startsWith(":")) return false;
+  try {
+    const parsed = new URL(candidate);
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      parsed.hostname.length > 0 &&
+      !parsed.username &&
+      !parsed.password
+    );
+  } catch {
+    return false;
+  }
 }
 
 function takeOwnKeys(
@@ -473,12 +519,12 @@ function resolveRefObject(
   seenRefs: ReadonlySet<string> = new Set(),
 ): ResolvedRefObject {
   if (!isRecord(raw)) {
-    return { value: null, refName: null, circular: false };
+    return { value: null, circular: false };
   }
 
   const ref = getOwn(raw, "$ref");
   if (typeof ref !== "string") {
-    return { value: raw, refName: null, circular: false };
+    return { value: raw, circular: false };
   }
 
   // Intentionally caches first-occurrence failures (external/missing/non-object) too,
@@ -487,9 +533,8 @@ function resolveRefObject(
     return caches.refObjects.get(raw)!;
   }
 
-  const display = refDisplayName(ref);
   if (seenRefs.has(ref)) {
-    return { value: null, refName: display, circular: true };
+    return { value: null, circular: true };
   }
 
   if (budgets.refResolutions >= MAX_REF_RESOLUTIONS) {
@@ -501,29 +546,34 @@ function resolveRefObject(
         `$ref resolution limit (${MAX_REF_RESOLUTIONS}) reached; remaining references were skipped.`,
       );
     }
-    return { value: null, refName: display, circular: false };
+    return { value: null, circular: false };
   }
   budgets.refResolutions += 1;
 
   const resolved = resolveJsonPointer(root, ref);
   if (!resolved.ok) {
-    if (resolved.reason === "external") {
-      diagnostics.add(
-        "warning",
-        diagPath,
-        `External $ref "${ref}" is not fetched in offline viewer mode.`,
-      );
-    } else {
-      diagnostics.add("error", diagPath, `Unresolved $ref "${ref}" (${resolved.reason}).`);
+    if (!diagnostics.truncated) {
+      const safeRef = diagToken(ref);
+      if (resolved.reason === "external") {
+        diagnostics.add(
+          "warning",
+          diagPath,
+          `External $ref "${safeRef}" is not fetched in offline viewer mode.`,
+        );
+      } else {
+        diagnostics.add("error", diagPath, `Unresolved $ref "${safeRef}" (${resolved.reason}).`);
+      }
     }
-    const out: ResolvedRefObject = { value: null, refName: display, circular: false };
+    const out: ResolvedRefObject = { value: null, circular: false };
     if (seenRefs.size === 0) caches.refObjects.set(raw, out);
     return out;
   }
 
   if (!isRecord(resolved.value)) {
-    diagnostics.add("error", diagPath, `$ref "${ref}" did not resolve to an object.`);
-    const out: ResolvedRefObject = { value: null, refName: display, circular: false };
+    if (!diagnostics.truncated) {
+      diagnostics.add("error", diagPath, `$ref "${diagToken(ref)}" did not resolve to an object.`);
+    }
+    const out: ResolvedRefObject = { value: null, circular: false };
     if (seenRefs.size === 0) caches.refObjects.set(raw, out);
     return out;
   }
@@ -533,8 +583,10 @@ function resolveRefObject(
   const nestedRef = getOwn(resolved.value, "$ref");
   if (typeof nestedRef === "string") {
     if (nextRefs.size >= MAX_REF_DEPTH) {
-      diagnostics.add("warning", diagPath, `$ref chain exceeded max depth (${MAX_REF_DEPTH}).`);
-      return { value: null, refName: display, circular: true };
+      if (!diagnostics.truncated) {
+        diagnostics.add("warning", diagPath, `$ref chain exceeded max depth (${MAX_REF_DEPTH}).`);
+      }
+      return { value: null, circular: true };
     }
     const chained = caches.refObjects.has(resolved.value)
       ? caches.refObjects.get(resolved.value)!
@@ -546,14 +598,13 @@ function resolveRefObject(
     ) {
       caches.refObjects.set(resolved.value, chained);
     }
-    const out: ResolvedRefObject = { ...chained, refName: chained.refName ?? display };
-    if (seenRefs.size === 0 && !out.circular && !budgets.refResolutionsTruncated) {
-      caches.refObjects.set(raw, out);
+    if (seenRefs.size === 0 && !chained.circular && !budgets.refResolutionsTruncated) {
+      caches.refObjects.set(raw, chained);
     }
-    return out;
+    return chained;
   }
 
-  const out: ResolvedRefObject = { value: resolved.value, refName: display, circular: false };
+  const out: ResolvedRefObject = { value: resolved.value, circular: false };
   caches.refObjects.set(raw, out);
   return out;
 }
@@ -648,15 +699,16 @@ function resolveSchemaRef(
 
   const resolved = resolveJsonPointer(root, ref);
   if (!resolved.ok) {
-    if (emitDiagnostics) {
+    if (emitDiagnostics && !diagnostics.truncated) {
+      const safeRef = diagToken(ref);
       if (resolved.reason === "external") {
         diagnostics.add(
           "warning",
           diagPath,
-          `External $ref "${ref}" is not fetched in offline viewer mode.`,
+          `External $ref "${safeRef}" is not fetched in offline viewer mode.`,
         );
       } else {
-        diagnostics.add("error", diagPath, `Unresolved $ref "${ref}" (${resolved.reason}).`);
+        diagnostics.add("error", diagPath, `Unresolved $ref "${safeRef}" (${resolved.reason}).`);
       }
     }
     const out: ResolvedSchemaRef = {
@@ -689,8 +741,12 @@ function resolveSchemaRef(
   }
 
   if (!isRecord(resolved.value)) {
-    if (emitDiagnostics) {
-      diagnostics.add("error", diagPath, `$ref "${ref}" did not resolve to a schema object.`);
+    if (emitDiagnostics && !diagnostics.truncated) {
+      diagnostics.add(
+        "error",
+        diagPath,
+        `$ref "${diagToken(ref)}" did not resolve to a schema object.`,
+      );
     }
     const out: ResolvedSchemaRef = {
       value: null,
@@ -860,7 +916,7 @@ function estimateJsonStringChars(str: string, limit: number): number {
     }
     if (len > limit) return -1;
   }
-  return len;
+  return len > limit ? -1 : len;
 }
 
 /**
@@ -918,7 +974,7 @@ function isValueWithinSize(
       }
       for (const item of current) {
         const totalSoFar = baseSize + entries * indentPerEntry;
-        const remaining = limit - totalSoFar - 2 - indentPerEntry;
+        const remaining = limit - totalSoFar - 4 - indentPerEntry;
         if (remaining < 0) {
           visiting.delete(current);
           return null;
@@ -931,7 +987,7 @@ function isValueWithinSize(
           visiting.delete(current);
           return null;
         }
-        baseSize += child.baseSize + 2;
+        baseSize += child.baseSize + 2 * child.entries + 4;
         entries += child.entries + 1;
       }
     } else {
@@ -952,7 +1008,7 @@ function isValueWithinSize(
           visiting.delete(current);
           return null;
         }
-        const entryBase = keySize + 4;
+        const entryBase = keySize + 6;
         const remaining = limit - totalSoFar - entryBase - indentPerEntry;
         if (remaining < 0) {
           visiting.delete(current);
@@ -967,7 +1023,7 @@ function isValueWithinSize(
           visiting.delete(current);
           return null;
         }
-        baseSize += entryBase + child.baseSize;
+        baseSize += entryBase + child.baseSize + 2 * child.entries;
         entries += child.entries + 1;
       }
     }
@@ -1620,7 +1676,7 @@ function formatSampleJson(
           budgets,
           caches,
           diagnostics,
-          `${diagPath}.examples.${exampleKey}`,
+          diagnostics.truncated ? "" : `${diagPath}.examples.${diagToken(exampleKey)}`,
         );
         if (resolved.value && Object.hasOwn(resolved.value, "value")) {
           payload = getOwn(resolved.value, "value");
@@ -1688,6 +1744,8 @@ function parseMediaContents(
     const rawMedia = getOwn(rawContent, mediaType);
     if (!isRecord(rawMedia)) continue;
     const rawSchema = getOwn(rawMedia, "schema");
+    const safeMediaType = diagnostics.truncated ? "" : diagToken(mediaType);
+    const mediaDiagPath = diagnostics.truncated ? "" : `${diagPath}.${safeMediaType}`;
     let schema: SchemaNode | null = null;
     if (rawSchema !== undefined) {
       if (budgets.schema.nodes < budgets.schema.limit) {
@@ -1701,7 +1759,7 @@ function parseMediaContents(
           budgets,
           caches,
           diagnostics,
-          `${diagPath}.${mediaType}`,
+          mediaDiagPath,
         );
       } else if (!budgets.schemaTruncated) {
         budgets.schemaTruncated = true;
@@ -1718,7 +1776,7 @@ function parseMediaContents(
       budgets,
       caches,
       diagnostics,
-      `${diagPath}.${mediaType}`,
+      mediaDiagPath,
     );
     contents.push({
       mediaType: asBoundedString(mediaType, MAX_SUMMARY_CHARS) ?? mediaType,
@@ -1994,7 +2052,7 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
     diagnostics.add(
       "warning",
       "openapi",
-      `Unrecognized OpenAPI version "${rawOpenapiVersion}" (expected 3.0.x or 3.1.x).`,
+      `Unrecognized OpenAPI version "${diagToken(rawOpenapiVersion)}" (expected 3.0.x or 3.1.x).`,
     );
   }
 
@@ -2094,7 +2152,7 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
         budgets,
         caches,
         diagnostics,
-        `components.securitySchemes.${schemeName}`,
+        diagnostics.truncated ? "" : `components.securitySchemes.${diagToken(schemeName)}`,
       );
       const scheme = resolved.value;
       if (!scheme) continue;
@@ -2189,24 +2247,28 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
         undefined,
         caches.objectKeys,
       )) {
-        const lowerMethod = methodKey.toLowerCase();
+        const lowerMethod = methodKey.length <= 16 ? methodKey.toLowerCase() : "";
         if (PATH_ITEM_METADATA_KEYS.has(lowerMethod) || methodKey.startsWith("x-")) continue;
 
         if (!HTTP_METHOD_SET.has(lowerMethod)) {
-          diagnostics.add(
-            "warning",
-            `paths.${diagPathKey}.${methodKey}`,
-            `Ignored unrecognized HTTP method "${methodKey}".`,
-          );
+          if (!diagnostics.truncated) {
+            const safeMethodKey = diagToken(methodKey);
+            diagnostics.add(
+              "warning",
+              `paths.${diagPathKey}.${safeMethodKey}`,
+              `Ignored unrecognized HTTP method "${safeMethodKey}".`,
+            );
+          }
           continue;
         }
 
         if (seenLowerMethods.has(lowerMethod)) {
-          if (methodKey !== lowerMethod) {
+          if (methodKey !== lowerMethod && !diagnostics.truncated) {
+            const safeMethodKey = diagToken(methodKey);
             diagnostics.add(
               "warning",
-              `paths.${diagPathKey}.${methodKey}`,
-              `Ignored duplicate HTTP method "${methodKey}" (collides with "${lowerMethod}").`,
+              `paths.${diagPathKey}.${safeMethodKey}`,
+              `Ignored duplicate HTTP method "${safeMethodKey}" (collides with "${lowerMethod}").`,
             );
           }
           continue;
@@ -2228,14 +2290,32 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
         break;
       }
 
-      const sharedParams = parseParameters(
-        parsed,
-        getOwn(pathItem, "parameters"),
-        budgets,
-        caches,
-        diagnostics,
-        `paths.${diagPathKey}.parameters`,
-      );
+      const rawSharedParams = getOwn(pathItem, "parameters");
+      let sharedParams: OpenApiParameter[];
+      if (budgets.emittedParameters >= MAX_TOTAL_PARAMETERS) {
+        sharedParams = [];
+        if (
+          Array.isArray(rawSharedParams) &&
+          rawSharedParams.length > 0 &&
+          !budgets.parametersTruncated
+        ) {
+          budgets.parametersTruncated = true;
+          diagnostics.add(
+            "warning",
+            `paths.${diagPathKey}.parameters`,
+            `Parameter limit (${MAX_TOTAL_PARAMETERS}) reached; remaining parameters were omitted.`,
+          );
+        }
+      } else {
+        sharedParams = parseParameters(
+          parsed,
+          rawSharedParams,
+          budgets,
+          caches,
+          diagnostics,
+          `paths.${diagPathKey}.parameters`,
+        );
+      }
 
       for (const { lowerMethod, rawOp } of methodEntries) {
         if (operations.length >= MAX_OPERATIONS) {
@@ -2244,14 +2324,32 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
         }
 
         const diagPath = `paths.${diagPathKey}.${lowerMethod}`;
-        const opParams = parseParameters(
-          parsed,
-          getOwn(rawOp, "parameters"),
-          budgets,
-          caches,
-          diagnostics,
-          `${diagPath}.parameters`,
-        );
+        const rawOpParams = getOwn(rawOp, "parameters");
+        let opParams: OpenApiParameter[];
+        if (budgets.emittedParameters >= MAX_TOTAL_PARAMETERS) {
+          opParams = [];
+          if (
+            Array.isArray(rawOpParams) &&
+            rawOpParams.length > 0 &&
+            !budgets.parametersTruncated
+          ) {
+            budgets.parametersTruncated = true;
+            diagnostics.add(
+              "warning",
+              `${diagPath}.parameters`,
+              `Parameter limit (${MAX_TOTAL_PARAMETERS}) reached; remaining parameters were omitted.`,
+            );
+          }
+        } else {
+          opParams = parseParameters(
+            parsed,
+            rawOpParams,
+            budgets,
+            caches,
+            diagnostics,
+            `${diagPath}.parameters`,
+          );
+        }
         const mergedParams = mergeParameters(sharedParams, opParams);
         const remainingParams = MAX_TOTAL_PARAMETERS - budgets.emittedParameters;
         let parameters: OpenApiParameter[];
@@ -2281,7 +2379,11 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
           budgets.emittedParameters += mergedParams.length;
         }
 
-        if (!diagnostics.truncated && pathKey.length <= MAX_PATH_LENGTH) {
+        if (
+          !diagnostics.truncated &&
+          !budgets.parametersTruncated &&
+          pathKey.length <= MAX_PATH_LENGTH
+        ) {
           const declaredPathParams = new Set(
             parameters.filter((p) => p.inLocation === "path").map((p) => p.name),
           );
@@ -2358,13 +2460,17 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
             }
             budgets.totalResponses += 1;
 
+            const safeStatusCode = diagnostics.truncated ? "" : diagToken(statusCode);
+            const respDiagPath = diagnostics.truncated
+              ? ""
+              : `${diagPath}.responses.${safeStatusCode}`;
             const resolvedResp = resolveRefObject(
               parsed,
               getOwn(rawResponses, statusCode),
               budgets,
               caches,
               diagnostics,
-              `${diagPath}.responses.${statusCode}`,
+              respDiagPath,
             );
             if (!resolvedResp.value) continue;
             responses.push({
@@ -2378,7 +2484,7 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
                 budgets,
                 caches,
                 diagnostics,
-                `${diagPath}.responses.${statusCode}.content`,
+                diagnostics.truncated ? "" : `${respDiagPath}.content`,
               ),
             });
           }
@@ -2435,10 +2541,21 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
   }
 
   let groupedCardCount = 0;
+  let groupedCardWeight = 0;
   for (const op of operations) {
-    for (const tag of op.tags) {
+    const opWeight = computeOperationWeight(op);
+    for (const [tagIdx, tag] of op.tags.entries()) {
       if (groupedCardCount >= MAX_GROUPED_CARDS) {
         cardsTruncated = true;
+        break;
+      }
+      if (tagIdx > 0 && groupedCardWeight + opWeight > MAX_GROUPED_CARD_WEIGHT) {
+        cardsTruncated = true;
+        diagnostics.add(
+          "warning",
+          "tags",
+          `Tag fan-out display budget (${MAX_GROUPED_CARD_WEIGHT}) reached; duplicate cards across secondary tags were omitted.`,
+        );
         break;
       }
       let bucket = groupMap.get(tag);
@@ -2448,8 +2565,9 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
       }
       bucket.push(op);
       groupedCardCount += 1;
+      groupedCardWeight += opWeight;
     }
-    if (cardsTruncated) break;
+    if (cardsTruncated && groupedCardCount >= MAX_GROUPED_CARDS) break;
   }
 
   const tags: OpenApiTagGroup[] = [];
@@ -2505,8 +2623,7 @@ export function buildCurlSnippet(
   if (operation.path.length > MAX_PATH_LENGTH || operation.path.endsWith("… (truncated)")) {
     return "# Refused to generate curl command: operation path exceeds maximum supported length.";
   }
-  const isAllowedBase = /^https?:\/\/[^/\s]+/i.test(trimmed) || /^\/(?![/\\])/.test(trimmed);
-  if (!isAllowedBase) {
+  if (!isAllowedCurlUrl(trimmed)) {
     return "# Refused to generate curl command: server URL must use http://, https://, or a relative / path.";
   }
   const cleanBase = trimmed.replace(/\/+$/, "");
@@ -2536,9 +2653,9 @@ export function buildCurlSnippet(
       const keyName = stripControlChars(firstScheme.headerName ?? "X-API-Key");
       if (firstScheme.inLocation === "query") {
         queryParts.push(`${encodeURIComponent(keyName)}=<api-key>`);
-      } else if (firstScheme.inLocation === "cookie") {
+      } else if (firstScheme.inLocation === "cookie" && HEADER_TOKEN_RE.test(keyName)) {
         authHeaders.push(`  -H ${shellQuote(`Cookie: ${keyName}=<api-key>`)}`);
-      } else if (HEADER_TOKEN_RE.test(keyName)) {
+      } else if (firstScheme.inLocation !== "cookie" && HEADER_TOKEN_RE.test(keyName)) {
         authHeaders.push(`  -H ${shellQuote(`${keyName}: <api-key>`)}`);
       }
     } else if (firstScheme) {
@@ -2548,7 +2665,7 @@ export function buildCurlSnippet(
 
   const queryString = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
   const url = `${cleanBase}${pathWithPlaceholders.startsWith("/") ? "" : "/"}${pathWithPlaceholders}${queryString}`;
-  if (!(/^https?:\/\/[^/\s]+/i.test(url) || /^\/(?![/\\])/.test(url))) {
+  if (!isAllowedCurlUrl(url)) {
     return "# Refused to generate curl command: resolved URL must use http://, https://, or a relative / path.";
   }
 

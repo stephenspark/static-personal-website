@@ -820,8 +820,10 @@ describe("openapi-viewer engine", () => {
         chainRes.doc.diagnostics.every((d) => !d.message.includes("$ref resolution limit")),
       ).toBe(true);
       expect(
-        chainRes.doc.diagnostics.some((d) => d.message.includes("Parameter limit (2000) reached")),
-      ).toBe(true);
+        chainRes.doc.diagnostics.filter((d) =>
+          d.message.includes("Parameter limit (2000) reached"),
+        ),
+      ).toHaveLength(1);
       expect(chainRes.doc.operations[chainRes.doc.operations.length - 1]?.parameters).toEqual([]);
     }
 
@@ -1125,12 +1127,144 @@ describe("openapi-viewer engine", () => {
         (sum, op) => sum + op.parameters.length,
         0,
       );
-      expect(totalParams).toBeLessThanOrEqual(2_000);
+      expect(totalParams).toBe(2_000);
       expect(
         paramBudgetRes.doc.diagnostics.filter((d) =>
           d.message.includes("Parameter limit (2000) reached"),
         ),
       ).toHaveLength(1);
+      // No spurious missing path parameter warnings after parameter truncation
+      expect(
+        paramBudgetRes.doc.diagnostics.every(
+          (d) => !d.message.includes("is missing from parameters"),
+        ),
+      ).toBe(true);
+    }
+
+    // 2d. Tag fan-out card-weighted budget caps duplicate secondary cards across 20 tags
+    const fanoutTags = Array.from({ length: 20 }, (_, i) => `t${i}`);
+    const fanoutParams = Object.fromEntries(
+      Array.from({ length: 26 }, (_, i) => [
+        `P${i}`,
+        { name: `p${i}`, in: "query", schema: { type: "string" } },
+      ]),
+    );
+    const fanoutResps = Object.fromEntries(
+      Array.from({ length: 26 }, (_, i) => [`R${i}`, { description: "ok" }]),
+    );
+    const fanoutPaths: Record<string, unknown> = {};
+    for (let i = 0; i < 15; i += 1) {
+      const opObj = {
+        tags: fanoutTags,
+        parameters: Array.from({ length: 26 }, (_, k) => ({
+          $ref: `#/components/parameters/P${k}`,
+        })),
+        responses: Object.fromEntries(
+          Array.from({ length: 26 }, (_, k) => [
+            String(200 + k),
+            { $ref: `#/components/responses/R${k}` },
+          ]),
+        ),
+      };
+      fanoutPaths[`/fo/${i}`] = {
+        get: opObj,
+        post: opObj,
+        put: opObj,
+        patch: opObj,
+        delete: opObj,
+      };
+    }
+    const fanoutRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Fanout", version: "1.0.0" },
+        components: { parameters: fanoutParams, responses: fanoutResps },
+        paths: fanoutPaths,
+      }),
+    );
+    expect(fanoutRes.ok).toBe(true);
+    if (fanoutRes.ok) {
+      expect(fanoutRes.doc.cardsTruncated).toBe(true);
+      const totalCards = fanoutRes.doc.tags.reduce((s, t) => s + t.operations.length, 0);
+      expect(totalCards).toBeLessThan(1_500);
+      expect(
+        fanoutRes.doc.diagnostics.some((d) =>
+          d.message.includes("Tag fan-out display budget (10000) reached"),
+        ),
+      ).toBe(true);
+    }
+
+    // 2e. Deeply nested indentation bypass (32 properties x 58 nested objects wrapping Array(200)) is rejected
+    let nestedNode: unknown = Array.from({ length: 200 }, () => 0);
+    for (let i = 0; i < 58; i += 1) nestedNode = { a: nestedNode };
+    const root32 = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`p${i}`, nestedNode]));
+    const nestedRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "NestedIndent", version: "1.0.0" },
+        paths: {
+          "/indent": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: { "application/json": { example: root32 } },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(nestedRes.ok).toBe(true);
+    if (nestedRes.ok) {
+      expect(nestedRes.doc.operations[0]?.responses[0]?.contents[0]?.sampleJson).toBeNull();
+    }
+
+    // 2f. resolveSchemaRef chainDepth > remainingHops returns circular when reused at deeper depth
+    const depthSchemas: Record<string, unknown> = {};
+    for (let i = 0; i < 10; i += 1) {
+      depthSchemas[`D${i}`] =
+        i < 9 ? { $ref: `#/components/schemas/D${i + 1}` } : { type: "string" };
+    }
+    let deepWrap: Record<string, unknown> = { $ref: "#/components/schemas/D0" };
+    for (let i = 0; i < 25; i += 1) {
+      deepWrap = { type: "object", properties: { n: deepWrap } };
+    }
+    const depthReuseRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "DepthReuse", version: "1.0.0" },
+        components: { schemas: depthSchemas },
+        paths: {
+          "/shallow": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: { "application/json": { schema: { $ref: "#/components/schemas/D0" } } },
+                },
+              },
+            },
+          },
+          "/deep": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: { "application/json": { schema: deepWrap } },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(depthReuseRes.ok).toBe(true);
+    if (depthReuseRes.ok) {
+      let cur = depthReuseRes.doc.operations[1]?.responses[0]?.contents[0]?.schema ?? null;
+      while (cur && cur.properties.length > 0) cur = cur.properties[0] ?? null;
+      expect(cur?.circular).toBe(true);
     }
 
     const fiftyResponses = Object.fromEntries(
@@ -1252,6 +1386,33 @@ describe("openapi-viewer engine", () => {
       expect(buildCurlSnippet({ ...opA!, path: "//evil.com" }, "https://", [])).toContain(
         "# Refused to generate curl command",
       );
+      for (const badBase of [
+        "https://?",
+        "https://#",
+        "https://\\evil.com",
+        "https://@evil.com",
+        "https://:8080",
+      ]) {
+        expect(buildCurlSnippet({ ...opA!, path: "/ok" }, badBase, [])).toContain(
+          "# Refused to generate curl command",
+        );
+      }
+      const badCookieCurl = buildCurlSnippet(
+        { ...opA!, path: "/ok", parameters: [], securityRequirements: ["cKey"] },
+        "https://api.example.com",
+        [
+          {
+            name: "cKey",
+            type: "apiKey",
+            scheme: null,
+            bearerFormat: null,
+            headerName: "sid=1; admin=true; x",
+            inLocation: "cookie",
+            description: null,
+          },
+        ],
+      );
+      expect(badCookieCurl).not.toContain("Cookie:");
       const badHeaderCurl = buildCurlSnippet(
         {
           ...opA!,

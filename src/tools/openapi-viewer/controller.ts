@@ -18,6 +18,8 @@ import type { OpenApiWorkerRequest, OpenApiWorkerResponse } from "./worker";
 const PARSE_DEBOUNCE_MS = 120;
 const SEARCH_DEBOUNCE_MS = 60;
 const FILTER_ANNOUNCE_MS = 260;
+const MAX_EXPAND_ALL_CARDS = 250;
+const MAX_EXPAND_ALL_ROWS = 3_000;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 interface RenderedCard {
@@ -704,9 +706,18 @@ export function initOpenApiViewer(): void {
 
   const showInputError = (message: string): void => {
     parsingBadge.hidden = true;
+    const isRepeat = !errorEl.hidden && errorEl.textContent === message;
     clearDocsDom();
-    errorEl.textContent = message;
-    errorEl.hidden = false;
+    if (isRepeat) {
+      errorEl.textContent = "";
+      errorEl.hidden = false;
+      requestAnimationFrame(() => {
+        if (!errorEl.hidden) errorEl.textContent = message;
+      });
+    } else {
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+    }
     jsonInput.setAttribute("aria-invalid", "true");
   };
 
@@ -1252,22 +1263,55 @@ export function initOpenApiViewer(): void {
 
   toggleAllBtn.addEventListener("click", () => {
     const expand = toggleAllBtn.getAttribute("aria-expanded") !== "true";
+    if (!expand) {
+      for (const group of renderedGroups) {
+        if (group.section.hidden) continue;
+        for (const card of group.cards) {
+          if (card.details.hidden) continue;
+          card.lastOpen = false;
+          card.details.open = false;
+        }
+      }
+      visibleOpenCount = 0;
+      syncToggleAllButton();
+      return;
+    }
+
+    let expandedNow = 0;
+    let expandedRows = 0;
+    let hitBatchCap = false;
     for (const group of renderedGroups) {
       if (group.section.hidden) continue;
       for (const card of group.cards) {
-        if (card.details.hidden) continue;
-        if (expand && !card.hydrated && activeDoc) {
+        if (card.details.hidden || card.lastOpen) continue;
+        const cardRows = 1 + card.op.parameters.length + card.op.responses.length;
+        if (
+          expandedNow > 0 &&
+          (expandedNow >= MAX_EXPAND_ALL_CARDS || expandedRows + cardRows > MAX_EXPAND_ALL_ROWS)
+        ) {
+          hitBatchCap = true;
+          break;
+        }
+        if (!card.hydrated && activeDoc) {
           const { body, curlEl } = buildOperationBody(card.op, getBaseUrl, activeDoc);
           card.curlEl = curlEl;
           card.hydrated = true;
           card.details.appendChild(body);
         }
-        card.lastOpen = expand;
-        card.details.open = expand;
+        card.lastOpen = true;
+        card.details.open = true;
+        visibleOpenCount += 1;
+        expandedNow += 1;
+        expandedRows += cardRows;
       }
+      if (hitBatchCap) break;
     }
-    visibleOpenCount = expand ? visibleCount : 0;
     syncToggleAllButton();
+    if (hitBatchCap) {
+      announce(
+        `Expanded next ${expandedNow} endpoints. Click Expand all again or open remaining endpoints individually.`,
+      );
+    }
   });
 
   groupsEl.addEventListener(

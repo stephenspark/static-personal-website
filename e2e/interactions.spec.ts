@@ -631,6 +631,12 @@ test.describe("interactive behaviors", () => {
     await expect(page.locator("#oas-diagnostics-summary")).toContainText("1 warning");
     await page.locator("#oas-diagnostics-details > summary").click();
     await expect(page.locator("#oas-diagnostics-list")).toBeVisible();
+    await page.evaluate(async () => {
+      await Promise.allSettled(
+        document.documentElement.getAnimations({ subtree: true }).map((a) => a.finished),
+      );
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    });
     await expectNoA11yViolations(page);
 
     // File upload: valid .json loads, .yaml rejected, Swagger 2.0 rejected
@@ -668,6 +674,36 @@ test.describe("interactive behaviors", () => {
       localStorage.getItem("stephenpark:tool:openapi-viewer"),
     );
     expect(stored).toBeNull();
+  });
+
+  test("openapi viewer falls back synchronously on worker failure and clears parsing badge on pagehide", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      class FailingWorker extends EventTarget {
+        postMessage(): void {
+          window.setTimeout(() => this.dispatchEvent(new Event("error")), 0);
+        }
+        terminate(): void {}
+      }
+      Object.defineProperty(window, "Worker", {
+        configurable: true,
+        writable: true,
+        value: FailingWorker,
+      });
+    });
+
+    await page.goto("/tools/openapi-viewer");
+    await waitForPageReady(page);
+    await page.locator("#oas-load-sample").click();
+    await expect(page.locator("#oas-api-title")).toHaveText("Trail Notes API");
+    await expect(page.locator("#oas-parsing-badge")).toBeHidden();
+
+    // Verify bfcache pagehide clears in-flight badge without throwing
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    });
+    await expect(page.locator("#oas-parsing-badge")).toBeHidden();
   });
 });
 
