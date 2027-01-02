@@ -2,6 +2,7 @@
 import Icon from "../../components/Icon.astro";
 import Layout from "../../layouts/Layout.astro";
 import "../../tools/shared/dev-tool.css";
+import "../../tools/openapi-viewer/styles.css";
 ---
 
 <Layout
@@ -108,6 +109,7 @@ import "../../tools/shared/dev-tool.css";
         <!-- Left Input Pane -->
         <section
           id="oas-input-pane"
+          aria-label="OpenAPI specification input"
           class="oas-input-pane flex flex-col rounded-2xl border border-base-content/10 bg-base-200/45 p-4 transition-colors sm:p-5"
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -126,7 +128,7 @@ import "../../tools/shared/dev-tool.css";
             </div>
             <label
               for="oas-file-input"
-              class="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-base-content/22 bg-base-100/70 px-2.5 py-1 font-mono text-[11px] text-base-content/80 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary hover:border-primary/50 hover:text-base-content"
+              class="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-100/70 px-2.5 py-1 font-mono text-[11px] text-base-content/80 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary hover:border-base-content/25 hover:text-base-content"
             >
               <Icon name="upload" size={12} />
               <span>Open .json</span>
@@ -320,7 +322,7 @@ import "../../tools/shared/dev-tool.css";
             </p>
 
             <!-- Endpoint groups -->
-            <div id="oas-groups" class="oas-preview-scroll space-y-6"></div>
+            <div id="oas-groups" class="space-y-6"></div>
           </div>
         </section>
       </div>

@@ -922,8 +922,10 @@ export function initDiffChecker(): void {
   ) as HTMLButtonElement | null;
   const disposeWorkspace = workspaceToggle ? initWorkspaceToggle(workspaceToggle) : null;
 
-  window.addEventListener("pagehide", () => {
-    disposeWorkspace?.();
+  window.addEventListener("pagehide", (event) => {
+    if (!event.persisted) {
+      disposeWorkspace?.();
+    }
     worker?.terminate();
     worker = null;
   });

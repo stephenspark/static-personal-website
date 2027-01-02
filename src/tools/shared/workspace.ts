@@ -7,30 +7,29 @@ export function initWorkspaceToggle(
   onChange?: (expanded: boolean) => void,
 ): () => void {
   const root = document.documentElement;
+  let expanded = false;
 
-  const apply = (expanded: boolean): void => {
-    if (expanded) {
+  const apply = (next: boolean): void => {
+    expanded = next;
+    if (next) {
       root.setAttribute("data-workspace", "expanded");
     } else {
       root.removeAttribute("data-workspace");
     }
-    button.setAttribute("aria-pressed", expanded ? "true" : "false");
-    button.title = expanded ? "Exit full-width workspace" : "Expand to full-width workspace";
-    onChange?.(expanded);
+    button.setAttribute("aria-pressed", next ? "true" : "false");
+    button.title = next ? "Exit full-width workspace" : "Expand to full-width workspace";
+    onChange?.(next);
   };
 
-  let expanded = false;
   apply(false);
 
   const onClick = (): void => {
-    expanded = !expanded;
-    apply(expanded);
+    apply(!expanded);
   };
 
   const onPageHide = (): void => {
     if (expanded) {
-      expanded = false;
-      root.removeAttribute("data-workspace");
+      apply(false);
     }
   };
 
@@ -40,6 +39,6 @@ export function initWorkspaceToggle(
   return () => {
     button.removeEventListener("click", onClick);
     window.removeEventListener("pagehide", onPageHide);
-    root.removeAttribute("data-workspace");
+    apply(false);
   };
 }

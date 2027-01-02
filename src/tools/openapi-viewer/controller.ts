@@ -3,6 +3,8 @@ import { renderHighlightedJson } from "../shared/json-highlight";
 import { initWorkspaceToggle } from "../shared/workspace";
 import {
   buildCurlSnippet,
+  formatByteSize,
+  MAX_SPEC_BYTES,
   type OpenApiOperation,
   type OpenApiParseResult,
   parseOpenApiSpec,
@@ -14,7 +16,24 @@ import { SAMPLE_OPENAPI_JSON } from "./sample";
 import type { OpenApiWorkerRequest, OpenApiWorkerResponse } from "./worker";
 
 const PARSE_DEBOUNCE_MS = 120;
+const SEARCH_DEBOUNCE_MS = 60;
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+interface RenderedCard {
+  readonly details: HTMLDetailsElement;
+  readonly op: OpenApiOperation;
+  readonly tag: string;
+  readonly haystack: string;
+  curlEl: HTMLElement | null;
+  hydrated: boolean;
+}
+
+interface RenderedGroup {
+  readonly section: HTMLElement;
+  readonly countEl: HTMLElement;
+  readonly tag: string;
+  readonly cards: readonly RenderedCard[];
+}
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -22,10 +41,17 @@ function byId<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
-function createChevronSvg(): SVGSVGElement {
+function createSvgIcon(
+  size: number,
+  className: string,
+  shapes: readonly (
+    | { tag: "path"; d: string }
+    | { tag: "rect"; x: string; y: string; width: string; height: string; rx: string }
+  )[],
+): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("width", "14");
-  svg.setAttribute("height", "14");
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
@@ -33,11 +59,27 @@ function createChevronSvg(): SVGSVGElement {
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "oas-chevron shrink-0 text-base-content/65");
-  const path = document.createElementNS(SVG_NS, "path");
-  path.setAttribute("d", "m6 9 6 6 6-6");
-  svg.appendChild(path);
+  svg.setAttribute("class", className);
+  for (const shape of shapes) {
+    const node = document.createElementNS(SVG_NS, shape.tag);
+    if (shape.tag === "path") {
+      node.setAttribute("d", shape.d);
+    } else {
+      node.setAttribute("x", shape.x);
+      node.setAttribute("y", shape.y);
+      node.setAttribute("width", shape.width);
+      node.setAttribute("height", shape.height);
+      node.setAttribute("rx", shape.rx);
+    }
+    svg.appendChild(node);
+  }
   return svg;
+}
+
+function createChevronSvg(): SVGSVGElement {
+  return createSvgIcon(14, "oas-chevron shrink-0 text-base-content/65", [
+    { tag: "path", d: "m6 9 6 6 6-6" },
+  ]);
 }
 
 function createCopyButton(label: string, getText: () => string): HTMLElement {
@@ -48,14 +90,30 @@ function createCopyButton(label: string, getText: () => string): HTMLElement {
   tip.dataset.copyTip = "";
   tip.dataset.visible = "false";
   tip.setAttribute("role", "status");
-  tip.setAttribute("aria-live", "polite");
   tip.className = "copy-status-tip font-mono text-[11px] text-primary";
 
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className =
     "copy-btn inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-md border border-base-content/14 bg-base-100/80 px-2 py-0.5 font-mono text-[11px] text-base-content/75 transition-colors hover:border-base-content/25 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary";
-  btn.textContent = label;
+
+  const copyIcon = document.createElement("span");
+  copyIcon.className = "copy-icon-default inline-flex";
+  copyIcon.appendChild(
+    createSvgIcon(11, "", [
+      { tag: "rect", x: "9", y: "9", width: "13", height: "13", rx: "2" },
+      { tag: "path", d: "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" },
+    ]),
+  );
+
+  const checkIcon = document.createElement("span");
+  checkIcon.className = "copy-icon-check text-primary";
+  checkIcon.appendChild(createSvgIcon(11, "", [{ tag: "path", d: "M20 6 9 17l-5-5" }]));
+
+  const textSpan = document.createElement("span");
+  textSpan.textContent = label;
+
+  btn.append(copyIcon, checkIcon, textSpan);
   btn.addEventListener("click", () => {
     void copyTextWithFeedback(btn, getText(), "Copied");
   });
@@ -70,12 +128,6 @@ function statusClass(code: string): string {
   if (code.startsWith("4")) return "oas-status-4xx";
   if (code.startsWith("5")) return "oas-status-5xx";
   return "text-base-content/75";
-}
-
-function formatByteLabel(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function renderSchemaNode(node: SchemaNode, depth = 0): HTMLLIElement {
@@ -218,52 +270,11 @@ function renderMediaBlock(
   return wrap;
 }
 
-function renderOperationCard(
+function buildOperationBody(
   op: OpenApiOperation,
   getBaseUrl: () => string,
   doc: ParsedOpenApiDoc,
-): HTMLDetailsElement {
-  const details = document.createElement("details");
-  details.className =
-    "oas-disclosure oas-op rounded-xl border border-base-content/12 bg-base-100/65 transition-colors open:border-base-content/22";
-
-  const summary = document.createElement("summary");
-  summary.className =
-    "flex cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-1 rounded-xl px-3.5 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
-
-  summary.appendChild(createChevronSvg());
-
-  const methodBadge = document.createElement("span");
-  methodBadge.dataset.method = op.method;
-  methodBadge.className =
-    "oas-method inline-flex w-16 shrink-0 items-center justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide";
-  methodBadge.textContent = op.method;
-  summary.appendChild(methodBadge);
-
-  const pathEl = document.createElement("code");
-  pathEl.className = op.deprecated
-    ? "min-w-0 font-mono text-xs font-medium break-all text-base-content/65 line-through sm:text-[13px]"
-    : "min-w-0 font-mono text-xs font-medium break-all text-base-content sm:text-[13px]";
-  pathEl.textContent = op.path;
-  summary.appendChild(pathEl);
-
-  if (op.summary) {
-    const sumText = document.createElement("span");
-    sumText.className = "min-w-0 truncate text-xs text-base-content/70";
-    sumText.textContent = op.summary;
-    summary.appendChild(sumText);
-  }
-
-  if (op.deprecated) {
-    const dep = document.createElement("span");
-    dep.className =
-      "rounded-md border border-base-content/15 bg-base-200/70 px-1.5 py-0.5 font-mono text-[10px] text-base-content/70";
-    dep.textContent = "deprecated";
-    summary.appendChild(dep);
-  }
-
-  details.appendChild(summary);
-
+): { body: HTMLElement; curlEl: HTMLElement } {
   const body = document.createElement("div");
   body.className = "space-y-4 border-t border-base-content/10 px-4 py-4";
 
@@ -444,12 +455,12 @@ function renderOperationCard(
   const curlHeading = document.createElement("h3");
   curlHeading.className = "text-xs font-semibold tracking-wider text-base-content/75 uppercase";
   curlHeading.textContent = "curl";
-  const curlCode = document.createElement("code");
-  curlCode.dataset.oasCurl = "";
-  curlCode.textContent = buildCurlSnippet(op, getBaseUrl(), doc.securitySchemes);
+  const curlEl = document.createElement("code");
+  curlEl.dataset.oasCurl = "";
+  curlEl.textContent = buildCurlSnippet(op, getBaseUrl(), doc.securitySchemes);
   curlHead.append(
     curlHeading,
-    createCopyButton("Copy curl", () => curlCode.textContent ?? ""),
+    createCopyButton("Copy curl", () => curlEl.textContent ?? ""),
   );
 
   const curlPre = document.createElement("pre");
@@ -458,12 +469,90 @@ function renderOperationCard(
   curlPre.setAttribute("aria-label", `curl command for ${op.method} ${op.path}`);
   curlPre.className =
     "dev-code p-3 text-[11px] leading-relaxed whitespace-pre-wrap break-all focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary";
-  curlPre.appendChild(curlCode);
+  curlPre.appendChild(curlEl);
   curlSection.append(curlHead, curlPre);
   body.appendChild(curlSection);
 
-  details.appendChild(body);
-  return details;
+  return { body, curlEl };
+}
+
+function createOperationCard(
+  op: OpenApiOperation,
+  tag: string,
+  getBaseUrl: () => string,
+  doc: ParsedOpenApiDoc,
+): RenderedCard {
+  const details = document.createElement("details");
+  details.className =
+    "oas-disclosure oas-op rounded-xl border border-base-content/12 bg-base-100/65 transition-colors open:border-base-content/22";
+
+  const summary = document.createElement("summary");
+  summary.className =
+    "flex cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-1 rounded-xl px-3.5 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+  summary.appendChild(createChevronSvg());
+
+  const methodBadge = document.createElement("span");
+  methodBadge.dataset.method = op.method;
+  methodBadge.className =
+    "oas-method inline-flex w-16 shrink-0 items-center justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide";
+  methodBadge.textContent = op.method;
+  summary.appendChild(methodBadge);
+
+  const pathEl = document.createElement("code");
+  pathEl.className = op.deprecated
+    ? "min-w-0 font-mono text-xs font-medium break-all text-base-content/65 line-through sm:text-[13px]"
+    : "min-w-0 font-mono text-xs font-medium break-all text-base-content sm:text-[13px]";
+  pathEl.textContent = op.path;
+  summary.appendChild(pathEl);
+
+  if (op.summary) {
+    const sumText = document.createElement("span");
+    sumText.className = "min-w-0 truncate text-xs text-base-content/70";
+    sumText.textContent = op.summary;
+    summary.appendChild(sumText);
+  }
+
+  if (op.deprecated) {
+    const dep = document.createElement("span");
+    dep.className =
+      "rounded-md border border-base-content/15 bg-base-200/70 px-1.5 py-0.5 font-mono text-[10px] text-base-content/70";
+    dep.textContent = "deprecated";
+    summary.appendChild(dep);
+  }
+
+  details.appendChild(summary);
+
+  const haystack = [
+    op.method,
+    op.path,
+    op.summary ?? "",
+    op.description ?? "",
+    op.operationId ?? "",
+    ...op.tags,
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const card: RenderedCard = {
+    details,
+    op,
+    tag,
+    haystack,
+    curlEl: null,
+    hydrated: false,
+  };
+
+  details.addEventListener("toggle", () => {
+    if (details.open && !card.hydrated) {
+      const { body, curlEl } = buildOperationBody(op, getBaseUrl, doc);
+      card.curlEl = curlEl;
+      card.hydrated = true;
+      details.appendChild(body);
+    }
+  });
+
+  return card;
 }
 
 export function initOpenApiViewer(): void {
@@ -514,10 +603,15 @@ export function initOpenApiViewer(): void {
   const groupsEl = byId<HTMLElement>("oas-groups");
 
   let activeDoc: ParsedOpenApiDoc | null = null;
+  let renderedGroups: RenderedGroup[] = [];
   let activeTag = "all";
   let inputCollapsed = false;
   let requestSeq = 0;
+  let fileLoadSeq = 0;
+  let latestRawText = "";
+  let switchToPreviewOnOk = false;
   let debounceTimer: number | null = null;
+  let searchDebounceTimer: number | null = null;
   let worker: Worker | null = null;
 
   const announce = (msg: string): void => {
@@ -539,41 +633,95 @@ export function initOpenApiViewer(): void {
     }
   };
 
-  const syncToggleAllButton = (): void => {
-    const visibleOps = Array.from(groupsEl.querySelectorAll<HTMLDetailsElement>("details.oas-op"));
-    const allOpen = visibleOps.length > 0 && visibleOps.every((d) => d.open);
-    toggleAllBtn.setAttribute("aria-expanded", allOpen ? "true" : "false");
-    toggleAllBtn.textContent = allOpen ? "Collapse all" : "Expand all";
-    toggleAllBtn.disabled = visibleOps.length === 0;
+  const setFilename = (name: string): void => {
+    if (name) {
+      filenameChip.textContent = name;
+      filenameChip.hidden = false;
+    } else {
+      filenameChip.textContent = "";
+      filenameChip.hidden = true;
+    }
   };
 
-  const renderOperationGroups = (): void => {
-    if (!activeDoc) return;
+  const clearDocsDom = (): void => {
+    activeDoc = null;
+    renderedGroups = [];
+    docsEl.hidden = true;
+    emptyState.hidden = false;
+    apiTitleEl.textContent = "";
+    apiVersionEl.textContent = "";
+    specVersionEl.textContent = "";
+    apiDescEl.textContent = "";
+    apiDescEl.hidden = true;
+    statsEl.replaceChildren();
+    serverSelect.replaceChildren();
+    serverWrap.hidden = true;
+    diagDetails.hidden = true;
+    diagDetails.open = false;
+    diagList.replaceChildren();
+    secDetails.hidden = true;
+    secDetails.open = false;
+    secList.replaceChildren();
+    tagFiltersEl.replaceChildren();
+    tagFiltersEl.hidden = true;
+    groupsEl.replaceChildren();
+    filterEmptyEl.hidden = true;
+    toggleAllBtn.setAttribute("aria-expanded", "false");
+    toggleAllBtn.textContent = "Expand all";
+    toggleAllBtn.disabled = true;
+  };
+
+  const showInputError = (message: string): void => {
+    parsingBadge.hidden = true;
+    clearDocsDom();
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+    jsonInput.setAttribute("aria-invalid", "true");
+    announce(message);
+  };
+
+  const syncToggleAllButton = (): void => {
+    const visibleCards: RenderedCard[] = [];
+    for (const group of renderedGroups) {
+      if (group.section.hidden) continue;
+      for (const card of group.cards) {
+        if (!card.details.hidden) visibleCards.push(card);
+      }
+    }
+    const allOpen = visibleCards.length > 0 && visibleCards.every((c) => c.details.open);
+    toggleAllBtn.setAttribute("aria-expanded", allOpen ? "true" : "false");
+    toggleAllBtn.textContent = allOpen ? "Collapse all" : "Expand all";
+    toggleAllBtn.disabled = visibleCards.length === 0;
+  };
+
+  const applyFilters = (): void => {
     const query = searchInput.value.trim().toLowerCase();
+    let totalVisible = 0;
+
+    for (const group of renderedGroups) {
+      const tagMatches = activeTag === "all" || group.tag === activeTag;
+      let groupVisible = 0;
+
+      for (const card of group.cards) {
+        const visible = tagMatches && (!query || card.haystack.includes(query));
+        card.details.hidden = !visible;
+        if (visible) groupVisible += 1;
+      }
+
+      group.section.hidden = groupVisible === 0;
+      group.countEl.textContent = `${groupVisible} ${groupVisible === 1 ? "endpoint" : "endpoints"}`;
+      totalVisible += groupVisible;
+    }
+
+    filterEmptyEl.hidden = totalVisible > 0;
+    syncToggleAllButton();
+  };
+
+  const buildOperationGroups = (doc: ParsedOpenApiDoc): void => {
     const frag = document.createDocumentFragment();
-    let totalRendered = 0;
+    const groups: RenderedGroup[] = [];
 
-    for (const [groupIdx, group] of activeDoc.tags.entries()) {
-      if (activeTag !== "all" && group.name !== activeTag) continue;
-
-      const matching = group.operations.filter((op) => {
-        if (!query) return true;
-        const haystack = [
-          op.method,
-          op.path,
-          op.summary ?? "",
-          op.description ?? "",
-          op.operationId ?? "",
-          ...op.tags,
-        ]
-          .join(" ")
-          .toLowerCase();
-        return haystack.includes(query);
-      });
-
-      if (matching.length === 0) continue;
-      totalRendered += matching.length;
-
+    for (const [groupIdx, group] of doc.tags.entries()) {
       const section = document.createElement("section");
       const headingId = `oas-tag-heading-${groupIdx}`;
       section.setAttribute("aria-labelledby", headingId);
@@ -585,10 +733,10 @@ export function initOpenApiViewer(): void {
       h2.id = headingId;
       h2.className = "text-base font-semibold tracking-tight text-base-content";
       h2.textContent = group.name;
-      const count = document.createElement("span");
-      count.className = "font-mono text-[11px] text-base-content/65 tabular-nums";
-      count.textContent = `${matching.length} ${matching.length === 1 ? "endpoint" : "endpoints"}`;
-      headWrap.append(h2, count);
+      const countEl = document.createElement("span");
+      countEl.className = "font-mono text-[11px] text-base-content/65 tabular-nums";
+      countEl.textContent = `${group.operations.length} ${group.operations.length === 1 ? "endpoint" : "endpoints"}`;
+      headWrap.append(h2, countEl);
       section.appendChild(headWrap);
 
       if (group.description) {
@@ -600,16 +748,20 @@ export function initOpenApiViewer(): void {
 
       const opsList = document.createElement("div");
       opsList.className = "space-y-2";
-      for (const op of matching) {
-        opsList.appendChild(renderOperationCard(op, getBaseUrl, activeDoc));
+      const cards: RenderedCard[] = [];
+      for (const op of group.operations) {
+        const card = createOperationCard(op, group.name, getBaseUrl, doc);
+        cards.push(card);
+        opsList.appendChild(card.details);
       }
       section.appendChild(opsList);
       frag.appendChild(section);
+      groups.push({ section, countEl, tag: group.name, cards });
     }
 
+    renderedGroups = groups;
     groupsEl.replaceChildren(frag);
-    filterEmptyEl.hidden = totalRendered > 0;
-    syncToggleAllButton();
+    applyFilters();
   };
 
   const renderTagFilters = (doc: ParsedOpenApiDoc): void => {
@@ -632,7 +784,7 @@ export function initOpenApiViewer(): void {
       btn.dataset.oasTag = entry.name;
       btn.setAttribute("aria-pressed", entry.name === activeTag ? "true" : "false");
       btn.className =
-        "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:border aria-[pressed=false]:border-base-content/12 aria-[pressed=false]:bg-base-100/60 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:text-base-content";
+        "inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-primary/14 aria-pressed:font-medium aria-pressed:text-primary aria-[pressed=false]:border aria-[pressed=false]:border-base-content/12 aria-[pressed=false]:bg-base-100/60 aria-[pressed=false]:text-base-content/70 aria-[pressed=false]:hover:text-base-content";
       const labelSpan = document.createElement("span");
       labelSpan.textContent = entry.label;
       const countSpan = document.createElement("span");
@@ -648,7 +800,7 @@ export function initOpenApiViewer(): void {
         )) {
           other.setAttribute("aria-pressed", other.dataset.oasTag === activeTag ? "true" : "false");
         }
-        renderOperationGroups();
+        applyFilters();
       });
 
       frag.appendChild(btn);
@@ -686,7 +838,7 @@ export function initOpenApiViewer(): void {
     const statLabels = [
       `${doc.operations.length}${doc.operationsTruncated ? "+" : ""} ${doc.operations.length === 1 ? "endpoint" : "endpoints"}`,
       `${doc.schemaCount} ${doc.schemaCount === 1 ? "schema" : "schemas"}`,
-      formatByteLabel(doc.byteSize),
+      formatByteSize(doc.byteSize),
     ];
     for (const text of statLabels) {
       const chip = document.createElement("span");
@@ -787,7 +939,7 @@ export function initOpenApiViewer(): void {
     }
 
     renderTagFilters(doc);
-    renderOperationGroups();
+    buildOperationGroups(doc);
     announce(
       `Loaded ${doc.title} with ${doc.operations.length} ${doc.operations.length === 1 ? "endpoint" : "endpoints"}.`,
     );
@@ -795,17 +947,23 @@ export function initOpenApiViewer(): void {
 
   const applyResult = (result: OpenApiParseResult): void => {
     parsingBadge.hidden = true;
+    const shouldSwitch = switchToPreviewOnOk;
+    switchToPreviewOnOk = false;
+
     if (!result.ok) {
-      activeDoc = null;
-      docsEl.hidden = true;
-      emptyState.hidden = false;
-      errorEl.textContent = result.error;
-      errorEl.hidden = false;
-      jsonInput.setAttribute("aria-invalid", "true");
-      announce(result.error);
+      showInputError(result.error);
       return;
     }
+
     renderDoc(result.doc);
+    if (shouldSwitch) {
+      setMobileTab("preview");
+    }
+  };
+
+  const terminateWorker = (): void => {
+    worker?.terminate();
+    worker = null;
   };
 
   const ensureWorker = (): Worker | null => {
@@ -818,9 +976,13 @@ export function initOpenApiViewer(): void {
         applyResult(event.data.result);
       });
       worker.addEventListener("error", () => {
-        parsingBadge.hidden = true;
-        errorEl.textContent = "Failed to parse specification in background worker.";
-        errorEl.hidden = false;
+        terminateWorker();
+        if (latestRawText.trim().length > 0) {
+          applyResult(parseOpenApiSpec(latestRawText));
+        } else {
+          switchToPreviewOnOk = false;
+          showInputError("Failed to parse specification in background worker.");
+        }
       });
       return worker;
     } catch {
@@ -828,22 +990,31 @@ export function initOpenApiViewer(): void {
     }
   };
 
-  const scheduleParse = (immediate = false): void => {
+  const scheduleParse = (immediate = false, openPreviewOnSuccess = false): void => {
     if (debounceTimer !== null) {
       window.clearTimeout(debounceTimer);
       debounceTimer = null;
     }
 
     const rawText = jsonInput.value;
+    latestRawText = rawText;
+    switchToPreviewOnOk = openPreviewOnSuccess;
+
     if (rawText.trim().length === 0) {
       requestSeq += 1;
-      activeDoc = null;
+      switchToPreviewOnOk = false;
       parsingBadge.hidden = true;
       errorEl.hidden = true;
       errorEl.textContent = "";
       jsonInput.removeAttribute("aria-invalid");
-      docsEl.hidden = true;
-      emptyState.hidden = false;
+      clearDocsDom();
+      return;
+    }
+
+    if (rawText.length > MAX_SPEC_BYTES) {
+      requestSeq += 1;
+      switchToPreviewOnOk = false;
+      showInputError("Specification is too large (exceeds 5 MB). Maximum supported size is 5 MB.");
       return;
     }
 
@@ -856,7 +1027,6 @@ export function initOpenApiViewer(): void {
         w.postMessage(msg);
         return;
       }
-      // Fallback for rare environments without Web Workers
       applyResult(parseOpenApiSpec(rawText));
     };
 
@@ -867,43 +1037,34 @@ export function initOpenApiViewer(): void {
     }
   };
 
-  const setFilename = (name: string): void => {
-    if (name) {
-      filenameChip.textContent = name;
-      filenameChip.hidden = false;
-    } else {
-      filenameChip.textContent = "";
-      filenameChip.hidden = true;
-    }
-  };
-
   const handleFile = async (file: File): Promise<void> => {
+    const seq = ++fileLoadSeq;
     const fileError = validateSpecFile(file);
     if (fileError) {
-      errorEl.textContent = fileError;
-      errorEl.hidden = false;
-      jsonInput.setAttribute("aria-invalid", "true");
-      announce(fileError);
+      setFilename("");
+      showInputError(fileError);
+      setMobileTab("input");
       return;
     }
     try {
       const text = await file.text();
+      if (seq !== fileLoadSeq) return;
       setFilename(file.name);
       jsonInput.value = text;
-      scheduleParse(true);
-      setMobileTab("preview");
+      scheduleParse(true, true);
     } catch {
-      const msg = "Could not read the selected file.";
-      errorEl.textContent = msg;
-      errorEl.hidden = false;
-      announce(msg);
+      if (seq !== fileLoadSeq) return;
+      setFilename("");
+      showInputError("Could not read the selected file.");
+      setMobileTab("input");
     }
   };
 
   // Event wiring
   jsonInput.addEventListener("input", () => {
+    fileLoadSeq += 1;
     setFilename("");
-    scheduleParse(false);
+    scheduleParse(false, false);
   });
 
   fileInput.addEventListener("change", () => {
@@ -913,6 +1074,7 @@ export function initOpenApiViewer(): void {
   });
 
   inputPane.addEventListener("dragover", (event) => {
+    if (!event.dataTransfer?.types.includes("Files")) return;
     event.preventDefault();
     inputPane.classList.add("dropzone-active");
   });
@@ -923,40 +1085,44 @@ export function initOpenApiViewer(): void {
   });
 
   inputPane.addEventListener("drop", (event) => {
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
     event.preventDefault();
     inputPane.classList.remove("dropzone-active");
-    const file = event.dataTransfer?.files?.[0];
-    if (file) void handleFile(file);
+    void handleFile(file);
   });
 
   loadSampleBtn.addEventListener("click", () => {
+    fileLoadSeq += 1;
     setFilename("trail-notes-openapi.json");
     jsonInput.value = SAMPLE_OPENAPI_JSON;
     searchInput.value = "";
     activeTag = "all";
-    scheduleParse(true);
-    setMobileTab("preview");
+    scheduleParse(true, true);
   });
 
   clearBtn.addEventListener("click", () => {
+    fileLoadSeq += 1;
     requestSeq += 1;
+    latestRawText = "";
+    switchToPreviewOnOk = false;
     if (debounceTimer !== null) {
       window.clearTimeout(debounceTimer);
       debounceTimer = null;
+    }
+    if (searchDebounceTimer !== null) {
+      window.clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = null;
     }
     setFilename("");
     jsonInput.value = "";
     searchInput.value = "";
     activeTag = "all";
-    activeDoc = null;
     parsingBadge.hidden = true;
     errorEl.hidden = true;
     errorEl.textContent = "";
     jsonInput.removeAttribute("aria-invalid");
-    docsEl.hidden = true;
-    emptyState.hidden = false;
-    groupsEl.replaceChildren();
-    tagFiltersEl.replaceChildren();
+    clearDocsDom();
     if (inputCollapsed) {
       inputCollapsed = false;
       grid.dataset.oasInputCollapsed = "false";
@@ -983,45 +1149,41 @@ export function initOpenApiViewer(): void {
   }
 
   searchInput.addEventListener("input", () => {
-    renderOperationGroups();
+    if (searchDebounceTimer !== null) {
+      window.clearTimeout(searchDebounceTimer);
+    }
+    searchDebounceTimer = window.setTimeout(() => {
+      searchDebounceTimer = null;
+      applyFilters();
+    }, SEARCH_DEBOUNCE_MS);
   });
 
   serverSelect.addEventListener("change", () => {
     if (!activeDoc) return;
     const baseUrl = getBaseUrl();
-    const cards = groupsEl.querySelectorAll<HTMLDetailsElement>("details.oas-op");
-    let idx = 0;
-    for (const group of activeDoc.tags) {
-      if (activeTag !== "all" && group.name !== activeTag) continue;
-      const query = searchInput.value.trim().toLowerCase();
-      for (const op of group.operations) {
-        if (query) {
-          const hay = [
-            op.method,
-            op.path,
-            op.summary ?? "",
-            op.description ?? "",
-            op.operationId ?? "",
-            ...op.tags,
-          ]
-            .join(" ")
-            .toLowerCase();
-          if (!hay.includes(query)) continue;
+    for (const group of renderedGroups) {
+      for (const card of group.cards) {
+        if (card.curlEl) {
+          card.curlEl.textContent = buildCurlSnippet(card.op, baseUrl, activeDoc.securitySchemes);
         }
-        const curlEl = cards[idx]?.querySelector<HTMLElement>("[data-oas-curl]");
-        if (curlEl) {
-          curlEl.textContent = buildCurlSnippet(op, baseUrl, activeDoc.securitySchemes);
-        }
-        idx += 1;
       }
     }
   });
 
   toggleAllBtn.addEventListener("click", () => {
-    const ops = Array.from(groupsEl.querySelectorAll<HTMLDetailsElement>("details.oas-op"));
     const expand = toggleAllBtn.getAttribute("aria-expanded") !== "true";
-    for (const details of ops) {
-      details.open = expand;
+    for (const group of renderedGroups) {
+      if (group.section.hidden) continue;
+      for (const card of group.cards) {
+        if (card.details.hidden) continue;
+        if (expand && !card.hydrated && activeDoc) {
+          const { body, curlEl } = buildOperationBody(card.op, getBaseUrl, activeDoc);
+          card.curlEl = curlEl;
+          card.hydrated = true;
+          card.details.appendChild(body);
+        }
+        card.details.open = expand;
+      }
     }
     syncToggleAllButton();
   });
@@ -1038,15 +1200,17 @@ export function initOpenApiViewer(): void {
 
   const disposeWorkspace = workspaceToggleBtn ? initWorkspaceToggle(workspaceToggleBtn) : null;
 
-  window.addEventListener("pagehide", () => {
+  window.addEventListener("pagehide", (event) => {
     if (debounceTimer !== null) window.clearTimeout(debounceTimer);
-    disposeWorkspace?.();
-    worker?.terminate();
-    worker = null;
+    if (searchDebounceTimer !== null) window.clearTimeout(searchDebounceTimer);
+    if (!event.persisted) {
+      disposeWorkspace?.();
+    }
+    terminateWorker();
   });
 
   // Avoid redundant DOM rewrites on initial empty hydration (LCP protection)
   if (jsonInput.value.trim().length > 0) {
-    scheduleParse(true);
+    scheduleParse(true, false);
   }
 }
