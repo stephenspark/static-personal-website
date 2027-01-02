@@ -508,8 +508,11 @@ test.describe("interactive behaviors", () => {
   test("openapi viewer loads example, filters, expands endpoints, toggles input & Focus Mode, rejects Swagger 2.0, uploads files, and stays in-memory", async ({
     page,
     context,
+    browserName,
   }) => {
-    await context.grantPermissions(["clipboard-write"]).catch(() => {});
+    if (browserName === "chromium") {
+      await context.grantPermissions(["clipboard-write"]);
+    }
     await page.goto("/tools/openapi-viewer");
     await waitForPageReady(page);
 
