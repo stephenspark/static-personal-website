@@ -767,6 +767,96 @@ test.describe("interactive behaviors", () => {
     await expect(code).toContainText("... (truncated)");
     const spanCount = await code.locator("span").count();
     expect(spanCount).toBe(0);
+
+    // Non-truncated multi-block operation shares the 4,000-token highlight budget across all <pre> blocks
+    const multiBlockSpec = JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "MultiSample", version: "1.0.0" },
+      components: {
+        examples: { arr: { value: Array.from({ length: 499 }, () => 0) } },
+        securitySchemes: Object.fromEntries(
+          Array.from({ length: 25 }, (_, i) => [`scheme_${i}`, { type: "http", scheme: "bearer" }]),
+        ),
+      },
+      security: [
+        Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`scheme_${i}`, []])),
+        Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`scheme_${20 + i}`, []])),
+      ],
+      paths: {
+        "/boom": {
+          get: {
+            responses: Object.fromEntries(
+              Array.from({ length: 21 }, (_, r) => [
+                String(200 + r),
+                {
+                  description: "ok",
+                  content: Object.fromEntries(
+                    Array.from({ length: 10 }, (_, m) => [
+                      `application/vnd.m${m}+json`,
+                      { examples: { a: { $ref: "#/components/examples/arr" } } },
+                    ]),
+                  ),
+                },
+              ]),
+            ),
+          },
+        },
+      },
+    });
+    await page.locator("#oas-json-input").fill(multiBlockSpec);
+    await expect(page.locator("#oas-api-title")).toHaveText("MultiSample");
+    await page.locator("#oas-groups details > summary").first().click();
+    const firstCard = page.locator("#oas-groups details").first();
+    await expect(firstCard).toContainText("+5 more");
+    const multiSpanCount = await firstCard.locator("pre code span").count();
+    expect(multiSpanCount).toBeLessThanOrEqual(4_000);
+
+    // Non-truncated JSON exceeding MAX_HIGHLIGHT_TOKENS (4,000) falls back to plain textContent (0 spans)
+    await page.goto("/tools/jwt-decoder");
+    await waitForPageReady(page);
+    const jwtWith4001Tokens = await page.evaluate(() => {
+      const enc = (obj: unknown) =>
+        btoa(JSON.stringify(obj)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      return `${enc({ alg: "none", typ: "JWT" })}.${enc({ items: Array.from({ length: 4_001 }, () => 0) })}.`;
+    });
+    await page.locator("#jwt-input").fill(jwtWith4001Tokens);
+    const jwtPayloadCode = page.locator("#jwt-payload-json");
+    await expect(jwtPayloadCode).toContainText('"items"');
+    expect(await jwtPayloadCode.locator("span").count()).toBe(0);
+  });
+
+  test("openapi viewer restores pending repeat error text if pagehide fires before next rAF", async ({
+    page,
+  }) => {
+    await page.goto("/tools/openapi-viewer");
+    await waitForPageReady(page);
+
+    const swaggerPayload = JSON.stringify({
+      swagger: "2.0",
+      info: { title: "Old", version: "1" },
+      paths: {},
+    });
+    await page.locator("#oas-json-input").fill(swaggerPayload);
+    await expect(page.locator("#oas-error")).toContainText("Swagger 2.0");
+
+    // Re-upload the same invalid Swagger file and fire pagehide synchronously before the repeat-error rAF runs
+    const restored = await page.evaluate(async (raw) => {
+      const errorEl = document.getElementById("oas-error");
+      const inputEl = document.getElementById("oas-file-input") as HTMLInputElement;
+      const dt = new DataTransfer();
+      dt.items.add(new File([raw], "spec.yaml", { type: "application/yaml" }));
+      inputEl.files = dt.files;
+      inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+      // Trigger identical error a second time so rAF clearing activates
+      inputEl.files = dt.files;
+      inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return { hidden: errorEl?.hidden, text: errorEl?.textContent ?? "" };
+    }, swaggerPayload);
+
+    expect(restored.hidden).toBe(false);
+    expect(restored.text).toContain("YAML");
   });
 });
 

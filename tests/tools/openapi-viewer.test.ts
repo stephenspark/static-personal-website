@@ -91,6 +91,7 @@ describe("openapi-viewer engine", () => {
       validateSpecFile({ name: `${"a".repeat(2_000)}.bin`, size: 100, type: "x".repeat(2_000) })!
         .length,
     ).toBeLessThanOrEqual(600);
+    expect(validateSpecFile({ name: `${"b".repeat(2_000)}.bin`, size: 100, type: "" })).toBeNull();
   });
 
   it("resolves RFC 6901 local pointers safely and blocks prototype traversal and external refs", () => {
@@ -128,7 +129,8 @@ describe("openapi-viewer engine", () => {
     expect(resolveJsonPointer(doc, "#")).toEqual({ ok: true, value: doc });
     let deepDoc: Record<string, unknown> = {};
     for (let i = 0; i < 135; i += 1) deepDoc = { a: deepDoc };
-    expect(resolveJsonPointer(deepDoc, "#/" + "a/".repeat(132))).toEqual({
+    expect(resolveJsonPointer(deepDoc, `#/${"a/".repeat(127)}a`).ok).toBe(true);
+    expect(resolveJsonPointer(deepDoc, `#/${"a/".repeat(128)}a`)).toEqual({
       ok: false,
       reason: "invalid",
     });
@@ -1335,9 +1337,14 @@ describe("openapi-viewer engine", () => {
       expect(secFanoutRes.doc.cardsTruncated).toBe(true);
       const totalCards = secFanoutRes.doc.tags.reduce((s, t) => s + t.operations.length, 0);
       expect(totalCards).toBeLessThan(100);
+      expect(
+        secFanoutRes.doc.diagnostics.filter((d) =>
+          d.message.includes("Tag fan-out display budget (10000) reached"),
+        ),
+      ).toHaveLength(1);
     }
 
-    // 2e5. isValueWithinSize rejects null when remaining limit is 0..3 (exactness invariant)
+    // 2e5. isValueWithinSize rejects null when remaining limit is 0..3 and accepts exact 48,000-char payload
     const nullBoundaryRes = parseOpenApiSpec(
       JSON.stringify({
         openapi: "3.1.0",
@@ -1354,6 +1361,14 @@ describe("openapi-viewer engine", () => {
                     },
                   },
                 },
+                "201": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      example: ["x".repeat(47_984), null],
+                    },
+                  },
+                },
               },
             },
           },
@@ -1363,6 +1378,140 @@ describe("openapi-viewer engine", () => {
     expect(nullBoundaryRes.ok).toBe(true);
     if (nullBoundaryRes.ok) {
       expect(nullBoundaryRes.doc.operations[0]?.responses[0]?.contents[0]?.sampleJson).toBeNull();
+      expect(
+        nullBoundaryRes.doc.operations[0]?.responses[1]?.contents[0]?.sampleJson,
+      ).not.toBeNull();
+    }
+
+    // 2e6. Chained broken $ref pre-warmed with emitDiagnostics=false emits diagnostic once, and serializedSampleChars never exceeds 512,000
+    const chainedBrokenRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "ChainedBroken", version: "1.0.0" },
+        components: {
+          schemas: {
+            Target: { $ref: "#/components/schemas/Missing" },
+            Alias: { $ref: "#/components/schemas/Target" },
+          },
+        },
+        paths: {
+          "/1": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      schema: { allOf: [{}], oneOf: [{ $ref: "#/components/schemas/Alias" }] },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "/2": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": { schema: { $ref: "#/components/schemas/Alias" } },
+                  },
+                },
+              },
+            },
+          },
+          "/3": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": { schema: { $ref: "#/components/schemas/Target" } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(chainedBrokenRes.ok).toBe(true);
+    if (chainedBrokenRes.ok) {
+      expect(
+        chainedBrokenRes.doc.diagnostics.filter((d) =>
+          d.message.includes('Unresolved $ref "#/components/schemas/Missing"'),
+        ),
+      ).toHaveLength(1);
+    }
+
+    const exactSampleCapRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "SampleCap", version: "1.0.0" },
+        components: { examples: { arr: { value: Array.from({ length: 499 }, () => 0) } } },
+        paths: {
+          "/boom": {
+            get: {
+              responses: Object.fromEntries(
+                Array.from({ length: 21 }, (_, r) => [
+                  String(200 + r),
+                  {
+                    description: "ok",
+                    content: Object.fromEntries(
+                      Array.from({ length: 10 }, (_, m) => [
+                        `application/vnd.m${m}+json`,
+                        { examples: { a: { $ref: "#/components/examples/arr" } } },
+                      ]),
+                    ),
+                  },
+                ]),
+              ),
+            },
+          },
+        },
+      }),
+    );
+    expect(exactSampleCapRes.ok).toBe(true);
+    if (exactSampleCapRes.ok) {
+      const totalSampleChars = measureOperationRenderCost(
+        exactSampleCapRes.doc.operations[0]!,
+      ).sampleChars;
+      expect(totalSampleChars).toBeLessThanOrEqual(512_000);
+    }
+
+    // 2e7. measureOperationRenderCost accounts for duplicated regionLabel aria-label text
+    const ariaCostRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "AriaCost", version: "1.0.0" },
+        paths: {
+          [`/${"p".repeat(2_047)}`]: {
+            get: {
+              responses: Object.fromEntries(
+                Array.from({ length: 50 }, (_, r) => [
+                  `${r}_${"s".repeat(508)}`,
+                  {
+                    description: "ok",
+                    content: Object.fromEntries(
+                      Array.from({ length: 10 }, (_, m) => [
+                        `m${m}_${"t".repeat(507)}`,
+                        { example: 1 },
+                      ]),
+                    ),
+                  },
+                ]),
+              ),
+            },
+          },
+        },
+      }),
+    );
+    expect(ariaCostRes.ok).toBe(true);
+    if (ariaCostRes.ok) {
+      expect(
+        measureOperationRenderCost(ariaCostRes.doc.operations[0]!).chars,
+      ).toBeGreaterThanOrEqual(3_098_000);
     }
 
     // 2f. resolveSchemaRef chainDepth > remainingHops returns circular when reused at deeper depth

@@ -2,6 +2,7 @@ export const MAX_SPEC_BYTES = 5 * 1024 * 1024;
 const MAX_REF_DEPTH = 32;
 const MAX_POINTER_SEGMENTS = 128;
 const MAX_SCHEMA_REF_DIAG_CACHE = 1_000;
+const MAX_LARGE_POINTER_CACHE = 250;
 const MAX_SCHEMA_NODES = 2_000;
 const MAX_SAMPLE_NODES = 2_000;
 const MAX_TOTAL_MEDIA_CONTENTS = 2_000;
@@ -215,6 +216,12 @@ interface CachedPointerLookup {
   readonly boundedRef: string | null;
 }
 
+interface FailureDiagnostic {
+  readonly severity: "error" | "warning";
+  readonly message: string;
+  emitted: boolean;
+}
+
 interface ResolvedSchemaRef {
   readonly value: Record<string, unknown> | boolean | null;
   readonly refName: string | null;
@@ -223,11 +230,7 @@ interface ResolvedSchemaRef {
   readonly unresolvedRef: string | null;
   readonly chainDepth: number;
   readonly traversedRefs: readonly string[];
-  diagnosticsEmitted: boolean;
-  readonly failureDiagnostic?: {
-    readonly severity: "error" | "warning";
-    readonly message: string;
-  };
+  readonly failureDiagnostic?: FailureDiagnostic;
 }
 
 interface ParseCaches {
@@ -237,6 +240,7 @@ interface ParseCaches {
   readonly refObjects: WeakMap<object, ResolvedRefObject>;
   readonly schemaRefs: WeakMap<object, ResolvedSchemaRef>;
   readonly pointerResults: Map<string, CachedPointerLookup>;
+  readonly largePointerResults: Map<string, CachedPointerLookup>;
   readonly objectKeys: WeakMap<object, readonly string[]>;
   readonly oversizedSamples: WeakSet<object>;
 }
@@ -328,10 +332,14 @@ export function measureOperationRenderCost(op: OpenApiOperation): OperationRende
   if (op.requestBody) {
     acc.chars += op.requestBody.description?.length ?? 0;
     for (const content of op.requestBody.contents) {
-      acc.chars += content.mediaType.length * 2 + op.path.length + 40;
       if (content.sampleJson) {
-        if (firstReqSampleLen === 0) firstReqSampleLen = content.sampleJson.length;
+        acc.chars += op.path.length * 2 + content.mediaType.length * 2 + 64;
+        if (firstReqSampleLen === 0 && content.mediaType.toLowerCase().includes("json")) {
+          firstReqSampleLen = content.sampleJson.length;
+        }
         sampleChars += content.sampleJson.length;
+      } else {
+        acc.chars += content.mediaType.length;
       }
       accumulateSchemaCost(content.schema, acc);
     }
@@ -340,8 +348,13 @@ export function measureOperationRenderCost(op: OpenApiOperation): OperationRende
   for (const resp of op.responses) {
     acc.chars += resp.statusCode.length + (resp.description?.length ?? 0);
     for (const content of resp.contents) {
-      acc.chars += content.mediaType.length * 2 + op.path.length + 40;
-      if (content.sampleJson) sampleChars += content.sampleJson.length;
+      if (content.sampleJson) {
+        acc.chars +=
+          op.path.length * 2 + resp.statusCode.length * 2 + content.mediaType.length * 2 + 64;
+        sampleChars += content.sampleJson.length;
+      } else {
+        acc.chars += content.mediaType.length;
+      }
       accumulateSchemaCost(content.schema, acc);
     }
   }
@@ -505,8 +518,11 @@ function decodePointerToken(segment: string): string {
 
 function refDisplayName(ref: string): string {
   const idx = ref.lastIndexOf("/");
-  const raw = idx < 0 || idx === ref.length - 1 ? ref : decodePointerToken(ref.slice(idx + 1));
-  return asBoundedString(raw, MAX_SUMMARY_CHARS) ?? raw;
+  const isWhole = idx < 0 || idx === ref.length - 1;
+  const raw = isWhole ? ref : ref.slice(idx + 1);
+  const candidate = raw.length > MAX_SUMMARY_CHARS * 4 ? raw.slice(0, MAX_SUMMARY_CHARS * 4) : raw;
+  const decoded = isWhole ? candidate : decodePointerToken(candidate);
+  return asBoundedString(decoded, MAX_SUMMARY_CHARS) ?? decoded;
 }
 
 /**
@@ -724,11 +740,11 @@ function flushCachedSchemaDiagnostic(
   diagnostics: DiagnosticCollector,
   diagPath: string,
 ): void {
-  if (emitDiagnostics && !entry.diagnosticsEmitted && entry.failureDiagnostic) {
+  if (emitDiagnostics && entry.failureDiagnostic && !entry.failureDiagnostic.emitted) {
     if (!diagnostics.truncated) {
       diagnostics.add(entry.failureDiagnostic.severity, diagPath, entry.failureDiagnostic.message);
     }
-    entry.diagnosticsEmitted = true;
+    entry.failureDiagnostic.emitted = true;
   }
 }
 
@@ -753,30 +769,38 @@ function resolveSchemaRef(
       unresolvedRef: null,
       chainDepth: 0,
       traversedRefs: [],
-      diagnosticsEmitted: true,
     };
   }
 
-  // Only consult raw-level cache when caller has no inherited activeRefs that could alter cycles.
-  if (activeRefs.size === 0 && caches.schemaRefs.has(raw)) {
-    const cached = caches.schemaRefs.get(raw)!;
-    if (cached.chainDepth > remainingHops) {
-      return {
-        value: null,
-        refName: cached.refName,
-        circular: true,
-        externalRef: null,
-        unresolvedRef: null,
-        chainDepth: cached.chainDepth,
-        traversedRefs: cached.traversedRefs,
-        diagnosticsEmitted: true,
-      };
+  // Failed lookups (missing/external/non-object) cannot cycle, so reuse them even when
+  // activeRefs.size > 0; non-failed lookups require activeRefs.size === 0 to stay cycle-exact.
+  const cachedRaw = caches.schemaRefs.get(raw);
+  if (cachedRaw) {
+    if (cachedRaw.failureDiagnostic) {
+      flushCachedSchemaDiagnostic(cachedRaw, emitDiagnostics, diagnostics, diagPath);
+      return cachedRaw;
     }
-    flushCachedSchemaDiagnostic(cached, emitDiagnostics, diagnostics, diagPath);
-    return cached;
+    if (activeRefs.size === 0) {
+      if (cachedRaw.chainDepth > remainingHops) {
+        return {
+          value: null,
+          refName: cachedRaw.refName,
+          circular: true,
+          externalRef: null,
+          unresolvedRef: null,
+          chainDepth: cachedRaw.chainDepth,
+          traversedRefs: cachedRaw.traversedRefs,
+        };
+      }
+      flushCachedSchemaDiagnostic(cachedRaw, emitDiagnostics, diagnostics, diagPath);
+      return cachedRaw;
+    }
   }
 
-  const cachedPointer = caches.pointerResults.get(ref);
+  const isLargeRef = ref.length > MAX_SUMMARY_CHARS;
+  const cachedPointer = isLargeRef
+    ? caches.largePointerResults.get(ref)
+    : caches.pointerResults.get(ref);
   const display = cachedPointer ? cachedPointer.display : refDisplayName(ref);
   const boundedRef = cachedPointer
     ? cachedPointer.boundedRef
@@ -790,7 +814,6 @@ function resolveSchemaRef(
       unresolvedRef: null,
       chainDepth: 1,
       traversedRefs: [ref],
-      diagnosticsEmitted: true,
     };
   }
 
@@ -811,7 +834,6 @@ function resolveSchemaRef(
       unresolvedRef: boundedRef,
       chainDepth: 1,
       traversedRefs: [ref],
-      diagnosticsEmitted: true,
     };
   }
   budgets.refResolutions += 1;
@@ -821,21 +843,27 @@ function resolveSchemaRef(
     resolved = cachedPointer.resolved;
   } else {
     resolved = resolveJsonPointer(root, ref);
-    if (caches.pointerResults.size < MAX_SCHEMA_REF_DIAG_CACHE) {
+    if (isLargeRef) {
+      if (caches.largePointerResults.size < MAX_LARGE_POINTER_CACHE) {
+        caches.largePointerResults.set(ref, { resolved, display, boundedRef });
+      }
+    } else if (caches.pointerResults.size < MAX_SCHEMA_REF_DIAG_CACHE) {
       caches.pointerResults.set(ref, { resolved, display, boundedRef });
     }
   }
   if (!resolved.ok) {
     const safeRef = diagToken(ref);
-    const failureDiagnostic =
+    const failureDiagnostic: FailureDiagnostic =
       resolved.reason === "external"
         ? {
-            severity: "warning" as const,
+            severity: "warning",
             message: `External $ref "${safeRef}" is not fetched in offline viewer mode.`,
+            emitted: emitDiagnostics,
           }
         : {
-            severity: "error" as const,
+            severity: "error",
             message: `Unresolved $ref "${safeRef}" (${resolved.reason}).`,
+            emitted: emitDiagnostics,
           };
     if (emitDiagnostics && !diagnostics.truncated) {
       diagnostics.add(failureDiagnostic.severity, diagPath, failureDiagnostic.message);
@@ -848,10 +876,9 @@ function resolveSchemaRef(
       unresolvedRef: resolved.reason === "external" ? null : boundedRef,
       chainDepth: 1,
       traversedRefs: [ref],
-      diagnosticsEmitted: emitDiagnostics,
       failureDiagnostic,
     };
-    if (activeRefs.size === 0 && canCacheSchemaRef(out, budgets)) {
+    if (canCacheSchemaRef(out, budgets)) {
       caches.schemaRefs.set(raw, out);
     }
     return out;
@@ -866,16 +893,16 @@ function resolveSchemaRef(
       unresolvedRef: null,
       chainDepth: 1,
       traversedRefs: [ref],
-      diagnosticsEmitted: true,
     };
     if (activeRefs.size === 0) caches.schemaRefs.set(raw, out);
     return out;
   }
 
   if (!isRecord(resolved.value)) {
-    const failureDiagnostic = {
-      severity: "error" as const,
+    const failureDiagnostic: FailureDiagnostic = {
+      severity: "error",
       message: `$ref "${diagToken(ref)}" did not resolve to a schema object.`,
+      emitted: emitDiagnostics,
     };
     if (emitDiagnostics && !diagnostics.truncated) {
       diagnostics.add(failureDiagnostic.severity, diagPath, failureDiagnostic.message);
@@ -888,10 +915,9 @@ function resolveSchemaRef(
       unresolvedRef: boundedRef,
       chainDepth: 1,
       traversedRefs: [ref],
-      diagnosticsEmitted: emitDiagnostics,
       failureDiagnostic,
     };
-    if (activeRefs.size === 0 && canCacheSchemaRef(out, budgets)) {
+    if (canCacheSchemaRef(out, budgets)) {
       caches.schemaRefs.set(raw, out);
     }
     return out;
@@ -915,7 +941,6 @@ function resolveSchemaRef(
           unresolvedRef: null,
           chainDepth: cachedTarget.chainDepth,
           traversedRefs: cachedTarget.traversedRefs,
-          diagnosticsEmitted: true,
         };
       } else {
         flushCachedSchemaDiagnostic(cachedTarget, emitDiagnostics, diagnostics, diagPath);
@@ -930,7 +955,6 @@ function resolveSchemaRef(
         unresolvedRef: null,
         chainDepth: cachedTarget.chainDepth,
         traversedRefs: cachedTarget.traversedRefs,
-        diagnosticsEmitted: true,
       };
     } else {
       const nextRefs = new Set(activeRefs);
@@ -958,7 +982,7 @@ function resolveSchemaRef(
         chainDepth: chained.chainDepth + 1,
         traversedRefs,
       };
-      if (activeRefs.size === 0 && canCacheSchemaRef(out, budgets)) {
+      if ((out.failureDiagnostic || activeRefs.size === 0) && canCacheSchemaRef(out, budgets)) {
         caches.schemaRefs.set(raw, out);
       }
       return out;
@@ -972,7 +996,6 @@ function resolveSchemaRef(
       unresolvedRef: null,
       chainDepth: chained.chainDepth + 1,
       traversedRefs,
-      diagnosticsEmitted: true,
     };
     if (activeRefs.size === 0 && canCacheSchemaRef(out, budgets)) {
       caches.schemaRefs.set(raw, out);
@@ -988,7 +1011,6 @@ function resolveSchemaRef(
     unresolvedRef: null,
     chainDepth: 1,
     traversedRefs: [ref],
-    diagnosticsEmitted: true,
   };
   if (activeRefs.size === 0) caches.schemaRefs.set(raw, out);
   return out;
@@ -1352,10 +1374,6 @@ function buildSchemaNode(
   let schema: Record<string, unknown> = rawSchema;
 
   if (typeof getOwn(schema, "$ref") === "string") {
-    const rawRef = String(getOwn(schema, "$ref"));
-    const display = refDisplayName(rawRef);
-    refName = display;
-
     const resolved = resolveSchemaRef(
       root,
       schema,
@@ -1367,27 +1385,29 @@ function buildSchemaNode(
       MAX_REF_DEPTH - depth,
       true,
     );
+    refName = resolved.refName;
     if (
       resolved.externalRef ||
       resolved.unresolvedRef ||
       resolved.circular ||
       resolved.value === null
     ) {
+      const labelBase = refName ?? "ref";
       return {
         name,
         typeLabel:
           asBoundedString(
             resolved.externalRef
-              ? `${refName} (external)`
+              ? `${labelBase} (external)`
               : resolved.circular
-                ? `${refName} (circular)`
-                : `${refName} (unresolved)`,
+                ? `${labelBase} (circular)`
+                : `${labelBase} (unresolved)`,
             MAX_SUMMARY_CHARS,
           ) ?? "unresolved",
         description: asBoundedString(getOwn(schema, "description"), MAX_DESCRIPTION_CHARS),
         required,
         deprecated: getOwn(schema, "deprecated") === true,
-        refName: resolved.refName ?? refName,
+        refName,
         circular: resolved.circular,
         externalRef: resolved.externalRef,
         unresolvedRef: resolved.unresolvedRef,
@@ -1807,6 +1827,9 @@ function serializeSamplePayload(
   }
 
   if (formatted !== null) {
+    if (budgets.serializedSampleChars + formatted.length > MAX_TOTAL_SAMPLE_CHARS) {
+      return null;
+    }
     budgets.serializedSamples += 1;
     budgets.serializedSampleChars += formatted.length;
   }
@@ -2292,6 +2315,7 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
     refObjects: new WeakMap(),
     schemaRefs: new WeakMap(),
     pointerResults: new Map(),
+    largePointerResults: new Map(),
     objectKeys: new WeakMap(),
     oversizedSamples: new WeakSet(),
   };

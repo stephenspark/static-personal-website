@@ -8,26 +8,43 @@ const JSON_TOKEN_RE =
 const MAX_HIGHLIGHT_CHARS = 120_000;
 const MAX_HIGHLIGHT_TOKENS = 4_000;
 
-export function renderHighlightedJson(container: HTMLElement, formattedJson: string): void {
+export interface HighlightBudget {
+  remainingTokens: number;
+}
+
+export function renderHighlightedJson(
+  container: HTMLElement,
+  formattedJson: string,
+  budget?: HighlightBudget,
+): void {
   if (!formattedJson) {
     container.textContent = "";
     return;
   }
 
-  // For massive payloads or truncated JSON (which may cut inside a string literal),
-  // fall back to raw textContent to stay responsive and avoid token-explosion DOM trees.
-  if (formattedJson.length > MAX_HIGHLIGHT_CHARS || formattedJson.endsWith("\n... (truncated)")) {
+  // For massive payloads, exhausted per-operation token budgets, or truncated JSON
+  // (which may cut inside a string literal), fall back to raw textContent to stay
+  // responsive and avoid token-explosion DOM trees.
+  if (
+    formattedJson.length > MAX_HIGHLIGHT_CHARS ||
+    formattedJson.endsWith("\n... (truncated)") ||
+    (budget !== undefined && budget.remainingTokens <= 0)
+  ) {
     container.textContent = formattedJson;
     return;
   }
 
+  const limit = budget
+    ? Math.min(MAX_HIGHLIGHT_TOKENS, budget.remainingTokens)
+    : MAX_HIGHLIGHT_TOKENS;
   const frag = document.createDocumentFragment();
   let lastIndex = 0;
   let tokenCount = 0;
 
   for (const match of formattedJson.matchAll(JSON_TOKEN_RE)) {
     tokenCount += 1;
-    if (tokenCount > MAX_HIGHLIGHT_TOKENS) {
+    if (tokenCount > limit) {
+      if (budget) budget.remainingTokens = 0;
       container.textContent = formattedJson;
       return;
     }
@@ -67,5 +84,8 @@ export function renderHighlightedJson(container: HTMLElement, formattedJson: str
     frag.append(document.createTextNode(formattedJson.slice(lastIndex)));
   }
 
+  if (budget) {
+    budget.remainingTokens = Math.max(0, budget.remainingTokens - tokenCount);
+  }
   container.replaceChildren(frag);
 }

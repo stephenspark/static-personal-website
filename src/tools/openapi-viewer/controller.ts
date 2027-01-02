@@ -1,5 +1,5 @@
 import { copyTextWithFeedback } from "../shared/copy";
-import { renderHighlightedJson } from "../shared/json-highlight";
+import { type HighlightBudget, renderHighlightedJson } from "../shared/json-highlight";
 import { initWorkspaceToggle } from "../shared/workspace";
 import {
   buildCurlSnippet,
@@ -24,6 +24,7 @@ const MAX_EXPAND_ALL_CARDS = 250;
 const MAX_EXPAND_ALL_ROWS = 3_000;
 const MAX_EXPAND_ALL_CHARS = 1_000_000;
 const MAX_VISIBLE_SECURITY_REQS = 20;
+const MAX_OP_HIGHLIGHT_TOKENS = 4_000;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 interface RenderedCard {
@@ -246,6 +247,7 @@ function renderMediaBlock(
   schema: SchemaNode | null,
   sampleJson: string | null,
   regionLabel: string,
+  highlightBudget: HighlightBudget,
 ): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "space-y-2.5 rounded-xl border border-base-content/10 bg-base-100/55 p-3";
@@ -278,7 +280,7 @@ function renderMediaBlock(
     pre.className =
       "dev-code max-h-64 p-3 text-[11px] leading-relaxed whitespace-pre focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary";
     const code = document.createElement("code");
-    renderHighlightedJson(code, sampleJson);
+    renderHighlightedJson(code, sampleJson, highlightBudget);
     pre.appendChild(code);
     wrap.appendChild(pre);
   }
@@ -293,6 +295,7 @@ function buildOperationBody(
 ): { body: HTMLElement; curlEl: HTMLElement } {
   const body = document.createElement("div");
   body.className = "space-y-4 border-t border-base-content/10 px-4 py-4";
+  const highlightBudget: HighlightBudget = { remainingTokens: MAX_OP_HIGHLIGHT_TOKENS };
 
   if (op.description || op.operationId || op.securityRequirements.length > 0) {
     const metaBox = document.createElement("div");
@@ -308,14 +311,15 @@ function buildOperationBody(
       "flex flex-wrap items-center gap-2 font-mono text-[11px] text-base-content/65";
     if (op.operationId) {
       const idChip = document.createElement("span");
-      idChip.className = "rounded-md border border-base-content/10 bg-base-200/50 px-2 py-0.5";
+      idChip.className =
+        "max-w-full rounded-md border border-base-content/10 bg-base-200/50 px-2 py-0.5 break-all";
       idChip.textContent = `operationId: ${op.operationId}`;
       metaRow.appendChild(idChip);
     }
     if (!op.hasExplicitEmptySecurity && op.securityRequirements.length > 0) {
       const secChip = document.createElement("span");
       secChip.className =
-        "rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 text-primary";
+        "max-w-full rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 break-all text-primary";
       const shown = op.securityRequirements.slice(0, MAX_VISIBLE_SECURITY_REQS);
       const remaining = op.securityRequirements.length - shown.length;
       secChip.textContent =
@@ -421,6 +425,7 @@ function buildOperationBody(
           content.schema,
           content.sampleJson,
           `${op.method} ${op.path} request body sample (${content.mediaType})`,
+          highlightBudget,
         ),
       );
     }
@@ -459,6 +464,7 @@ function buildOperationBody(
             content.schema,
             content.sampleJson,
             `${op.method} ${op.path} ${resp.statusCode} response sample (${content.mediaType})`,
+            highlightBudget,
           ),
         );
       }
