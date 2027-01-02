@@ -229,11 +229,13 @@ interface ResolvedSchemaRef {
   readonly chainDepth: number;
   readonly traversedRefs: readonly string[];
   readonly failureDiagnostic?: FailureDiagnostic;
+  readonly hitBudgetLimit?: boolean;
 }
 
 interface ParseCaches {
   readonly scalarPreviews: WeakMap<object, string | null>;
   readonly sampleJson: WeakMap<object, string | null>;
+  readonly stringSamples: Map<string, string | null>;
   readonly requiredSets: WeakMap<object, ReadonlySet<string>>;
   readonly refObjects: WeakMap<object, ResolvedRefObject>;
   readonly schemaRefs: WeakMap<object, ResolvedSchemaRef>;
@@ -519,7 +521,7 @@ function decodePointerToken(segment: string): string {
 
 function decodeDisplaySegment(segment: string): string {
   let candidate = segment;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
+  for (let attempt = 0; attempt <= 4; attempt += 1) {
     try {
       return decodeURIComponent(candidate).replace(/~1/g, "/").replace(/~0/g, "~");
     } catch {
@@ -535,8 +537,9 @@ function refDisplayName(ref: string): string {
   const idx = ref.lastIndexOf("/");
   const isWhole = idx < 0 || idx === ref.length - 1;
   const raw = isWhole ? ref : ref.slice(idx + 1);
+  const wasSliced = !isWhole && raw.length > MAX_SUMMARY_CHARS * 4;
   let candidate = raw;
-  if (!isWhole && raw.length > MAX_SUMMARY_CHARS * 4) {
+  if (wasSliced) {
     candidate = raw.slice(0, MAX_SUMMARY_CHARS * 4);
     const lastCode = candidate.charCodeAt(candidate.length - 1);
     if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
@@ -545,7 +548,11 @@ function refDisplayName(ref: string): string {
   } else if (isWhole && raw.length > MAX_SUMMARY_CHARS * 4) {
     candidate = raw.slice(0, MAX_SUMMARY_CHARS * 4);
   }
-  const decoded = isWhole ? candidate : decodeDisplaySegment(candidate);
+  const decoded = isWhole
+    ? candidate
+    : wasSliced
+      ? decodeDisplaySegment(candidate)
+      : decodePointerToken(candidate);
   return asBoundedString(decoded, MAX_SUMMARY_CHARS) ?? decoded;
 }
 
@@ -683,19 +690,19 @@ function resolveRefObject(
   }
 
   let lookup = caches.pointerResults.get(ref);
-  if (!lookup && budgets.refResolutions >= MAX_REF_RESOLUTIONS) {
-    if (!budgets.refResolutionsTruncated) {
-      budgets.refResolutionsTruncated = true;
-      diagnostics.add(
-        "warning",
-        diagPath,
-        `$ref resolution limit (${MAX_REF_RESOLUTIONS}) reached; remaining references were skipped.`,
-      );
-    }
-    return { value: null, circular: false };
-  }
-  budgets.refResolutions += 1;
   if (!lookup) {
+    if (budgets.refResolutions >= MAX_REF_RESOLUTIONS) {
+      if (!budgets.refResolutionsTruncated) {
+        budgets.refResolutionsTruncated = true;
+        diagnostics.add(
+          "warning",
+          diagPath,
+          `$ref resolution limit (${MAX_REF_RESOLUTIONS}) reached; remaining references were skipped.`,
+        );
+      }
+      return { value: null, circular: false };
+    }
+    budgets.refResolutions += 1;
     lookup = {
       resolved: resolveJsonPointer(root, ref),
       display: refDisplayName(ref),
@@ -762,8 +769,8 @@ function resolveRefObject(
   return out;
 }
 
-function canCacheSchemaRef(out: ResolvedSchemaRef, budgets: ParseBudgets): boolean {
-  return !out.circular && budgets.refResolutions < MAX_REF_RESOLUTIONS;
+function canCacheSchemaRef(out: ResolvedSchemaRef): boolean {
+  return !out.circular && !out.hitBudgetLimit;
 }
 
 function flushCachedSchemaDiagnostic(
@@ -824,6 +831,28 @@ function resolveSchemaRef(
   }
 
   let cachedPointer = caches.pointerResults.get(ref);
+  if (!cachedPointer && budgets.refResolutions >= MAX_REF_RESOLUTIONS) {
+    if (emitDiagnostics && !budgets.refResolutionsTruncated) {
+      budgets.refResolutionsTruncated = true;
+      diagnostics.add(
+        "warning",
+        diagPath,
+        `$ref resolution limit (${MAX_REF_RESOLUTIONS}) reached; remaining references were skipped.`,
+      );
+    }
+    const cheapLabel = asBoundedString(ref, MAX_SUMMARY_CHARS);
+    return {
+      value: null,
+      refName: cheapLabel,
+      circular: false,
+      externalRef: null,
+      unresolvedRef: cheapLabel,
+      chainDepth: 1,
+      traversedRefs: [ref],
+      hitBudgetLimit: true,
+    };
+  }
+
   const display = cachedPointer ? cachedPointer.display : refDisplayName(ref);
   const boundedRef = cachedPointer
     ? cachedPointer.boundedRef
@@ -840,28 +869,8 @@ function resolveSchemaRef(
     };
   }
 
-  if (!cachedPointer && budgets.refResolutions >= MAX_REF_RESOLUTIONS) {
-    if (emitDiagnostics && !budgets.refResolutionsTruncated) {
-      budgets.refResolutionsTruncated = true;
-      diagnostics.add(
-        "warning",
-        diagPath,
-        `$ref resolution limit (${MAX_REF_RESOLUTIONS}) reached; remaining references were skipped.`,
-      );
-    }
-    return {
-      value: null,
-      refName: display,
-      circular: false,
-      externalRef: null,
-      unresolvedRef: boundedRef,
-      chainDepth: 1,
-      traversedRefs: [ref],
-    };
-  }
-  budgets.refResolutions += 1;
-
   if (!cachedPointer) {
+    budgets.refResolutions += 1;
     cachedPointer = {
       resolved: resolveJsonPointer(root, ref),
       display,
@@ -897,7 +906,7 @@ function resolveSchemaRef(
       traversedRefs: [ref],
       failureDiagnostic,
     };
-    if (canCacheSchemaRef(out, budgets)) {
+    if (canCacheSchemaRef(out)) {
       caches.schemaRefs.set(raw, out);
     }
     return out;
@@ -936,7 +945,7 @@ function resolveSchemaRef(
       traversedRefs: [ref],
       failureDiagnostic,
     };
-    if (canCacheSchemaRef(out, budgets)) {
+    if (canCacheSchemaRef(out)) {
       caches.schemaRefs.set(raw, out);
     }
     return out;
@@ -989,7 +998,7 @@ function resolveSchemaRef(
         remainingHops - 1,
         emitDiagnostics,
       );
-      if (canCacheSchemaRef(chained, budgets)) {
+      if (canCacheSchemaRef(chained)) {
         caches.schemaRefs.set(target, chained);
       }
     }
@@ -1001,7 +1010,7 @@ function resolveSchemaRef(
         chainDepth: chained.chainDepth + 1,
         traversedRefs,
       };
-      if ((out.failureDiagnostic || activeRefs.size === 0) && canCacheSchemaRef(out, budgets)) {
+      if ((out.failureDiagnostic || activeRefs.size === 0) && canCacheSchemaRef(out)) {
         caches.schemaRefs.set(raw, out);
       }
       return out;
@@ -1016,7 +1025,7 @@ function resolveSchemaRef(
       chainDepth: chained.chainDepth + 1,
       traversedRefs,
     };
-    if (activeRefs.size === 0 && canCacheSchemaRef(out, budgets)) {
+    if (activeRefs.size === 0 && canCacheSchemaRef(out)) {
       caches.schemaRefs.set(raw, out);
     }
     return out;
@@ -1790,18 +1799,29 @@ function serializeSamplePayload(
 
   let formatted: string | null = null;
   if (typeof payload === "string") {
-    const bounded =
-      payload.length > MAX_SAMPLE_JSON_CHARS ? payload.slice(0, MAX_SAMPLE_JSON_CHARS) : payload;
-    try {
-      const json = JSON.stringify(bounded, null, 2);
-      if (json) {
-        formatted =
-          payload.length > MAX_SAMPLE_JSON_CHARS || json.length > MAX_SAMPLE_JSON_CHARS
-            ? `${json.slice(0, MAX_SAMPLE_JSON_CHARS)}\n... (truncated)`
-            : json;
+    const remainingChars = MAX_TOTAL_SAMPLE_CHARS - budgets.serializedSampleChars;
+    if (Math.min(payload.length + 2, MAX_SAMPLE_JSON_CHARS + 16) > remainingChars) {
+      return null;
+    }
+    if (caches.stringSamples.has(payload)) {
+      formatted = caches.stringSamples.get(payload) ?? null;
+    } else {
+      const bounded =
+        payload.length > MAX_SAMPLE_JSON_CHARS ? payload.slice(0, MAX_SAMPLE_JSON_CHARS) : payload;
+      try {
+        const json = JSON.stringify(bounded, null, 2);
+        if (json) {
+          formatted =
+            payload.length > MAX_SAMPLE_JSON_CHARS || json.length > MAX_SAMPLE_JSON_CHARS
+              ? `${json.slice(0, MAX_SAMPLE_JSON_CHARS)}\n... (truncated)`
+              : json;
+        }
+      } catch {
+        formatted = null;
       }
-    } catch {
-      formatted = null;
+      if (caches.stringSamples.size < MAX_SERIALIZED_SAMPLES && payload.length <= 64_000) {
+        caches.stringSamples.set(payload, formatted);
+      }
     }
   } else if (typeof payload === "object" && payload !== null) {
     if (cache.has(payload)) {
@@ -2330,6 +2350,7 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
   const caches: ParseCaches = {
     scalarPreviews: new WeakMap(),
     sampleJson: new WeakMap(),
+    stringSamples: new Map(),
     requiredSets: new WeakMap(),
     refObjects: new WeakMap(),
     schemaRefs: new WeakMap(),

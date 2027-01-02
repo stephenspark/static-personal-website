@@ -1011,10 +1011,10 @@ export function initOpenApiViewer(): void {
             : "text-primary font-semibold uppercase";
         sev.textContent = diag.severity;
         const path = document.createElement("code");
-        path.className = "text-base-content/80";
+        path.className = "min-w-0 break-all text-base-content/80";
         path.textContent = diag.path;
         const msg = document.createElement("span");
-        msg.className = "text-base-content/70";
+        msg.className = "min-w-0 break-words text-base-content/70";
         msg.textContent = diag.message;
         li.append(sev, path, msg);
         listFrag.appendChild(li);
@@ -1051,7 +1051,7 @@ export function initOpenApiViewer(): void {
         card.append(title, detail);
         if (scheme.description) {
           const desc = document.createElement("p");
-          desc.className = "mt-1 text-[11px] text-base-content/65";
+          desc.className = "mt-1 text-[11px] break-words text-base-content/65";
           desc.textContent = scheme.description;
           card.appendChild(desc);
         }

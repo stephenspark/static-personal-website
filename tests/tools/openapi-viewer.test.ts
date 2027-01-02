@@ -1514,8 +1514,9 @@ describe("openapi-viewer engine", () => {
       ).toBeGreaterThanOrEqual(3_359_000);
     }
 
-    // 2e8. Sliced percent-encoded $ref display names still decode valid leading escapes, and
-    // circular object/schema $refs reuse the unified MAX_REF_RESOLUTIONS pointer cache.
+    // 2e8. Sliced percent-encoded $ref display names decode cleanly (including 4-byte UTF-8 cuts),
+    // unsliced segments preserve literal invalid %, and circular object/schema $refs reuse the
+    // unified MAX_REF_RESOLUTIONS pointer cache without consuming slots on cache hits.
     const encodedRefRes = parseOpenApiSpec(
       JSON.stringify({
         openapi: "3.1.0",
@@ -1532,6 +1533,22 @@ describe("openapi-viewer engine", () => {
                     },
                   },
                 },
+                "201": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      schema: { $ref: `#/components/schemas/${"%20".repeat(679)}%F0%9F%98%80` },
+                    },
+                  },
+                },
+                "202": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      schema: { $ref: "#/components/schemas/foo%20bar%FF" },
+                    },
+                  },
+                },
               },
             },
           },
@@ -1542,8 +1559,13 @@ describe("openapi-viewer engine", () => {
     if (encodedRefRes.ok) {
       const refName =
         encodedRefRes.doc.operations[0]?.responses[0]?.contents[0]?.schema?.refName ?? "";
-      expect(refName).not.toContain("%20");
-      expect(refName.startsWith(" ")).toBe(true);
+      expect(refName).toBe(`${" ".repeat(511)}…`);
+      const utf8RefName =
+        encodedRefRes.doc.operations[0]?.responses[1]?.contents[0]?.schema?.refName ?? "";
+      expect(utf8RefName).toBe(`${" ".repeat(511)}…`);
+      const unslicedRefName =
+        encodedRefRes.doc.operations[0]?.responses[2]?.contents[0]?.schema?.refName ?? "";
+      expect(unslicedRefName).toBe("foo%20bar%FF");
     }
 
     const hugeCircularKey = `c${"~1".repeat(250_000)}`;
@@ -1581,6 +1603,55 @@ describe("openapi-viewer engine", () => {
       }),
     );
     expect(circObjRes.ok).toBe(true);
+    if (circObjRes.ok) {
+      expect(circObjRes.doc.operations).toHaveLength(100);
+      expect(
+        circObjRes.doc.diagnostics.some((d) => d.message.includes("$ref resolution limit")),
+      ).toBe(false);
+    }
+
+    // 2e9. Circular schema $ref reused across >1,000 short refs hits pointer cache without false exhaustion
+    const shortDummySchemas = Object.fromEntries(
+      Array.from({ length: 1_005 }, (_, i) => [`SD${i}`, { type: "string" }]),
+    );
+    const circSchemaCacheRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "CircSchemaCache", version: "1.0.0" },
+        components: {
+          schemas: {
+            ...shortDummySchemas,
+            CA: { $ref: "#/components/schemas/CB" },
+            CB: { $ref: "#/components/schemas/CA" },
+          },
+        },
+        paths: Object.fromEntries(
+          Array.from({ length: 200 }, (_, i) => [
+            `/cs/${i}`,
+            {
+              get: {
+                responses: {
+                  "200": {
+                    description: "ok",
+                    content: {
+                      "application/json": {
+                        schema: { $ref: "#/components/schemas/CA" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          ]),
+        ),
+      }),
+    );
+    expect(circSchemaCacheRes.ok).toBe(true);
+    if (circSchemaCacheRes.ok) {
+      expect(
+        circSchemaCacheRes.doc.diagnostics.some((d) => d.message.includes("$ref resolution limit")),
+      ).toBe(false);
+    }
 
     // 2f. resolveSchemaRef chainDepth > remainingHops returns circular when reused at deeper depth
     const depthSchemas: Record<string, unknown> = {};
