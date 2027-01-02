@@ -253,13 +253,14 @@ import "../../tools/openapi-viewer/styles.css";
                 />
                 <span id="oas-diagnostics-summary"></span>
               </summary>
-              <ul
-                id="oas-diagnostics-list"
+              <div
                 tabindex="0"
                 role="region"
                 aria-label="Validation diagnostics"
-                class="max-h-56 space-y-1.5 overflow-y-auto border-t border-base-content/10 px-3.5 py-3 font-mono text-[11px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-              ></ul>
+                class="max-h-56 overflow-y-auto border-t border-base-content/10 px-3.5 py-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+              >
+                <ul id="oas-diagnostics-list" class="space-y-1.5 font-mono text-[11px]"></ul>
+              </div>
             </details>
 
             <!-- Security schemes -->

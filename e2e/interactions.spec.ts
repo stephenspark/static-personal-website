@@ -629,6 +629,9 @@ test.describe("interactive behaviors", () => {
     );
     await expect(page.locator("#oas-diagnostics-details")).toBeVisible();
     await expect(page.locator("#oas-diagnostics-summary")).toContainText("1 warning");
+    await page.locator("#oas-diagnostics-details > summary").click();
+    await expect(page.locator("#oas-diagnostics-list")).toBeVisible();
+    await expectNoA11yViolations(page);
 
     // File upload: valid .json loads, .yaml rejected, Swagger 2.0 rejected
     await page.locator("#oas-file-input").setInputFiles({

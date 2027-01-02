@@ -1,4 +1,4 @@
-/* Shared scoped primitives for client-side developer utilities (JWT, JSON, URL/Base64) */
+/* Shared scoped primitives for client-side utilities (Image Compressor, JWT, Diff, URL/Base64, OpenAPI) */
 @import "./copy.css";
 
 :root {

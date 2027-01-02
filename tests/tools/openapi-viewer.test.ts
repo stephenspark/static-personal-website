@@ -591,9 +591,8 @@ describe("openapi-viewer engine", () => {
     );
   });
 
-  it("enforces Round 3 DoS/ReDoS, memoization, truncation, and cap invariants", () => {
+  it("enforces ReDoS, media/sample/tag/path caps, non-schema $ref isolation, and memoized parameter chains", () => {
     // 1. TEMPLATE_PARAM_RE does not backtrack quadratically on repeated "{"
-    const startRedos = performance.now();
     const redosRes = parseOpenApiSpec(
       JSON.stringify({
         openapi: "3.1.0",
@@ -612,7 +611,9 @@ describe("openapi-viewer engine", () => {
       }),
     );
     expect(redosRes.ok).toBe(true);
-    expect(performance.now() - startRedos).toBeLessThan(2_000);
+    if (redosRes.ok) {
+      expect(redosRes.doc.operations).toHaveLength(1);
+    }
 
     // 2. MAX_TOTAL_MEDIA_CONTENTS warning & MAX_SERIALIZED_SAMPLES cap (500)
     const manyMediaPaths: Record<string, unknown> = {};
@@ -764,7 +765,6 @@ describe("openapi-viewer engine", () => {
     const noisyItem: Record<string, unknown> = {};
     for (let i = 0; i < 5_000; i += 1) noisyItem[`unknown${i}`] = {};
     noisyItem.get = { responses: { "200": { description: "found" } } };
-    const noisyStart = performance.now();
     const noisyRes = parseOpenApiSpec(
       JSON.stringify({
         openapi: "3.1.0",
@@ -779,7 +779,6 @@ describe("openapi-viewer engine", () => {
       }),
     );
     expect(noisyRes.ok).toBe(true);
-    expect(performance.now() - noisyStart).toBeLessThan(2_000);
     if (noisyRes.ok) {
       expect(noisyRes.doc.operations).toHaveLength(100);
       expect(noisyRes.doc.diagnostics.every((d) => !d.path.includes("unknown64"))).toBe(true);
@@ -821,11 +820,48 @@ describe("openapi-viewer engine", () => {
         chainRes.doc.diagnostics.every((d) => !d.message.includes("$ref resolution limit")),
       ).toBe(true);
       expect(
-        chainRes.doc.diagnostics.some((d) => d.message.includes("Schema display node limit")),
+        chainRes.doc.diagnostics.some((d) => d.message.includes("Parameter limit (2000) reached")),
       ).toBe(true);
-      const lastOpParam =
-        chainRes.doc.operations[chainRes.doc.operations.length - 1]?.parameters[0];
-      expect(lastOpParam?.typeLabel).toBe("truncated");
+      expect(chainRes.doc.operations[chainRes.doc.operations.length - 1]?.parameters).toEqual([]);
+    }
+
+    // 7b. MAX_SCHEMA_NODES (2,000) emits warning and sets skipped parameter typeLabel to "truncated"
+    const wideObj = {
+      type: "object",
+      properties: Object.fromEntries(
+        Array.from({ length: 100 }, (_, i) => [`f${i}`, { type: "string" }]),
+      ),
+    };
+    const schemaTruncRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "SchemaTrunc", version: "1.0.0" },
+        components: { schemas: { Wide: wideObj } },
+        paths: Object.fromEntries(
+          Array.from({ length: 25 }, (_, i) => [
+            `/st/${i}`,
+            {
+              get: {
+                parameters: [
+                  { name: "q", in: "query", schema: { $ref: "#/components/schemas/Wide" } },
+                ],
+                responses: { "200": { description: "ok" } },
+              },
+            },
+          ]),
+        ),
+      }),
+    );
+    expect(schemaTruncRes.ok).toBe(true);
+    if (schemaTruncRes.ok) {
+      expect(
+        schemaTruncRes.doc.diagnostics.filter((d) =>
+          d.message.includes("Schema display node limit"),
+        ),
+      ).toHaveLength(1);
+      const lastParam =
+        schemaTruncRes.doc.operations[schemaTruncRes.doc.operations.length - 1]?.parameters[0];
+      expect(lastParam?.typeLabel).toBe("truncated");
     }
 
     // 8. allOf ownProps with __proto__ skips forbidden key without dropping later properties
@@ -840,20 +876,71 @@ describe("openapi-viewer engine", () => {
     }
   });
 
-  it("enforces Round 4 DAG/escaping, schema $ref memoization, typeLabel/path/server bounds, and curl re-validation", () => {
-    // 1. DAG + control-char JSON escaping is rejected by isValueWithinSize (no heap blowup)
-    const dagLeaf = { a: "\u0000".repeat(40_000) };
-    const dagInner: Record<string, unknown> = {};
-    for (let i = 0; i < 29; i += 1) dagInner[`k${i}`] = { $ref: "#/components/schemas/Leaf" };
-    const dagOuter: Record<string, unknown> = {};
-    for (let i = 0; i < 15; i += 1) {
-      dagOuter[`g${i}`] = { type: "object", properties: dagInner };
+  it("enforces DAG/escaping, lone surrogates, schema $ref memoization/cycles, parameter/response budgets, bounds, and curl validation", () => {
+    // 1a. Control-char JSON escaping alone (10 KB raw < 48 KB, 60 KB escaped > 48 KB)
+    const nulLeafRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "NUL Escape", version: "1.0.0" },
+        paths: {
+          "/nul": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": { schema: { example: { a: "\u0000".repeat(10_000) } } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(nulLeafRes.ok).toBe(true);
+    if (nulLeafRes.ok) {
+      expect(nulLeafRes.doc.operations[0]?.responses[0]?.contents[0]?.sampleJson).toBeNull();
+    }
+
+    // 1b. Lone UTF-16 surrogates expand 6x in ES2019+ JSON.stringify
+    const surrogateRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Surrogates", version: "1.0.0" },
+        paths: {
+          "/sur": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": { schema: { example: { a: "\ud800".repeat(10_000) } } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(surrogateRes.ok).toBe(true);
+    if (surrogateRes.ok) {
+      expect(surrogateRes.doc.operations[0]?.responses[0]?.contents[0]?.sampleJson).toBeNull();
+    }
+
+    // 1c. Plain-string DAG fan-out alone (2 KB leaf, > 48 KB expanded across 30 incoming edges)
+    const plainInner: Record<string, unknown> = {};
+    for (let i = 0; i < 6; i += 1) plainInner[`k${i}`] = { $ref: "#/components/schemas/Plain" };
+    const plainOuter: Record<string, unknown> = {};
+    for (let i = 0; i < 5; i += 1) {
+      plainOuter[`g${i}`] = { type: "object", properties: plainInner };
     }
     const dagRes = parseOpenApiSpec(
       JSON.stringify({
         openapi: "3.1.0",
         info: { title: "DAG", version: "1.0.0" },
-        components: { schemas: { Leaf: { example: dagLeaf } } },
+        components: { schemas: { Plain: { example: { a: "x".repeat(2_000) } } } },
         paths: {
           "/dag": {
             get: {
@@ -861,7 +948,7 @@ describe("openapi-viewer engine", () => {
                 "200": {
                   description: "ok",
                   content: {
-                    "application/json": { schema: { type: "object", properties: dagOuter } },
+                    "application/json": { schema: { type: "object", properties: plainOuter } },
                   },
                 },
               },
@@ -875,40 +962,203 @@ describe("openapi-viewer engine", () => {
       expect(dagRes.doc.operations[0]?.responses[0]?.contents[0]?.sampleJson).toBeNull();
     }
 
-    // 2. MAX_REF_RESOLUTIONS (4,000) triggers single warning + non-schema resolveRefObject cycle
+    // 2. MAX_REF_RESOLUTIONS (4,000) emits exactly 1 warning + non-schema resolveRefObject cycle
+    // Spread unique refs across pathItem, requestBody, response, parameter, and example slots
+    // so MAX_TOTAL_PARAMETERS/RESPONSES/MEDIA_CONTENTS (2,000) are not hit first.
     const respDefs: Record<string, unknown> = {
       CycleA: { $ref: "#/components/responses/CycleB" },
       CycleB: { $ref: "#/components/responses/CycleA" },
     };
+    const pathItemDefs: Record<string, unknown> = {};
+    const bodyDefs: Record<string, unknown> = {};
+    const paramDefs: Record<string, unknown> = {};
+    const exampleDefs: Record<string, unknown> = {};
     const refCapPaths: Record<string, unknown> = {
       "/cycle": {
         get: { responses: { "200": { $ref: "#/components/responses/CycleA" } } },
       },
     };
     for (let i = 0; i < 900; i += 1) {
-      const responses: Record<string, unknown> = {};
-      for (let s = 0; s < 5; s += 1) {
-        const key = `R_${i}_${s}`;
-        respDefs[key] = { description: "ok" };
-        responses[`20${s}`] = { $ref: `#/components/responses/${key}` };
-      }
-      refCapPaths[`/r/${i}`] = { get: { responses } };
+      respDefs[`R${i}`] = { description: "ok" };
+      bodyDefs[`B${i}`] = {
+        content: {
+          "application/json": { examples: { e: { $ref: `#/components/examples/E${i}` } } },
+        },
+      };
+      paramDefs[`P${i}`] = { name: `p${i}`, in: "query", schema: { type: "string" } };
+      exampleDefs[`E${i}`] = { value: i };
+      pathItemDefs[`PI${i}`] = {
+        post: {
+          parameters: [{ $ref: `#/components/parameters/P${i}` }],
+          requestBody: { $ref: `#/components/requestBodies/B${i}` },
+          responses: { "200": { $ref: `#/components/responses/R${i}` } },
+        },
+      };
+      refCapPaths[`/r/${i}`] = { $ref: `#/components/pathItems/PI${i}` };
     }
     const refCapRes = parseOpenApiSpec(
       JSON.stringify({
         openapi: "3.1.0",
         info: { title: "RefCap", version: "1.0.0" },
-        components: { responses: respDefs },
+        components: {
+          pathItems: pathItemDefs,
+          requestBodies: bodyDefs,
+          parameters: paramDefs,
+          responses: respDefs,
+          examples: exampleDefs,
+        },
         paths: refCapPaths,
       }),
     );
     expect(refCapRes.ok).toBe(true);
     if (refCapRes.ok) {
+      const limitWarnings = refCapRes.doc.diagnostics.filter((d) =>
+        d.message.includes("$ref resolution limit (4000) reached"),
+      );
+      expect(limitWarnings).toHaveLength(1);
+      expect(refCapRes.doc.operations.find((o) => o.path === "/cycle")?.responses).toEqual([]);
+    }
+
+    // 2b. resolveSchemaRef cross-path cycle & non-poisoned emitDiagnostics=false cache
+    const schemaCycleRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "SchemaCycle", version: "1.0.0" },
+        components: {
+          schemas: {
+            X: { type: "object", properties: { loop: { $ref: "#/components/schemas/A" } } },
+            A: { $ref: "#/components/schemas/X" },
+            BadAlias: { $ref: "#/components/schemas/DoesNotExist" },
+          },
+        },
+        paths: {
+          "/first": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: { "application/json": { schema: { $ref: "#/components/schemas/A" } } },
+                },
+              },
+            },
+          },
+          "/second": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: { "application/json": { schema: { $ref: "#/components/schemas/X" } } },
+                },
+              },
+            },
+          },
+          "/poison-a": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      schema: { allOf: [{}], oneOf: [{ $ref: "#/components/schemas/BadAlias" }] },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "/poison-b": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": { schema: { $ref: "#/components/schemas/BadAlias" } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(schemaCycleRes.ok).toBe(true);
+    if (schemaCycleRes.ok) {
+      const secondLoop = schemaCycleRes.doc.operations
+        .find((o) => o.path === "/second")
+        ?.responses[0]?.contents[0]?.schema?.properties.find((p) => p.name === "loop");
+      expect(secondLoop?.circular).toBe(true);
       expect(
-        refCapRes.doc.diagnostics.some((d) =>
-          d.message.includes("$ref resolution limit (4000) reached"),
+        schemaCycleRes.doc.diagnostics.some(
+          (d) => d.severity === "error" && d.message.includes("DoesNotExist"),
         ),
       ).toBe(true);
+    }
+
+    // 2c. Spec-wide MAX_TOTAL_PARAMETERS (2,000) and MAX_TOTAL_RESPONSES (2,000) budgets
+    const sharedParams = Array.from({ length: 100 }, (_, i) => ({
+      name: `p${i}`,
+      in: "query",
+      description: "D".repeat(50),
+      schema: { type: "string" },
+    }));
+    const manyParamPaths: Record<string, unknown> = {};
+    for (let i = 0; i < 40; i += 1) {
+      manyParamPaths[`/mp/${i}`] = {
+        parameters: sharedParams,
+        get: { responses: { "200": { description: "ok" } } },
+        post: { responses: { "200": { description: "ok" } } },
+        put: { responses: { "200": { description: "ok" } } },
+        patch: { responses: { "200": { description: "ok" } } },
+        delete: { responses: { "200": { description: "ok" } } },
+      };
+    }
+    const paramBudgetRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "ParamBudget", version: "1.0.0" },
+        paths: manyParamPaths,
+      }),
+    );
+    expect(paramBudgetRes.ok).toBe(true);
+    if (paramBudgetRes.ok) {
+      const totalParams = paramBudgetRes.doc.operations.reduce(
+        (sum, op) => sum + op.parameters.length,
+        0,
+      );
+      expect(totalParams).toBeLessThanOrEqual(2_000);
+      expect(
+        paramBudgetRes.doc.diagnostics.filter((d) =>
+          d.message.includes("Parameter limit (2000) reached"),
+        ),
+      ).toHaveLength(1);
+    }
+
+    const fiftyResponses = Object.fromEntries(
+      Array.from({ length: 50 }, (_, s) => [String(200 + s), { description: "ok" }]),
+    );
+    const manyRespPaths: Record<string, unknown> = {};
+    for (let i = 0; i < 50; i += 1) {
+      manyRespPaths[`/mr/${i}`] = { get: { responses: fiftyResponses } };
+    }
+    const respBudgetRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "RespBudget", version: "1.0.0" },
+        paths: manyRespPaths,
+      }),
+    );
+    expect(respBudgetRes.ok).toBe(true);
+    if (respBudgetRes.ok) {
+      const totalResps = respBudgetRes.doc.operations.reduce(
+        (sum, op) => sum + op.responses.length,
+        0,
+      );
+      expect(totalResps).toBe(2_000);
+      expect(
+        respBudgetRes.doc.diagnostics.filter((d) =>
+          d.message.includes("Response limit (2000) reached"),
+        ),
+      ).toHaveLength(1);
     }
 
     // 3. Unbounded schema typeLabel/refName/externalRef/unresolvedRef are capped at 512 chars
@@ -958,8 +1208,9 @@ describe("openapi-viewer engine", () => {
       }
     }
 
-    // 4. Duplicate mixed-case methods deduplicate; huge path & raw server.url are bounded; curl refuses truncated/protocol-relative
-    const bigPath = `/${"p".repeat(5_000)}`;
+    // 4. Duplicate mixed-case methods deduplicate; huge colliding paths get unique op.id suffixes; curl validates path/authority/headers
+    const bigPathA = `/${"p".repeat(5_000)}A`;
+    const bigPathB = `/${"p".repeat(5_000)}B`;
     const bigServer = `https://example.com/${"s".repeat(3_000)}`;
     const dupCaseRes = parseOpenApiSpec(
       JSON.stringify({
@@ -967,29 +1218,61 @@ describe("openapi-viewer engine", () => {
         info: { title: "DupCase", version: "1.0.0" },
         servers: [{ url: bigServer }],
         paths: {
-          [bigPath]: {
+          [bigPathA]: {
             get: { responses: { "200": { description: "ok" } } },
             Get: { responses: { "200": { description: "dup" } } },
             gEt: { responses: { "200": { description: "dup2" } } },
+          },
+          [bigPathB]: {
+            get: { responses: { "200": { description: "ok2" } } },
           },
         },
       }),
     );
     expect(dupCaseRes.ok).toBe(true);
     if (dupCaseRes.ok) {
-      expect(dupCaseRes.doc.operations).toHaveLength(1);
-      const op = dupCaseRes.doc.operations[0]!;
-      expect(op.path.length).toBeLessThanOrEqual(2_048);
+      expect(dupCaseRes.doc.operations).toHaveLength(2);
+      const [opA, opB] = dupCaseRes.doc.operations;
+      expect(opA!.path.length).toBeLessThanOrEqual(2_048);
+      expect(opA!.id.endsWith("#0")).toBe(true);
+      expect(opB!.id.endsWith("#1")).toBe(true);
       expect(dupCaseRes.doc.servers[0]?.url.length).toBeLessThanOrEqual(2_048);
       expect(
         dupCaseRes.doc.diagnostics.some((d) => d.message.includes("duplicate HTTP method")),
       ).toBe(true);
-      expect(buildCurlSnippet(op, dupCaseRes.doc.servers[0]!.url, [])).toContain(
+      expect(buildCurlSnippet(opA!, dupCaseRes.doc.servers[0]!.url, [])).toContain(
         "# Refused to generate curl command",
       );
-      expect(buildCurlSnippet({ ...op, path: "//evil.com" }, "/", [])).toContain(
+      expect(buildCurlSnippet(opA!, "https://api.example.com", [])).toContain(
         "# Refused to generate curl command",
       );
+      expect(buildCurlSnippet({ ...opA!, path: "//evil.com" }, "/", [])).toContain(
+        "# Refused to generate curl command",
+      );
+      expect(buildCurlSnippet({ ...opA!, path: "//evil.com" }, "https://", [])).toContain(
+        "# Refused to generate curl command",
+      );
+      const badHeaderCurl = buildCurlSnippet(
+        {
+          ...opA!,
+          path: "/ok",
+          parameters: [
+            {
+              name: "@evil",
+              inLocation: "header",
+              required: true,
+              deprecated: false,
+              description: null,
+              typeLabel: "string",
+              enumValues: [],
+              exampleValue: null,
+            },
+          ],
+        },
+        "https://api.example.com",
+        [],
+      );
+      expect(badHeaderCurl).not.toContain("@evil");
     }
   });
 

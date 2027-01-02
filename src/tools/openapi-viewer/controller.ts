@@ -493,8 +493,6 @@ function buildOperationBody(
 function createOperationCard(
   op: OpenApiOperation,
   tag: string,
-  getBaseUrl: () => string,
-  doc: ParsedOpenApiDoc,
   haystackCache: WeakMap<OpenApiOperation, string>,
 ): RenderedCard {
   const details = document.createElement("details");
@@ -563,15 +561,6 @@ function createOperationCard(
     visible: true,
     lastOpen: false,
   };
-
-  details.addEventListener("toggle", () => {
-    if (details.open && !card.hydrated) {
-      const { body, curlEl } = buildOperationBody(op, getBaseUrl, doc);
-      card.curlEl = curlEl;
-      card.hydrated = true;
-      details.appendChild(body);
-    }
-  });
 
   return card;
 }
@@ -719,7 +708,6 @@ export function initOpenApiViewer(): void {
     errorEl.textContent = message;
     errorEl.hidden = false;
     jsonInput.setAttribute("aria-invalid", "true");
-    announce(message);
   };
 
   const cancelPendingParse = (): void => {
@@ -822,7 +810,7 @@ export function initOpenApiViewer(): void {
       opsList.className = "space-y-2";
       const cards: RenderedCard[] = [];
       for (const op of group.operations) {
-        const card = createOperationCard(op, group.name, getBaseUrl, doc, haystackCache);
+        const card = createOperationCard(op, group.name, haystackCache);
         cards.push(card);
         nextCardByDetails.set(card.details, card);
         opsList.appendChild(card.details);
@@ -1055,11 +1043,11 @@ export function initOpenApiViewer(): void {
   const handleWorkerFailure = (): void => {
     terminateWorker();
     workerDisabled = true;
+    if (!parseInFlight) return;
     if (debounceTimer !== null) {
       window.clearTimeout(debounceTimer);
       debounceTimer = null;
     }
-    if (!parseInFlight) return;
     if (latestRawText.trim().length > 0) {
       applyResult(parseOpenApiSpec(latestRawText));
     } else {
@@ -1288,7 +1276,14 @@ export function initOpenApiViewer(): void {
       const target = event.target;
       if (!(target instanceof HTMLDetailsElement)) return;
       const card = cardByDetails.get(target);
-      if (!card || card.lastOpen === target.open) return;
+      if (!card) return;
+      if (target.open && !card.hydrated && activeDoc) {
+        const { body, curlEl } = buildOperationBody(card.op, getBaseUrl, activeDoc);
+        card.curlEl = curlEl;
+        card.hydrated = true;
+        target.appendChild(body);
+      }
+      if (card.lastOpen === target.open) return;
       card.lastOpen = target.open;
       if (card.visible) {
         visibleOpenCount += target.open ? 1 : -1;
