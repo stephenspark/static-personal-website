@@ -27,6 +27,8 @@ interface RenderedCard {
   readonly haystack: string;
   curlEl: HTMLElement | null;
   hydrated: boolean;
+  visible: boolean;
+  lastOpen: boolean;
 }
 
 interface RenderedGroup {
@@ -493,6 +495,7 @@ function createOperationCard(
   tag: string,
   getBaseUrl: () => string,
   doc: ParsedOpenApiDoc,
+  haystackCache: WeakMap<OpenApiOperation, string>,
 ): RenderedCard {
   const details = document.createElement("details");
   details.className =
@@ -535,16 +538,20 @@ function createOperationCard(
 
   details.appendChild(summary);
 
-  const haystack = [
-    op.method,
-    op.path,
-    op.summary ?? "",
-    op.description ?? "",
-    op.operationId ?? "",
-    ...op.tags,
-  ]
-    .join(" ")
-    .toLowerCase();
+  let haystack = haystackCache.get(op);
+  if (haystack === undefined) {
+    haystack = [
+      op.method,
+      op.path,
+      op.summary ?? "",
+      op.description ?? "",
+      op.operationId ?? "",
+      ...op.tags,
+    ]
+      .join(" ")
+      .toLowerCase();
+    haystackCache.set(op, haystack);
+  }
 
   const card: RenderedCard = {
     details,
@@ -553,6 +560,8 @@ function createOperationCard(
     haystack,
     curlEl: null,
     hydrated: false,
+    visible: true,
+    lastOpen: false,
   };
 
   details.addEventListener("toggle", () => {
@@ -616,6 +625,9 @@ export function initOpenApiViewer(): void {
 
   let activeDoc: ParsedOpenApiDoc | null = null;
   let renderedGroups: RenderedGroup[] = [];
+  let cardByDetails = new WeakMap<HTMLDetailsElement, RenderedCard>();
+  let visibleCount = 0;
+  let visibleOpenCount = 0;
   let activeTag: string | null = null;
   let inputCollapsed = false;
   let requestSeq = 0;
@@ -624,7 +636,6 @@ export function initOpenApiViewer(): void {
   let switchToPreviewOnOk = false;
   let parseInFlight = false;
   let workerDisabled = false;
-  let syncQueued = false;
   let debounceTimer: number | null = null;
   let searchDebounceTimer: number | null = null;
   let filterAnnounceTimer: number | null = null;
@@ -659,9 +670,24 @@ export function initOpenApiViewer(): void {
     }
   };
 
+  const cancelFilterTimers = (): void => {
+    if (searchDebounceTimer !== null) {
+      window.clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = null;
+    }
+    if (filterAnnounceTimer !== null) {
+      window.clearTimeout(filterAnnounceTimer);
+      filterAnnounceTimer = null;
+    }
+  };
+
   const clearDocsDom = (): void => {
+    cancelFilterTimers();
     activeDoc = null;
     renderedGroups = [];
+    cardByDetails = new WeakMap();
+    visibleCount = 0;
+    visibleOpenCount = 0;
     docsEl.hidden = true;
     emptyState.hidden = false;
     apiTitleEl.textContent = "";
@@ -696,13 +722,6 @@ export function initOpenApiViewer(): void {
     announce(message);
   };
 
-  const cancelFilterAnnouncement = (): void => {
-    if (filterAnnounceTimer !== null) {
-      window.clearTimeout(filterAnnounceTimer);
-      filterAnnounceTimer = null;
-    }
-  };
-
   const cancelPendingParse = (): void => {
     if (debounceTimer !== null) {
       window.clearTimeout(debounceTimer);
@@ -716,30 +735,17 @@ export function initOpenApiViewer(): void {
   };
 
   const syncToggleAllButton = (): void => {
-    let hasVisible = false;
-    let allOpen = true;
-    for (const group of renderedGroups) {
-      if (group.section.hidden) continue;
-      for (const card of group.cards) {
-        if (card.details.hidden) continue;
-        hasVisible = true;
-        if (!card.details.open) {
-          allOpen = false;
-          break;
-        }
-      }
-      if (hasVisible && !allOpen) break;
-    }
-    const expanded = hasVisible && allOpen;
+    const expanded = visibleCount > 0 && visibleOpenCount === visibleCount;
     toggleAllBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
     toggleAllBtn.textContent = expanded ? "Collapse all" : "Expand all";
-    toggleAllBtn.disabled = !hasVisible;
+    toggleAllBtn.disabled = visibleCount === 0;
   };
 
   const applyFilters = (announceCount = false): void => {
     const rawQuery = searchInput.value.trim();
     const query = rawQuery.toLowerCase();
     let totalVisible = 0;
+    let totalVisibleOpen = 0;
 
     for (const group of renderedGroups) {
       const tagMatches = activeTag === null || group.tag === activeTag;
@@ -747,8 +753,13 @@ export function initOpenApiViewer(): void {
 
       for (const card of group.cards) {
         const visible = tagMatches && (!query || card.haystack.includes(query));
+        card.visible = visible;
+        card.lastOpen = card.details.open;
         card.details.hidden = !visible;
-        if (visible) groupVisible += 1;
+        if (visible) {
+          groupVisible += 1;
+          if (card.lastOpen) totalVisibleOpen += 1;
+        }
       }
 
       group.section.hidden = groupVisible === 0;
@@ -756,11 +767,13 @@ export function initOpenApiViewer(): void {
       totalVisible += groupVisible;
     }
 
+    visibleCount = totalVisible;
+    visibleOpenCount = totalVisibleOpen;
     filterEmptyEl.hidden = totalVisible > 0;
     syncToggleAllButton();
 
     if (announceCount) {
-      cancelFilterAnnouncement();
+      cancelFilterTimers();
       filterAnnounceTimer = window.setTimeout(() => {
         filterAnnounceTimer = null;
         if (totalVisible === 0) {
@@ -777,6 +790,8 @@ export function initOpenApiViewer(): void {
   const buildOperationGroups = (doc: ParsedOpenApiDoc): void => {
     const frag = document.createDocumentFragment();
     const groups: RenderedGroup[] = [];
+    const nextCardByDetails = new WeakMap<HTMLDetailsElement, RenderedCard>();
+    const haystackCache = new WeakMap<OpenApiOperation, string>();
 
     for (const [groupIdx, group] of doc.tags.entries()) {
       const section = document.createElement("section");
@@ -807,8 +822,9 @@ export function initOpenApiViewer(): void {
       opsList.className = "space-y-2";
       const cards: RenderedCard[] = [];
       for (const op of group.operations) {
-        const card = createOperationCard(op, group.name, getBaseUrl, doc);
+        const card = createOperationCard(op, group.name, getBaseUrl, doc, haystackCache);
         cards.push(card);
+        nextCardByDetails.set(card.details, card);
         opsList.appendChild(card.details);
       }
       section.appendChild(opsList);
@@ -816,6 +832,7 @@ export function initOpenApiViewer(): void {
       groups.push({ section, countEl, tag: group.name, cards });
     }
 
+    cardByDetails = nextCardByDetails;
     renderedGroups = groups;
     groupsEl.replaceChildren(frag);
     applyFilters();
@@ -873,7 +890,7 @@ export function initOpenApiViewer(): void {
   };
 
   const renderDoc = (doc: ParsedOpenApiDoc): void => {
-    cancelFilterAnnouncement();
+    cancelFilterTimers();
     activeDoc = doc;
     if (activeTag !== null && !doc.tags.some((t) => t.name === activeTag)) {
       activeTag = null;
@@ -1014,6 +1031,7 @@ export function initOpenApiViewer(): void {
 
   const applyResult = (result: OpenApiParseResult): void => {
     parseInFlight = false;
+    latestRawText = "";
     parsingBadge.hidden = true;
     const shouldSwitch = switchToPreviewOnOk;
     switchToPreviewOnOk = false;
@@ -1174,6 +1192,7 @@ export function initOpenApiViewer(): void {
 
   loadSampleBtn.addEventListener("click", () => {
     fileLoadSeq += 1;
+    cancelFilterTimers();
     setFilename("trail-notes-openapi.json");
     jsonInput.value = SAMPLE_OPENAPI_JSON;
     searchInput.value = "";
@@ -1184,12 +1203,8 @@ export function initOpenApiViewer(): void {
   clearBtn.addEventListener("click", () => {
     fileLoadSeq += 1;
     cancelPendingParse();
-    cancelFilterAnnouncement();
+    cancelFilterTimers();
     terminateWorker();
-    if (searchDebounceTimer !== null) {
-      window.clearTimeout(searchDebounceTimer);
-      searchDebounceTimer = null;
-    }
     setFilename("");
     jsonInput.value = "";
     searchInput.value = "";
@@ -1257,27 +1272,26 @@ export function initOpenApiViewer(): void {
           card.hydrated = true;
           card.details.appendChild(body);
         }
+        card.lastOpen = expand;
         card.details.open = expand;
       }
     }
+    visibleOpenCount = expand ? visibleCount : 0;
     syncToggleAllButton();
   });
 
   groupsEl.addEventListener(
     "toggle",
     (event) => {
-      if (
-        syncQueued ||
-        !(event.target instanceof HTMLDetailsElement) ||
-        !event.target.classList.contains("oas-op")
-      ) {
-        return;
-      }
-      syncQueued = true;
-      queueMicrotask(() => {
-        syncQueued = false;
+      const target = event.target;
+      if (!(target instanceof HTMLDetailsElement)) return;
+      const card = cardByDetails.get(target);
+      if (!card || card.lastOpen === target.open) return;
+      card.lastOpen = target.open;
+      if (card.visible) {
+        visibleOpenCount += target.open ? 1 : -1;
         syncToggleAllButton();
-      });
+      }
     },
     { capture: true },
   );
@@ -1289,11 +1303,7 @@ export function initOpenApiViewer(): void {
       window.clearTimeout(debounceTimer);
       debounceTimer = null;
     }
-    if (searchDebounceTimer !== null) {
-      window.clearTimeout(searchDebounceTimer);
-      searchDebounceTimer = null;
-    }
-    cancelFilterAnnouncement();
+    cancelFilterTimers();
     if (parseInFlight) {
       requestSeq += 1;
       parseInFlight = false;

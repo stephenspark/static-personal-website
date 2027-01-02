@@ -494,16 +494,16 @@ describe("openapi-viewer engine", () => {
       expect(objMedia?.sampleJson).toBeNull();
     }
 
-    // 6. Diagnostics cap stops at 200
-    const badPath: Record<string, unknown> = {};
+    // 6. Diagnostics cap stops at 200 (spread across paths to stay within MAX_PATH_ITEM_KEY_SCAN)
+    const badPaths: Record<string, unknown> = {};
     for (let i = 0; i < 250; i += 1) {
-      badPath[`badmethod${i}`] = {};
+      badPaths[`/x/${i}`] = { badmethod: {} };
     }
     const diagRes = parseOpenApiSpec(
       JSON.stringify({
         openapi: "3.1.0",
         info: { title: "Diag Cap", version: "1.0.0" },
-        paths: { "/x": badPath },
+        paths: badPaths,
       }),
     );
     expect(diagRes.ok).toBe(true);
@@ -559,6 +559,14 @@ describe("openapi-viewer engine", () => {
             url: `https://${"{a}".repeat(100)}`,
             variables: { a: { default: "A".repeat(400) } },
           },
+          {
+            url: "https://{big}.example.com",
+            variables: { big: { default: "A".repeat(600) } },
+          },
+          {
+            url: `https://${"x".repeat(2_200)}/{env}`,
+            variables: { env: { default: "api" } },
+          },
         ],
         paths: {},
       }),
@@ -567,7 +575,254 @@ describe("openapi-viewer engine", () => {
     if (!result.ok) return;
     expect(result.doc.servers[0]?.url).toBe("https://api.example.com/v2");
     expect(result.doc.servers[1]?.url).toContain("{a}");
-    expect(result.doc.diagnostics.some((d) => d.message.includes("exceeded"))).toBe(true);
+    expect(result.doc.servers[2]?.url).toContain("{big}");
+    expect(result.doc.servers[3]?.url).toContain("{env}");
+    expect(
+      result.doc.diagnostics.some((d) =>
+        d.message.includes('Server variable "big" default exceeded 512'),
+      ),
+    ).toBe(true);
+    expect(
+      result.doc.diagnostics.some((d) => d.message.includes("Expanded server URL exceeded 2048")),
+    ).toBe(true);
+    expect(result.doc.diagnostics.some((d) => d.message.includes("Server URL exceeded 2048"))).toBe(
+      true,
+    );
+  });
+
+  it("enforces Round 3 DoS/ReDoS, memoization, truncation, and cap invariants", () => {
+    // 1. TEMPLATE_PARAM_RE does not backtrack quadratically on repeated "{"
+    const startRedos = performance.now();
+    const redosRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "ReDoS", version: "1.0.0" },
+        servers: [
+          {
+            url: `${"{".repeat(40_000)}/}`,
+            variables: { a: { default: "x" } },
+          },
+        ],
+        paths: {
+          [`/${"{".repeat(40_000)}/}`]: {
+            get: { responses: { "200": { description: "ok" } } },
+          },
+        },
+      }),
+    );
+    expect(redosRes.ok).toBe(true);
+    expect(performance.now() - startRedos).toBeLessThan(2_000);
+
+    // 2. MAX_TOTAL_MEDIA_CONTENTS warning & MAX_SERIALIZED_SAMPLES cap (500)
+    const manyMediaPaths: Record<string, unknown> = {};
+    const tenMedia = Object.fromEntries(
+      Array.from({ length: 10 }, (_, i) => [`application/vnd.t${i}+json`, { example: { idx: i } }]),
+    );
+    for (let i = 0; i < 210; i += 1) {
+      manyMediaPaths[`/m/${i}`] = {
+        get: { responses: { "200": { description: "ok", content: tenMedia } } },
+      };
+    }
+    const mediaRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Media Cap", version: "1.0.0" },
+        paths: manyMediaPaths,
+      }),
+    );
+    expect(mediaRes.ok).toBe(true);
+    if (mediaRes.ok) {
+      expect(
+        mediaRes.doc.diagnostics.some((d) =>
+          d.message.includes("Media content limit (2000) reached"),
+        ),
+      ).toBe(true);
+    }
+
+    const sampleCapPaths: Record<string, unknown> = {};
+    for (let i = 0; i < 510; i += 1) {
+      sampleCapPaths[`/s/${i}`] = {
+        get: {
+          responses: {
+            "200": {
+              description: "ok",
+              content: { "application/json": { example: { n: i } } },
+            },
+          },
+        },
+      };
+    }
+    const sampleCapRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Sample Cap", version: "1.0.0" },
+        paths: sampleCapPaths,
+      }),
+    );
+    expect(sampleCapRes.ok).toBe(true);
+    if (sampleCapRes.ok) {
+      const nonNullSamples = sampleCapRes.doc.operations.filter(
+        (op) => op.responses[0]?.contents[0]?.sampleJson !== null,
+      ).length;
+      expect(nonNullSamples).toBe(500);
+    }
+
+    // 3. MAX_OP_TAG_SCAN drops distinct tags past index 199
+    const scanRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Tag Scan", version: "1.0.0" },
+        paths: {
+          "/scan": {
+            get: {
+              tags: [...Array.from({ length: 205 }, () => "dup"), "after-cap"],
+              responses: { "200": { description: "ok" } },
+            },
+          },
+        },
+      }),
+    );
+    expect(scanRes.ok).toBe(true);
+    if (scanRes.ok) {
+      expect(scanRes.doc.operations[0]?.tags).toEqual(["dup"]);
+    }
+
+    // 4. Non-schema $ref skips sibling merging; prose fields and diagnostic fields are bounded
+    const nonSchemaRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "T".repeat(700), version: "1.0.0" },
+        components: {
+          parameters: {
+            Shared: {
+              name: "id",
+              in: "query",
+              description: "D".repeat(10_000),
+              schema: { type: "string" },
+            },
+          },
+        },
+        paths: {
+          "/ref-param": {
+            get: {
+              summary: "S".repeat(800),
+              description: "P".repeat(10_000),
+              parameters: [
+                {
+                  $ref: "#/components/parameters/Shared",
+                  description: "sibling should be ignored",
+                },
+              ],
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      schema: { $ref: `https://evil.example/${"a".repeat(1_000)}` },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(nonSchemaRes.ok).toBe(true);
+    if (nonSchemaRes.ok) {
+      expect(nonSchemaRes.doc.title.length).toBeLessThanOrEqual(512);
+      const op = nonSchemaRes.doc.operations[0];
+      expect(op?.summary?.length).toBeLessThanOrEqual(512);
+      expect(op?.description?.length).toBeLessThanOrEqual(8_192);
+      expect(op?.parameters[0]?.description?.length).toBeLessThanOrEqual(8_192);
+      expect(op?.parameters[0]?.description).not.toBe("sibling should be ignored");
+      const extDiag = nonSchemaRes.doc.diagnostics.find((d) => d.message.includes("External $ref"));
+      expect(extDiag?.message.length).toBeLessThanOrEqual(512);
+    }
+
+    // 5. MAX_PATHS emits warning when > 2,000 paths are present
+    const overPaths: Record<string, unknown> = {};
+    for (let i = 0; i < 2_005; i += 1) {
+      overPaths[`/empty/${i}`] = {};
+    }
+    const overPathsRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Many Paths", version: "1.0.0" },
+        paths: overPaths,
+      }),
+    );
+    expect(overPathsRes.ok).toBe(true);
+    if (overPathsRes.ok) {
+      expect(
+        overPathsRes.doc.diagnostics.some((d) => d.message.includes("Paths limit (2000) reached")),
+      ).toBe(true);
+    }
+
+    // 6. Unrecognized pathItem keys are bounded yet still discover lowercase HTTP methods
+    const noisyItem: Record<string, unknown> = {};
+    for (let i = 0; i < 5_000; i += 1) noisyItem[`unknown${i}`] = {};
+    noisyItem.get = { responses: { "200": { description: "found" } } };
+    const noisyStart = performance.now();
+    const noisyRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Noisy", version: "1.0.0" },
+        components: { pathItems: { Noisy: noisyItem } },
+        paths: Object.fromEntries(
+          Array.from({ length: 100 }, (_, i) => [
+            `/n/${i}`,
+            { $ref: "#/components/pathItems/Noisy" },
+          ]),
+        ),
+      }),
+    );
+    expect(noisyRes.ok).toBe(true);
+    expect(performance.now() - noisyStart).toBeLessThan(2_000);
+    if (noisyRes.ok) {
+      expect(noisyRes.doc.operations).toHaveLength(100);
+    }
+
+    // 7. 31-hop shared parameter $ref chain is memoized via WeakMap and completes quickly
+    const chainParams: Record<string, unknown> = {};
+    for (let i = 0; i < 31; i += 1) {
+      chainParams[`P${i}`] =
+        i < 30
+          ? { $ref: `#/components/parameters/P${i + 1}` }
+          : { name: "x", in: "query", schema: { type: "string" } };
+    }
+    const chainStart = performance.now();
+    const chainRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Chain", version: "1.0.0" },
+        components: {
+          parameters: chainParams,
+          pathItems: {
+            S: {
+              parameters: Array.from({ length: 50 }, () => ({
+                $ref: "#/components/parameters/P0",
+              })),
+            },
+          },
+        },
+        paths: Object.fromEntries(
+          Array.from({ length: 500 }, (_, i) => [`/c/${i}`, { $ref: "#/components/pathItems/S" }]),
+        ),
+      }),
+    );
+    expect(chainRes.ok).toBe(true);
+    expect(performance.now() - chainStart).toBeLessThan(2_000);
+
+    // 8. allOf ownProps with __proto__ skips forbidden key without dropping later properties
+    const allOfProtoRes = parseOpenApiSpec(
+      '{"openapi":"3.1.0","info":{"title":"Proto","version":"1.0.0"},"paths":{"/p":{"post":{"requestBody":{"content":{"application/json":{"schema":{"allOf":[{"type":"object","properties":{"a":{"type":"string"}}}],"properties":{"__proto__":{"type":"string"},"after":{"type":"string"}}}}}},"responses":{"200":{"description":"ok"}}}}}}',
+    );
+    expect(allOfProtoRes.ok).toBe(true);
+    if (allOfProtoRes.ok) {
+      const sample = allOfProtoRes.doc.operations[0]?.requestBody?.contents[0]?.sampleJson;
+      expect(sample).toContain('"after": "string"');
+    }
   });
 
   it("builds shell-safe curl snippets, blocks option/scheme injection, handles HEAD & apiKey query/cookie, and strips control/bidi chars", () => {
@@ -638,6 +893,15 @@ describe("openapi-viewer engine", () => {
     );
     expect(headQuery).not.toContain("--data-raw");
     expect(headQuery).not.toContain("Content-Type");
+
+    // GET also omits Content-Type / --data-raw so curl does not silently switch to POST
+    const getWithBody = buildCurlSnippet(
+      { ...postOp, method: "GET", path: "/search", parameters: [] },
+      "https://api.example.com",
+      [],
+    );
+    expect(getWithBody).not.toContain("--data-raw");
+    expect(getWithBody).not.toContain("Content-Type");
 
     const cookieKey = buildCurlSnippet(
       {
