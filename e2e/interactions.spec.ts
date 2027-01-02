@@ -217,7 +217,7 @@ test.describe("interactive behaviors", () => {
     await waitForPageReady(page);
 
     const visibleCards = page.locator("li[data-tool-category]:not([hidden])");
-    await expect(visibleCards).toHaveCount(5);
+    await expect(visibleCards).toHaveCount(6);
 
     // Every pair of cards in the same desktop grid row must share the exact same bottom tag baseline
     const tagBottoms = await page
@@ -225,15 +225,16 @@ test.describe("interactive behaviors", () => {
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().bottom)));
     expect(Math.abs((tagBottoms[0] ?? 0) - (tagBottoms[1] ?? 0))).toBeLessThanOrEqual(1);
     expect(Math.abs((tagBottoms[2] ?? 0) - (tagBottoms[3] ?? 0))).toBeLessThanOrEqual(1);
+    expect(Math.abs((tagBottoms[4] ?? 0) - (tagBottoms[5] ?? 0))).toBeLessThanOrEqual(1);
 
     await page.locator('button[data-tool-category-filter="Developer"]').click();
-    await expect(visibleCards).toHaveCount(3);
+    await expect(visibleCards).toHaveCount(4);
 
     await page.locator('button[data-tool-category-filter="Everyday"]').click();
     await expect(visibleCards).toHaveCount(2);
 
     await page.locator('button[data-tool-category-filter="all"]').click();
-    await expect(visibleCards).toHaveCount(5);
+    await expect(visibleCards).toHaveCount(6);
   });
 
   test("jwt decoder decodes claims, verifies HS256 locally via Web Crypto, and never writes to localStorage", async ({
@@ -469,6 +470,414 @@ test.describe("interactive behaviors", () => {
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: "Stephen Park" })).toBeVisible();
   });
+
+  test("diff checker toggles full-width Focus Mode without persisting to localStorage", async ({
+    page,
+  }) => {
+    await page.goto("/tools/diff-checker");
+    await waitForPageReady(page);
+
+    const toggle = page.locator("#diff-workspace-toggle");
+    const html = page.locator("html");
+    const footer = page.locator("footer");
+
+    const initialMainWidth = await page
+      .locator("main")
+      .evaluate((el) => el.getBoundingClientRect().width);
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(footer).toBeVisible();
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(html).toHaveAttribute("data-workspace", "expanded");
+    await expect(footer).toBeHidden();
+    const expandedMainWidth = await page
+      .locator("main")
+      .evaluate((el) => el.getBoundingClientRect().width);
+    expect(expandedMainWidth).toBeGreaterThan(initialMainWidth);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(html).not.toHaveAttribute("data-workspace");
+    await expect(footer).toBeVisible();
+
+    const stored = await page.evaluate(() => localStorage.getItem("stephenpark:tool:diff-checker"));
+    expect(stored).toBeNull();
+  });
+
+  test("openapi viewer loads example, filters, expands endpoints, toggles input & Focus Mode, rejects Swagger 2.0, uploads files, and stays in-memory", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    if (browserName === "chromium") {
+      await context.grantPermissions(["clipboard-write"]);
+    }
+    await page.goto("/tools/openapi-viewer");
+    await waitForPageReady(page);
+
+    await page.locator("#oas-load-sample").click();
+    await expect(page.locator("#oas-api-title")).toHaveText("Trail Notes API");
+    const visibleOps = page.locator("details.oas-op:not([hidden])");
+    await expect(visibleOps).toHaveCount(4);
+
+    // Filter by tag and debounced search (preserves cards via hidden attribute)
+    await page.locator('button[data-oas-tag="Reports"]').click();
+    await expect(visibleOps).toHaveCount(2);
+    await page.locator("#oas-search").fill("create");
+    await expect(visibleOps).toHaveCount(1);
+    await expect(page.locator("#oas-live-region")).toContainText("Showing 1 endpoint");
+
+    // Expand all hydrates body lazily and syncs aria-expanded on individual collapse
+    const toggleAll = page.locator("#oas-toggle-all");
+    await toggleAll.click();
+    await expect(toggleAll).toHaveAttribute("aria-expanded", "true");
+    await expect(visibleOps.first()).toHaveAttribute("open", "");
+    await expect(visibleOps.first().locator("[data-oas-curl]")).toContainText(
+      "https://api.example.com/v1/reports",
+    );
+
+    // Switching server updates copyable curl URL dynamically
+    await page.locator("#oas-server-select").selectOption("https://staging-api.example.com/v1");
+    await expect(visibleOps.first().locator("[data-oas-curl]")).toContainText(
+      "https://staging-api.example.com/v1/reports",
+    );
+
+    // Copy button triggers accessible live status feedback (disambiguated per WCAG 2.5.3)
+    const copyCurlBtn = visibleOps.first().getByRole("button", { name: /Copy curl/ });
+    await expect(copyCurlBtn).toHaveAttribute("aria-label", "Copy curl for POST /reports");
+    await copyCurlBtn.click();
+    const copyTip = copyCurlBtn.locator("..").locator("[data-copy-tip]");
+    if (browserName === "chromium") {
+      await expect(copyCurlBtn).toHaveAttribute("data-copied", "");
+      await expect(copyTip).toContainText("Copied");
+    } else {
+      // Non-Chromium headless browsers may deny clipboard writes without user-gesture config
+      await expect(copyTip).toHaveText(/^(Copied|Copy failed)\u00A0?$/);
+    }
+
+    await visibleOps.first().locator("summary").click();
+    await expect(toggleAll).toHaveAttribute("aria-expanded", "false");
+
+    // Clear filters & expand one card for deterministic visual/a11y check (dark + silk)
+    await page.locator("#oas-search").fill("");
+    await expect(visibleOps).toHaveCount(2);
+    await page.locator("button[data-oas-tag-all]").click();
+    await expect(visibleOps).toHaveCount(4);
+    const targetCard = visibleOps.nth(2);
+    if ((await targetCard.getAttribute("open")) === null) {
+      await targetCard.locator("summary").click();
+    }
+    await expect(targetCard).toHaveAttribute("open", "");
+    await expectNoA11yViolations(page);
+    await captureVisual(page, "tools-openapi-viewer-sample", { fullPage: true });
+
+    await page.evaluate(async () => {
+      document.documentElement.setAttribute("data-theme", "silk");
+      await Promise.allSettled(
+        document.documentElement.getAnimations({ subtree: true }).map((a) => a.finished),
+      );
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    });
+    await expectNoA11yViolations(page);
+    await page.evaluate(async () => {
+      document.documentElement.setAttribute("data-theme", "dark");
+      await Promise.allSettled(
+        document.documentElement.getAnimations({ subtree: true }).map((a) => a.finished),
+      );
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    });
+
+    // Collapse/restore input pane, and confirm Clear resets a collapsed pane
+    const inputToggle = page.locator("#oas-input-toggle");
+    await inputToggle.click();
+    await expect(inputToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#oas-input-pane")).toBeHidden();
+    await page.locator("#oas-clear-btn").click();
+    await expect(inputToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#oas-input-pane")).toBeVisible();
+    await expect(page.locator("#oas-empty-state")).toBeVisible();
+
+    // Reload sample, verify Focus Mode expands width, and resizing < 768px keeps footer visible
+    await page.locator("#oas-load-sample").click();
+    await expect(page.locator("#oas-api-title")).toHaveText("Trail Notes API");
+    const initialMainWidth = await page
+      .locator("main")
+      .evaluate((el) => el.getBoundingClientRect().width);
+    const workspaceToggle = page.locator("#oas-workspace-toggle");
+    await workspaceToggle.click();
+    await expect(page.locator("html")).toHaveAttribute("data-workspace", "expanded");
+    await expect(page.locator("footer")).toBeHidden();
+    const expandedMainWidth = await page
+      .locator("main")
+      .evaluate((el) => el.getBoundingClientRect().width);
+    expect(expandedMainWidth).toBeGreaterThan(initialMainWidth);
+
+    await page.setViewportSize({ width: 640, height: 900 });
+    await expect(page.locator("footer")).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await workspaceToggle.click();
+    await expect(page.locator("html")).not.toHaveAttribute("data-workspace");
+
+    // Validation diagnostics render cleanly for specs with warnings
+    await page.locator("#oas-json-input").fill(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Warn API", version: "1.0.0" },
+        paths: { "/x/{id}": { get: { responses: { "200": { description: "ok" } } } } },
+      }),
+    );
+    await expect(page.locator("#oas-diagnostics-details")).toBeVisible();
+    await expect(page.locator("#oas-diagnostics-summary")).toContainText("1 warning");
+    await page.locator("#oas-diagnostics-details > summary").click();
+    await expect(page.locator("#oas-diagnostics-list")).toBeVisible();
+    await page.evaluate(async () => {
+      await Promise.allSettled(
+        document.documentElement.getAnimations({ subtree: true }).map((a) => a.finished),
+      );
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    });
+    await expectNoA11yViolations(page);
+
+    // File upload: valid .json loads, .yaml rejected, Swagger 2.0 rejected
+    await page.locator("#oas-file-input").setInputFiles({
+      name: "valid.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(
+        JSON.stringify({
+          openapi: "3.1.0",
+          info: { title: "Uploaded API", version: "1.2.3" },
+          paths: { "/hi": { get: { responses: { "200": { description: "ok" } } } } },
+        }),
+      ),
+    });
+    await expect(page.locator("#oas-api-title")).toHaveText("Uploaded API");
+    await expect(page.locator("#oas-filename")).toHaveText("valid.json");
+
+    await page.locator("#oas-file-input").setInputFiles({
+      name: "spec.yaml",
+      mimeType: "application/yaml",
+      buffer: Buffer.from("openapi: 3.1.0\n"),
+    });
+    await expect(page.locator("#oas-error")).toContainText("YAML");
+    await expect(page.locator("#oas-docs")).toBeHidden();
+
+    await page
+      .locator("#oas-json-input")
+      .fill(
+        JSON.stringify({ swagger: "2.0", info: { title: "Legacy", version: "1.0" }, paths: {} }),
+      );
+    await expect(page.locator("#oas-error")).toContainText("Swagger 2.0");
+    await expect(page.locator("#oas-json-input")).toHaveAttribute("aria-invalid", "true");
+
+    const stored = await page.evaluate(() =>
+      localStorage.getItem("stephenpark:tool:openapi-viewer"),
+    );
+    expect(stored).toBeNull();
+  });
+
+  test("openapi viewer falls back synchronously on worker failure", async ({ page }) => {
+    await page.addInitScript(() => {
+      class FailingWorker extends EventTarget {
+        postMessage(): void {
+          window.setTimeout(() => this.dispatchEvent(new Event("error")), 0);
+        }
+        terminate(): void {}
+      }
+      Object.defineProperty(window, "Worker", {
+        configurable: true,
+        writable: true,
+        value: FailingWorker,
+      });
+    });
+
+    await page.goto("/tools/openapi-viewer");
+    await waitForPageReady(page);
+    await page.locator("#oas-load-sample").click();
+    await expect(page.locator("#oas-api-title")).toHaveText("Trail Notes API");
+    await expect(page.locator("#oas-parsing-badge")).toBeHidden();
+  });
+
+  test("openapi viewer clears in-flight parsing badge and terminates worker on pagehide", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      let terminated = 0;
+      Object.defineProperty(window, "__oasWorkerTerminatedCount", {
+        configurable: true,
+        get: () => terminated,
+      });
+      class HangingWorker extends EventTarget {
+        postMessage(): void {}
+        terminate(): void {
+          terminated += 1;
+        }
+      }
+      Object.defineProperty(window, "Worker", {
+        configurable: true,
+        writable: true,
+        value: HangingWorker,
+      });
+    });
+
+    await page.goto("/tools/openapi-viewer");
+    await waitForPageReady(page);
+    await page.locator("#oas-load-sample").click();
+    await expect(page.locator("#oas-parsing-badge")).toBeVisible();
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    });
+    await expect(page.locator("#oas-parsing-badge")).toBeHidden();
+    const terminatedCount = await page.evaluate(
+      () =>
+        (window as unknown as { __oasWorkerTerminatedCount: number }).__oasWorkerTerminatedCount,
+    );
+    expect(terminatedCount).toBe(1);
+  });
+
+  test("openapi viewer skips syntax-highlighting truncated JSON strings to avoid DOM token explosion", async ({
+    page,
+  }) => {
+    await page.goto("/tools/openapi-viewer");
+    await waitForPageReady(page);
+    const spec = JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "TruncSample", version: "1.0.0" },
+      components: { examples: { n: { value: "0 ".repeat(12_500) } } },
+      paths: {
+        "/boom": {
+          get: {
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": { examples: { n: { $ref: "#/components/examples/n" } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    await page.locator("#oas-json-input").fill(spec);
+    await expect(page.locator("#oas-api-title")).toHaveText("TruncSample");
+    await page.locator("#oas-toggle-all").click();
+    const code = page.locator("#oas-groups pre code").first();
+    await expect(code).toContainText("... (truncated)");
+    const spanCount = await code.locator("span").count();
+    expect(spanCount).toBe(0);
+
+    // Non-truncated multi-block operation shares the 4,000-token highlight budget across all <pre> blocks
+    const multiBlockSpec = JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "MultiSample", version: "1.0.0" },
+      components: {
+        examples: { arr: { value: Array.from({ length: 499 }, () => 0) } },
+        securitySchemes: Object.fromEntries(
+          Array.from({ length: 25 }, (_, i) => [`scheme_${i}`, { type: "http", scheme: "bearer" }]),
+        ),
+      },
+      security: [
+        Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`scheme_${i}`, []])),
+        Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`scheme_${20 + i}`, []])),
+      ],
+      paths: {
+        "/boom": {
+          get: {
+            responses: Object.fromEntries(
+              Array.from({ length: 21 }, (_, r) => [
+                String(200 + r),
+                {
+                  description: "ok",
+                  content: Object.fromEntries(
+                    Array.from({ length: 10 }, (_, m) => [
+                      `application/vnd.m${m}+json`,
+                      { examples: { a: { $ref: "#/components/examples/arr" } } },
+                    ]),
+                  ),
+                },
+              ]),
+            ),
+          },
+        },
+      },
+    });
+    await page.locator("#oas-json-input").fill(multiBlockSpec);
+    await expect(page.locator("#oas-api-title")).toHaveText("MultiSample");
+    await page.locator("#oas-groups details > summary").first().click();
+    const firstCard = page.locator("#oas-groups details").first();
+    await expect(firstCard).toContainText("+5 more");
+    const multiSpanCount = await firstCard.locator("pre code span").count();
+    expect(multiSpanCount).toBeGreaterThan(0);
+    expect(multiSpanCount).toBeLessThanOrEqual(4_000);
+    const lastSampleCode = firstCard.locator("pre:not([aria-label^='curl']) code").last();
+    await expect(lastSampleCode.locator("span")).toHaveCount(0);
+    const hasHorizontalOverflow = await firstCard.evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(hasHorizontalOverflow).toBe(false);
+
+    // Non-truncated JSON exceeding MAX_HIGHLIGHT_TOKENS (4,000) falls back to plain textContent (0 spans)
+    await page.goto("/tools/jwt-decoder");
+    await waitForPageReady(page);
+    const jwtWith4001Tokens = await page.evaluate(() => {
+      const enc = (obj: unknown) =>
+        btoa(JSON.stringify(obj)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      return `${enc({ alg: "none", typ: "JWT" })}.${enc({ items: Array.from({ length: 4_001 }, () => 0) })}.`;
+    });
+    await page.locator("#jwt-input").fill(jwtWith4001Tokens);
+    const jwtPayloadCode = page.locator("#jwt-payload-json");
+    await expect(jwtPayloadCode).toContainText('"items"');
+    expect(await jwtPayloadCode.locator("span").count()).toBe(0);
+  });
+
+  test("openapi viewer restores pending repeat error text if pagehide fires before next rAF", async ({
+    page,
+  }) => {
+    await page.goto("/tools/openapi-viewer");
+    await waitForPageReady(page);
+
+    const swaggerPayload = JSON.stringify({
+      swagger: "2.0",
+      info: { title: "Old", version: "1" },
+      paths: {},
+    });
+    await page.locator("#oas-json-input").fill(swaggerPayload);
+    await expect(page.locator("#oas-error")).toContainText("Swagger 2.0");
+
+    // Re-upload the same invalid YAML file and fire pagehide synchronously before the repeat-error rAF runs
+    const restored = await page.evaluate(async (raw) => {
+      const errorEl = document.getElementById("oas-error");
+      const inputEl = document.getElementById("oas-file-input") as HTMLInputElement;
+      const makeYamlFiles = () => {
+        const dt = new DataTransfer();
+        dt.items.add(new File([raw], "spec.yaml", { type: "application/yaml" }));
+        return dt.files;
+      };
+      inputEl.files = makeYamlFiles();
+      inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+      const firstErrorText = errorEl?.textContent ?? "";
+      // Trigger identical error a second time so rAF clearing activates
+      inputEl.files = makeYamlFiles();
+      inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+      const clearedBeforePagehide = errorEl?.textContent ?? "";
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+      const syncRestoredAfterPagehide = errorEl?.textContent ?? "";
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return {
+        hidden: errorEl?.hidden,
+        firstErrorText,
+        clearedBeforePagehide,
+        syncRestoredAfterPagehide,
+        text: errorEl?.textContent ?? "",
+      };
+    }, swaggerPayload);
+
+    expect(restored.hidden).toBe(false);
+    expect(restored.firstErrorText).toContain("YAML");
+    expect(restored.clearedBeforePagehide).toBe("");
+    expect(restored.syncRestoredAfterPagehide).toContain("YAML");
+    expect(restored.text).toContain("YAML");
+  });
 });
 
 test.describe("mobile layout regressions", () => {
@@ -484,6 +893,36 @@ test.describe("mobile layout regressions", () => {
       .first()
       .evaluate((node) => node.getBoundingClientRect().width);
     expect(firstNameWidth).toBeGreaterThanOrEqual(220);
+  });
+
+  test("openapi viewer shows invalid upload error on Input tab and passes Axe in populated Preview on mobile", async ({
+    page,
+  }) => {
+    await page.goto("/tools/openapi-viewer");
+    await waitForPageReady(page);
+
+    // Invalid JSON file upload stays on Input tab so error alert is visible
+    await page.locator("#oas-file-input").setInputFiles({
+      name: "broken.json",
+      mimeType: "application/json",
+      buffer: Buffer.from("{bad json"),
+    });
+    await expect(page.locator("#oas-error")).toBeVisible();
+    await expect(page.locator("#oas-error")).toContainText("Invalid JSON");
+    await expect(page.locator("#oas-input-pane")).toBeVisible();
+
+    // Loading example switches to Preview tab with zero horizontal overflow or Axe violations
+    await page.locator("#oas-load-sample").click();
+    await expect(page.locator("#oas-api-title")).toHaveText("Trail Notes API");
+    await expect(page.locator("#oas-preview-pane")).toBeVisible();
+    await page.locator("details.oas-op summary").nth(2).click();
+    await expect(page.locator("details.oas-op").nth(2)).toHaveAttribute("open", "");
+
+    const overflowPx = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflowPx).toBeLessThanOrEqual(0);
+    await expectNoA11yViolations(page);
   });
 });
 

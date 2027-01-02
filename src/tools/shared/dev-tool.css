@@ -1,4 +1,4 @@
-/* Shared scoped primitives for client-side developer utilities (JWT, JSON, URL/Base64) */
+/* Shared scoped primitives for client-side utilities (Image Compressor, JWT, Diff, URL/Base64, OpenAPI) */
 @import "./copy.css";
 
 :root {
@@ -259,6 +259,31 @@
     border-radius: 999px;
     background: var(--color-primary);
   }
+}
+
+/* Full-viewport Focus Mode for split-pane developer tools */
+@media (min-width: 768px) {
+  html[data-workspace="expanded"] header > div {
+    max-width: none;
+  }
+
+  html[data-workspace="expanded"] main {
+    max-width: none;
+    padding-block: 1.5rem;
+  }
+
+  html[data-workspace="expanded"] footer {
+    display: none;
+  }
+}
+
+.workspace-toggle-btn .workspace-icon-exit,
+.workspace-toggle-btn[aria-pressed="true"] .workspace-icon-enter {
+  display: none;
+}
+
+.workspace-toggle-btn[aria-pressed="true"] .workspace-icon-exit {
+  display: inline-flex;
 }
 
 @media (forced-colors: active) {

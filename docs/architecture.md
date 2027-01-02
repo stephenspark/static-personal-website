@@ -12,16 +12,17 @@ Fully static Astro 7 site deployed to Vercel (no SSR):
   - `bill-splitter` — itemized receipt splitter with uneven share weights (`1–99`), proportional/even tax & tip, Lean 4–verified `allocateCents` math, local draft persistence, and URL hash sharing (`#s=`).
   - `image-compressor` — client-side resizer/converter (`WebP`/`JPEG`/`PNG`) with up to 20-image batch queue, memory-bounded serial Web Worker encoding, and zero-dependency STORE PKZIP export (`zip.ts`).
   - `jwt-decoder` — local JWT decoder with live expiration countdowns, inline Edit & Re-sign mode (`HS/RS/PS/ES 256–512`, `none`), ephemeral test key-pair generation, and Web Crypto verification (HMAC, SPKI PEM, JWK, and JWKS `{ "keys": [...] }`).
-  - `diff-checker` — Text/JSON/SQL diffing in a background Web Worker using Patience anchoring + linear-space Myers middle-snake with a global step budget, file upload/drop, change-hunk navigation, `.diff` download, and virtualized output scrolling.
+  - `diff-checker` — Text/JSON/SQL diffing in a background Web Worker using Patience anchoring + linear-space Myers middle-snake with a global step budget, file upload/drop, change-hunk navigation, `.diff` download, virtualized output scrolling, and an in-memory full-width Focus Mode toggle.
   - `url-decoder` — URL query-parameter inspector, percent-encode/decode codec, and UTF-8 Base64/Base64URL converter.
+  - `openapi-viewer` — offline OpenAPI 3.0/3.1 JSON viewer (paste or `.json` file upload up to 5 MB) in a background Web Worker with prototype-safe local `$ref` resolution, structural validation, expandable endpoint cards, sample JSON payloads, copyable `curl` snippets, collapsible input pane, and full-width Focus Mode toggle.
 - **`/404` (`src/pages/404.astro`)**: Custom branded 404 page linking back to `/` and `/photos`.
 
 ## Feature-Sliced Tools & Persistence
 
 - Each tool lives in its own self-contained folder `src/tools/<slug>/` (e.g., `src/tools/bill-splitter/{engine.ts,controller.ts,sample.ts,share.ts,styles.css}`) paired with a thin route entrypoint in `src/pages/tools/<slug>.astro` and unit tests in `tests/tools/<slug>.test.ts`.
-- Shared dev-tool UI helpers live in `src/tools/shared/` (`base64.ts`, `copy.ts`, `copy.css`, `dev-tool.css`, `json-highlight.ts`), keeping `src/lib/` and `src/styles/` focused on site-wide core modules.
+- Shared dev-tool UI helpers live in `src/tools/shared/` (`base64.ts`, `copy.ts`, `copy.css`, `dev-tool.css`, `json-highlight.ts`, `workspace.ts`), keeping `src/lib/` and `src/styles/` focused on site-wide core modules. `workspace.ts` drives the strictly in-memory `data-workspace="expanded"` full-width Focus Mode toggle on split-pane tools (`diff-checker`, `openapi-viewer`).
 - Any tool that persists drafts to `localStorage` **must** go through `createToolStore()` in `src/tools/storage.ts` (keyed as `stephenpark:tool:<slug>` from `ToolSlug`, wrapped in a versioned `{ schemaVersion, updatedAt, data }` envelope with validation, forward migration, cross-tab sync, and unified inspection/cleanup on `/tools`) rather than writing ad-hoc `localStorage` keys.
-- Security-sensitive developer utilities (`jwt-decoder`, `diff-checker`, `url-decoder`) and `image-compressor` stay strictly in-memory (no `localStorage` or URL hash persistence).
+- Security-sensitive developer utilities (`jwt-decoder`, `diff-checker`, `url-decoder`, `openapi-viewer`) and `image-compressor` stay strictly in-memory (no `localStorage` or URL hash persistence).
 
 ## Shared Components, Layout & SEO
 

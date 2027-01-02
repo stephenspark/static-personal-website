@@ -35,6 +35,21 @@ import "../../tools/shared/dev-tool.css";
 
         <div class="flex shrink-0 flex-wrap items-center gap-2">
           <button
+            id="diff-workspace-toggle"
+            type="button"
+            aria-pressed="false"
+            title="Expand to full-width workspace"
+            class="workspace-toggle-btn hidden min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 px-3 py-1.5 text-xs font-medium text-base-content/75 transition-colors hover:border-base-content/25 hover:bg-base-content/6 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary/40 aria-pressed:bg-primary/14 aria-pressed:text-primary md:inline-flex"
+          >
+            <span class="workspace-icon-enter inline-flex">
+              <Icon name="maximize" size={13} />
+            </span>
+            <span class="workspace-icon-exit">
+              <Icon name="minimize" size={13} />
+            </span>
+            Full width
+          </button>
+          <button
             id="diff-load-sample"
             type="button"
             class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-base-content/14 bg-base-200/60 px-3 py-1.5 text-xs font-medium text-base-content/85 transition-colors hover:border-base-content/25 hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

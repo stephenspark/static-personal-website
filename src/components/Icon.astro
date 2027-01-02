@@ -4,7 +4,9 @@ export type IconName =
   | "arrow-left"
   | "arrow-up"
   | "arrow-up-right"
+  | "braces"
   | "check"
+  | "chevron-down"
   | "chevron-left"
   | "chevron-right"
   | "close"
@@ -18,6 +20,8 @@ export type IconName =
   | "image"
   | "key"
   | "link"
+  | "maximize"
+  | "minimize"
   | "moon"
   | "pin"
   | "plus"
@@ -59,7 +63,12 @@ const ICON_SHAPES: Record<IconName, readonly IconShape[]> = {
     { tag: "path", d: "M7 7h10v10" },
     { tag: "path", d: "M7 17 17 7" },
   ],
+  braces: [
+    { tag: "path", d: "M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" },
+    { tag: "path", d: "M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" },
+  ],
   check: [{ tag: "path", d: "M20 6 9 17l-5-5" }],
+  "chevron-down": [{ tag: "path", d: "m6 9 6 6 6-6" }],
   "chevron-left": [{ tag: "path", d: "m15 18-6-6 6-6" }],
   "chevron-right": [{ tag: "path", d: "m9 18 6-6-6-6" }],
   close: [
@@ -126,6 +135,18 @@ const ICON_SHAPES: Record<IconName, readonly IconShape[]> = {
   link: [
     { tag: "path", d: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" },
     { tag: "path", d: "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" },
+  ],
+  maximize: [
+    { tag: "path", d: "M15 3h6v6" },
+    { tag: "path", d: "M9 21H3v-6" },
+    { tag: "path", d: "m21 3-7 7" },
+    { tag: "path", d: "m3 21 7-7" },
+  ],
+  minimize: [
+    { tag: "path", d: "M4 14h6v6" },
+    { tag: "path", d: "M20 10h-6V4" },
+    { tag: "path", d: "m14 10 7-7" },
+    { tag: "path", d: "m3 21 7-7" },
   ],
   moon: [{ tag: "path", d: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" }],
   pin: [

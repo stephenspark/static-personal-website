@@ -58,6 +58,6 @@ src/
 ├── lib/               # Build-time loaders and site-wide helpers (Glass, JSON, weather, theme)
 ├── pages/             # File-based routes (/, /photos, /tools, /404, /robots.txt)
 ├── styles/            # Tailwind v4 OKLCH themes and global styles
-└── tools/             # Client-side utilities (bill splitter, image compressor, JWT, diff, URL/Base64) & storage
+└── tools/             # Client-side utilities (bill splitter, image compressor, JWT, diff, URL/Base64, OpenAPI viewer) & storage
 tests/                 # Vitest unit tests and end-to-end build/CSP verification
 ```

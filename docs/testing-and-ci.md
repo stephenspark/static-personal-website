@@ -7,7 +7,7 @@ Detailed reference for Vitest, Playwright/Axe/Argos, Lighthouse CI, and GitHub A
 - Configured in `vitest.config.ts` (`tests/**/*.test.ts`) with `@vitest/coverage-v8` reporting over pure `src/lib/` and `src/tools/` logic modules (excluding DOM-only controllers/workers and `theme-init.ts`/`glass-fixture.ts`).
 - **Site module tests**: `tests/glass.test.ts`, `tests/json.test.ts`, `tests/vercel-config.test.ts`, `tests/weather.test.ts`.
 - **Agent tooling tests**: `tests/ts-lsp-server.test.ts` (unit tests for workspace containment and symbol/position resolution, plus stdio MCP integration tests against `tsrs --lsp -stdio`).
-- **Tool unit tests (`tests/tools/*.test.ts`)**: `base64`, `storage`, `bill-splitter`, `image-compressor` (including PKZIP/CRC-32), `jwt-decoder` (including signing & JWKS), `diff-checker` (including 40,009-line adversarial gap & 100k-line benchmarks), and `url-decoder`.
+- **Tool unit tests (`tests/tools/*.test.ts`)**: `base64`, `storage`, `workspace`, `bill-splitter`, `image-compressor` (including PKZIP/CRC-32), `jwt-decoder` (including signing & JWKS), `diff-checker` (including 40,009-line adversarial gap & 100k-line benchmarks), `url-decoder`, and `openapi-viewer` (including RFC 6901 `$ref` cycles, prototype-key safety, validation, and `curl` shell escaping).
 - **End-to-end build & CSP check (`tests/build.test.ts`)**: Spawns `pnpm run build` with `NODE_ENV=production` (120s build timeout / 125s test timeout), verifies exit code `0`, cryptographically checks that every inline `<script>` and `<style>` across all generated static routes matches a SHA-256 hash in `.vercel/output/config.json`, and verifies `@layer base` precedes `@layer utilities`.
 
 ## E2E, Accessibility & Visual Regression (Playwright + Axe + Argos)
@@ -41,3 +41,4 @@ Detailed reference for Vitest, Playwright/Axe/Argos, Lighthouse CI, and GitHub A
 - **`.github/workflows/audit.yml`**: Runs `pnpm audit --audit-level=high` weekly (Mondays `09:00 UTC`) and on manual `workflow_dispatch`.
 - **`.github/dependabot.yml`**: Weekly grouped update PRs for `npm` (excluding pinned `patchedDependencies`) and `github-actions` (all workflow actions are pinned to commit SHAs).
 - **`.github/workflows/rebuild-photos.yml`**: Daily at `12:00 UTC` (and manual `workflow_dispatch`) POSTs `VERCEL_DEPLOY_HOOK_URL` so newly pinned/posted Glass photos sync automatically.
+- **`.github/pull_request_template.md`**: Standardizes PR descriptions with Release Notes, Summary, Scope/Out of Scope, Verification, and Follow-ups & Manual Steps sections.
