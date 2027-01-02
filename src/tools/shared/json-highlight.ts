@@ -6,6 +6,7 @@ const JSON_TOKEN_RE =
   /("(?:\\u[0-9a-fA-F]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g;
 
 const MAX_HIGHLIGHT_CHARS = 120_000;
+const MAX_HIGHLIGHT_TOKENS = 4_000;
 
 export function renderHighlightedJson(container: HTMLElement, formattedJson: string): void {
   if (!formattedJson) {
@@ -13,16 +14,23 @@ export function renderHighlightedJson(container: HTMLElement, formattedJson: str
     return;
   }
 
-  // For massive multi-megabyte JSON payloads, fall back to raw textContent to stay 60fps
-  if (formattedJson.length > MAX_HIGHLIGHT_CHARS) {
+  // For massive payloads or truncated JSON (which may cut inside a string literal),
+  // fall back to raw textContent to stay responsive and avoid token-explosion DOM trees.
+  if (formattedJson.length > MAX_HIGHLIGHT_CHARS || formattedJson.endsWith("\n... (truncated)")) {
     container.textContent = formattedJson;
     return;
   }
 
   const frag = document.createDocumentFragment();
   let lastIndex = 0;
+  let tokenCount = 0;
 
   for (const match of formattedJson.matchAll(JSON_TOKEN_RE)) {
+    tokenCount += 1;
+    if (tokenCount > MAX_HIGHLIGHT_TOKENS) {
+      container.textContent = formattedJson;
+      return;
+    }
     const start = match.index;
     if (start > lastIndex) {
       frag.append(document.createTextNode(formattedJson.slice(lastIndex, start)));

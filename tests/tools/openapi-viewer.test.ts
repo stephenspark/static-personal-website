@@ -87,6 +87,10 @@ describe("openapi-viewer engine", () => {
     expect(validateSpecFile({ name: "notes.pdf", size: 100, type: "application/pdf" })).toContain(
       "Unsupported",
     );
+    expect(
+      validateSpecFile({ name: `${"a".repeat(2_000)}.bin`, size: 100, type: "x".repeat(2_000) })!
+        .length,
+    ).toBeLessThanOrEqual(600);
   });
 
   it("resolves RFC 6901 local pointers safely and blocks prototype traversal and external refs", () => {
@@ -122,6 +126,12 @@ describe("openapi-viewer engine", () => {
       reason: "external",
     });
     expect(resolveJsonPointer(doc, "#")).toEqual({ ok: true, value: doc });
+    let deepDoc: Record<string, unknown> = {};
+    for (let i = 0; i < 135; i += 1) deepDoc = { a: deepDoc };
+    expect(resolveJsonPointer(deepDoc, "#/" + "a/".repeat(132))).toEqual({
+      ok: false,
+      reason: "invalid",
+    });
   });
 
   it("supports OpenAPI 3.1 type arrays, boolean schemas (inline + $ref siblings), $ref properties/required merge, chained $refs, allOf/oneOf/anyOf, and $ref examples", () => {
@@ -1291,6 +1301,68 @@ describe("openapi-viewer engine", () => {
     expect(hugeSwaggerRes.ok).toBe(false);
     if (!hugeSwaggerRes.ok) {
       expect(hugeSwaggerRes.error.length).toBeLessThanOrEqual(650);
+    }
+
+    // 2e4. Security requirements, operationId, curl, and per-media labels are weighted in render cost & tag fan-out
+    const bigSecKeys = Array.from({ length: 20 }, (_, i) => `s${i}_${"K".repeat(500)}`);
+    const bigSec = Array.from({ length: 20 }, (_, g) =>
+      Object.fromEntries(bigSecKeys.map((k) => [`g${g}_${k}`, []])),
+    );
+    const secFanoutPaths = Object.fromEntries(
+      Array.from({ length: 40 }, (_, i) => [
+        `/sec/${i}`,
+        {
+          get: {
+            tags: fanoutTags,
+            operationId: `op_${i}`,
+            responses: { "200": { description: "ok" } },
+          },
+        },
+      ]),
+    );
+    const secFanoutRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "SecFanout", version: "1.0.0" },
+        security: bigSec,
+        paths: secFanoutPaths,
+      }),
+    );
+    expect(secFanoutRes.ok).toBe(true);
+    if (secFanoutRes.ok) {
+      const firstCost = measureOperationRenderCost(secFanoutRes.doc.operations[0]!);
+      expect(firstCost.chars).toBeGreaterThan(200_000);
+      expect(secFanoutRes.doc.cardsTruncated).toBe(true);
+      const totalCards = secFanoutRes.doc.tags.reduce((s, t) => s + t.operations.length, 0);
+      expect(totalCards).toBeLessThan(100);
+    }
+
+    // 2e5. isValueWithinSize rejects null when remaining limit is 0..3 (exactness invariant)
+    const nullBoundaryRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "NullBoundary", version: "1.0.0" },
+        paths: {
+          "/null-edge": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      example: ["x".repeat(47_988), null],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(nullBoundaryRes.ok).toBe(true);
+    if (nullBoundaryRes.ok) {
+      expect(nullBoundaryRes.doc.operations[0]?.responses[0]?.contents[0]?.sampleJson).toBeNull();
     }
 
     // 2f. resolveSchemaRef chainDepth > remainingHops returns circular when reused at deeper depth

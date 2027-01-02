@@ -23,6 +23,7 @@ const FILTER_ANNOUNCE_MS = 260;
 const MAX_EXPAND_ALL_CARDS = 250;
 const MAX_EXPAND_ALL_ROWS = 3_000;
 const MAX_EXPAND_ALL_CHARS = 1_000_000;
+const MAX_VISIBLE_SECURITY_REQS = 20;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 interface RenderedCard {
@@ -315,7 +316,12 @@ function buildOperationBody(
       const secChip = document.createElement("span");
       secChip.className =
         "rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 text-primary";
-      secChip.textContent = `auth: ${op.securityRequirements.join(", ")}`;
+      const shown = op.securityRequirements.slice(0, MAX_VISIBLE_SECURITY_REQS);
+      const remaining = op.securityRequirements.length - shown.length;
+      secChip.textContent =
+        remaining > 0
+          ? `auth: ${shown.join(", ")}, +${remaining} more`
+          : `auth: ${shown.join(", ")}`;
       metaRow.appendChild(secChip);
     }
     if (metaRow.childNodes.length > 0) metaBox.appendChild(metaRow);
@@ -620,7 +626,7 @@ export function initOpenApiViewer(): void {
   let activeDoc: ParsedOpenApiDoc | null = null;
   let renderedGroups: RenderedGroup[] = [];
   let cardByDetails = new WeakMap<HTMLDetailsElement, RenderedCard>();
-  let opCostCache = new WeakMap<OpenApiOperation, OperationRenderCost>();
+  const opCostCache = new WeakMap<OpenApiOperation, OperationRenderCost>();
   let visibleCount = 0;
   let visibleOpenCount = 0;
   let activeTag: string | null = null;
@@ -629,6 +635,7 @@ export function initOpenApiViewer(): void {
   let fileLoadSeq = 0;
   let errorSeq = 0;
   let errorRafId: number | null = null;
+  let pendingErrorMessage: string | null = null;
   let latestRawText = "";
   let switchToPreviewOnOk = false;
   let parseInFlight = false;
@@ -712,6 +719,7 @@ export function initOpenApiViewer(): void {
 
   const cancelPendingError = (): void => {
     errorSeq += 1;
+    pendingErrorMessage = null;
     if (errorRafId !== null) {
       window.cancelAnimationFrame(errorRafId);
       errorRafId = null;
@@ -736,8 +744,10 @@ export function initOpenApiViewer(): void {
     if (isRepeat) {
       errorEl.textContent = "";
       errorEl.hidden = false;
+      pendingErrorMessage = message;
       errorRafId = window.requestAnimationFrame(() => {
         errorRafId = null;
+        pendingErrorMessage = null;
         if (seq === errorSeq && !errorEl.hidden) errorEl.textContent = message;
       });
     } else {
@@ -1342,7 +1352,7 @@ export function initOpenApiViewer(): void {
     syncToggleAllButton();
     if (hitBatchCap) {
       announce(
-        `Expanded next ${expandedNow} endpoints. Click Expand all again or open remaining endpoints individually.`,
+        `Expanded next ${expandedNow} ${expandedNow === 1 ? "endpoint" : "endpoints"}. Click Expand all again or open remaining endpoints individually.`,
       );
     }
   });
@@ -1378,6 +1388,9 @@ export function initOpenApiViewer(): void {
       debounceTimer = null;
     }
     cancelFilterTimers();
+    if (pendingErrorMessage !== null && !errorEl.hidden) {
+      errorEl.textContent = pendingErrorMessage;
+    }
     cancelPendingError();
     if (parseInFlight) {
       requestSeq += 1;

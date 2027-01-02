@@ -735,6 +735,39 @@ test.describe("interactive behaviors", () => {
     );
     expect(terminatedCount).toBe(1);
   });
+
+  test("openapi viewer skips syntax-highlighting truncated JSON strings to avoid DOM token explosion", async ({
+    page,
+  }) => {
+    await page.goto("/tools/openapi-viewer");
+    await waitForPageReady(page);
+    const spec = JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "TruncSample", version: "1.0.0" },
+      components: { examples: { n: { value: "0 ".repeat(12_500) } } },
+      paths: {
+        "/boom": {
+          get: {
+            responses: {
+              "200": {
+                description: "ok",
+                content: {
+                  "application/json": { examples: { n: { $ref: "#/components/examples/n" } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    await page.locator("#oas-json-input").fill(spec);
+    await expect(page.locator("#oas-api-title")).toHaveText("TruncSample");
+    await page.locator("#oas-toggle-all").click();
+    const code = page.locator("#oas-groups pre code").first();
+    await expect(code).toContainText("... (truncated)");
+    const spanCount = await code.locator("span").count();
+    expect(spanCount).toBe(0);
+  });
 });
 
 test.describe("mobile layout regressions", () => {
