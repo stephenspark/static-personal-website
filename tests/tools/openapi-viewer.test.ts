@@ -3,6 +3,7 @@ import {
   buildCurlSnippet,
   formatByteSize,
   MAX_SPEC_BYTES,
+  measureOperationRenderCost,
   parseOpenApiSpec,
   resolveJsonPointer,
   validateSpecFile,
@@ -1194,10 +1195,15 @@ describe("openapi-viewer engine", () => {
       ).toBe(true);
     }
 
-    // 2e. Deeply nested indentation bypass (32 properties x 58 nested objects wrapping Array(200)) is rejected
+    // 2e. Deeply nested indentation bypasses (32x58 Array(200) and 20x40 nested objects) are rejected
     let nestedNode: unknown = Array.from({ length: 200 }, () => 0);
     for (let i = 0; i < 58; i += 1) nestedNode = { a: nestedNode };
     const root32 = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`p${i}`, nestedNode]));
+    let nestedObj: unknown = 0;
+    for (let i = 0; i < 40; i += 1) nestedObj = { a: nestedObj };
+    const root20Obj = Object.fromEntries(
+      Array.from({ length: 20 }, (_, i) => [`o${i}`, nestedObj]),
+    );
     const nestedRes = parseOpenApiSpec(
       JSON.stringify({
         openapi: "3.1.0",
@@ -1210,6 +1216,10 @@ describe("openapi-viewer engine", () => {
                   description: "ok",
                   content: { "application/json": { example: root32 } },
                 },
+                "201": {
+                  description: "ok",
+                  content: { "application/json": { example: root20Obj } },
+                },
               },
             },
           },
@@ -1219,6 +1229,68 @@ describe("openapi-viewer engine", () => {
     expect(nestedRes.ok).toBe(true);
     if (nestedRes.ok) {
       expect(nestedRes.doc.operations[0]?.responses[0]?.contents[0]?.sampleJson).toBeNull();
+      expect(nestedRes.doc.operations[0]?.responses[1]?.contents[0]?.sampleJson).toBeNull();
+    }
+
+    // 2e2. Sample-heavy tag fan-out is weighted into MAX_GROUPED_CARD_WEIGHT and latched for later light ops
+    const arr499 = Array.from({ length: 499 }, () => 0);
+    const sampleMedia = Object.fromEntries(
+      Array.from({ length: 10 }, (_, m) => [`application/vnd.m${m}+json`, { example: arr499 }]),
+    );
+    const sampleResps = Object.fromEntries(
+      Array.from({ length: 20 }, (_, r) => [
+        String(200 + r),
+        { description: "ok", content: sampleMedia },
+      ]),
+    );
+    const sampleFanoutRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "SampleFanout", version: "1.0.0" },
+        paths: {
+          "/heavy": {
+            get: {
+              tags: fanoutTags,
+              responses: sampleResps,
+            },
+          },
+          "/light": {
+            get: {
+              tags: fanoutTags,
+              responses: { "200": { description: "ok" } },
+            },
+          },
+        },
+      }),
+    );
+    expect(sampleFanoutRes.ok).toBe(true);
+    if (sampleFanoutRes.ok) {
+      expect(sampleFanoutRes.doc.cardsTruncated).toBe(true);
+      // Both heavy and later light op keep only their primary tag once fanoutTruncated latches
+      const totalCards = sampleFanoutRes.doc.tags.reduce((s, t) => s + t.operations.length, 0);
+      expect(totalCards).toBe(2);
+      const heavyCost = measureOperationRenderCost(sampleFanoutRes.doc.operations[0]!);
+      expect(heavyCost.sampleChars).toBeGreaterThan(490_000);
+      expect(heavyCost.rows).toBeGreaterThan(99_000);
+      expect(heavyCost.chars).toBeGreaterThanOrEqual(heavyCost.sampleChars);
+      expect(
+        sampleFanoutRes.doc.diagnostics.filter((d) =>
+          d.message.includes("Tag fan-out display budget (10000) reached"),
+        ),
+      ).toHaveLength(1);
+    }
+
+    // 2e3. Oversized Swagger version string is bounded before entering error output
+    const hugeSwaggerRes = parseOpenApiSpec(
+      JSON.stringify({
+        swagger: `2.0${"x".repeat(20_000)}`,
+        info: { title: "Legacy", version: "1.0" },
+        paths: {},
+      }),
+    );
+    expect(hugeSwaggerRes.ok).toBe(false);
+    if (!hugeSwaggerRes.ok) {
+      expect(hugeSwaggerRes.error.length).toBeLessThanOrEqual(650);
     }
 
     // 2f. resolveSchemaRef chainDepth > remainingHops returns circular when reused at deeper depth
@@ -1391,6 +1463,7 @@ describe("openapi-viewer engine", () => {
         "https://#",
         "https://\\evil.com",
         "https://@evil.com",
+        "https://foo\\@evil.com/ok",
         "https://:8080",
       ]) {
         expect(buildCurlSnippet({ ...opA!, path: "/ok" }, badBase, [])).toContain(

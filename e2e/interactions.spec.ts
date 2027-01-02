@@ -676,9 +676,7 @@ test.describe("interactive behaviors", () => {
     expect(stored).toBeNull();
   });
 
-  test("openapi viewer falls back synchronously on worker failure and clears parsing badge on pagehide", async ({
-    page,
-  }) => {
+  test("openapi viewer falls back synchronously on worker failure", async ({ page }) => {
     await page.addInitScript(() => {
       class FailingWorker extends EventTarget {
         postMessage(): void {
@@ -698,12 +696,44 @@ test.describe("interactive behaviors", () => {
     await page.locator("#oas-load-sample").click();
     await expect(page.locator("#oas-api-title")).toHaveText("Trail Notes API");
     await expect(page.locator("#oas-parsing-badge")).toBeHidden();
+  });
 
-    // Verify bfcache pagehide clears in-flight badge without throwing
+  test("openapi viewer clears in-flight parsing badge and terminates worker on pagehide", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      let terminated = 0;
+      Object.defineProperty(window, "__oasWorkerTerminatedCount", {
+        configurable: true,
+        get: () => terminated,
+      });
+      class HangingWorker extends EventTarget {
+        postMessage(): void {}
+        terminate(): void {
+          terminated += 1;
+        }
+      }
+      Object.defineProperty(window, "Worker", {
+        configurable: true,
+        writable: true,
+        value: HangingWorker,
+      });
+    });
+
+    await page.goto("/tools/openapi-viewer");
+    await waitForPageReady(page);
+    await page.locator("#oas-load-sample").click();
+    await expect(page.locator("#oas-parsing-badge")).toBeVisible();
+
     await page.evaluate(() => {
       window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
     });
     await expect(page.locator("#oas-parsing-badge")).toBeHidden();
+    const terminatedCount = await page.evaluate(
+      () =>
+        (window as unknown as { __oasWorkerTerminatedCount: number }).__oasWorkerTerminatedCount,
+    );
+    expect(terminatedCount).toBe(1);
   });
 });
 

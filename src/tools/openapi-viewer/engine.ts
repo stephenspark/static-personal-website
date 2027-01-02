@@ -257,35 +257,91 @@ function diagToken(value: string): string {
   return asBoundedString(value, MAX_DIAG_FIELD_LEN) ?? value;
 }
 
-function countSchemaNodes(node: SchemaNode | null): number {
-  if (!node) return 0;
-  let total = 1;
-  for (const prop of node.properties) total += countSchemaNodes(prop);
-  total += countSchemaNodes(node.items);
-  for (const variant of node.variants) total += countSchemaNodes(variant);
-  return total;
+export interface OperationRenderCost {
+  readonly nodes: number;
+  readonly rows: number;
+  readonly chars: number;
+  readonly sampleChars: number;
+}
+
+function accumulateSchemaCost(
+  node: SchemaNode | null,
+  acc: { schemaNodes: number; chars: number },
+): void {
+  if (!node) return;
+  acc.schemaNodes += 1;
+  acc.chars +=
+    (node.name?.length ?? 0) +
+    node.typeLabel.length +
+    (node.description?.length ?? 0) +
+    (node.refName?.length ?? 0) +
+    (node.externalRef?.length ?? 0) +
+    (node.unresolvedRef?.length ?? 0) +
+    (node.defaultValue?.length ?? 0) +
+    (node.exampleValue?.length ?? 0);
+  for (const val of node.enumValues) acc.chars += val.length;
+  for (const prop of node.properties) accumulateSchemaCost(prop, acc);
+  accumulateSchemaCost(node.items, acc);
+  for (const variant of node.variants) accumulateSchemaCost(variant, acc);
+}
+
+export function measureOperationRenderCost(op: OpenApiOperation): OperationRenderCost {
+  const acc = { schemaNodes: 0, chars: 0 };
+  acc.chars += op.path.length + (op.summary?.length ?? 0) + (op.description?.length ?? 0);
+  let sampleChars = 0;
+
+  for (const param of op.parameters) {
+    acc.chars +=
+      param.name.length +
+      param.inLocation.length +
+      param.typeLabel.length +
+      (param.description?.length ?? 0) +
+      (param.exampleValue?.length ?? 0);
+    for (const val of param.enumValues) acc.chars += val.length;
+  }
+
+  if (op.requestBody) {
+    acc.chars += op.requestBody.description?.length ?? 0;
+    for (const content of op.requestBody.contents) {
+      acc.chars += content.mediaType.length;
+      if (content.sampleJson) sampleChars += content.sampleJson.length;
+      accumulateSchemaCost(content.schema, acc);
+    }
+  }
+
+  for (const resp of op.responses) {
+    acc.chars += resp.statusCode.length + (resp.description?.length ?? 0);
+    for (const content of resp.contents) {
+      acc.chars += content.mediaType.length;
+      if (content.sampleJson) sampleChars += content.sampleJson.length;
+      accumulateSchemaCost(content.schema, acc);
+    }
+  }
+
+  const nodes = op.parameters.length + op.responses.length + acc.schemaNodes;
+  const chars = acc.chars + sampleChars;
+  const rows = 1 + nodes + Math.ceil(sampleChars / 5);
+  return { nodes, rows, chars, sampleChars };
 }
 
 function computeOperationWeight(op: OpenApiOperation): number {
-  let weight = op.parameters.length + op.responses.length;
-  if (op.requestBody) {
-    for (const content of op.requestBody.contents) {
-      weight += countSchemaNodes(content.schema);
-    }
-  }
-  for (const resp of op.responses) {
-    for (const content of resp.contents) {
-      weight += countSchemaNodes(content.schema);
-    }
-  }
-  return Math.max(1, weight);
+  const cost = measureOperationRenderCost(op);
+  const proseChars = cost.chars - cost.sampleChars;
+  return Math.max(1, cost.nodes + Math.ceil(cost.sampleChars / 64) + Math.ceil(proseChars / 256));
 }
 
 function isAllowedCurlUrl(candidate: string): boolean {
   if (/^\/(?![/\\])/.test(candidate)) return true;
   if (!/^https?:\/\/(?![/\\])/i.test(candidate)) return false;
-  const authority = /^https?:\/\/([^/?#\\]+)/i.exec(candidate)?.[1];
-  if (!authority || authority.includes("@") || authority.startsWith(":")) return false;
+  const authority = /^https?:\/\/([^/?#]+)/i.exec(candidate)?.[1];
+  if (
+    !authority ||
+    authority.includes("@") ||
+    authority.includes("\\") ||
+    authority.startsWith(":")
+  ) {
+    return false;
+  }
   try {
     const parsed = new URL(candidate);
     return (
@@ -967,14 +1023,19 @@ function isValueWithinSize(
     const indentPerEntry = depth * 2;
 
     if (Array.isArray(current)) {
+      if (baseSize > limit) {
+        visiting.delete(current);
+        return null;
+      }
       if (current.length > maxNodes) {
         oversizedSet?.add(current);
         visiting.delete(current);
         return null;
       }
       for (const item of current) {
+        const closingIndent = entries === 0 ? indentPerEntry : 0;
         const totalSoFar = baseSize + entries * indentPerEntry;
-        const remaining = limit - totalSoFar - 4 - indentPerEntry;
+        const remaining = limit - totalSoFar - 4 - indentPerEntry - closingIndent;
         if (remaining < 0) {
           visiting.delete(current);
           return null;
@@ -987,10 +1048,15 @@ function isValueWithinSize(
           visiting.delete(current);
           return null;
         }
+        if (entries === 0) entries = 1;
         baseSize += child.baseSize + 2 * child.entries + 4;
         entries += child.entries + 1;
       }
     } else {
+      if (baseSize > limit) {
+        visiting.delete(current);
+        return null;
+      }
       const record = current as Record<string, unknown>;
       const keys = takeOwnKeys(record, maxNodes + 1, undefined, keyCache);
       if (keys.length > maxNodes) {
@@ -999,8 +1065,14 @@ function isValueWithinSize(
         return null;
       }
       for (const key of keys) {
+        const closingIndent = entries === 0 ? indentPerEntry : 0;
         const totalSoFar = baseSize + entries * indentPerEntry;
-        const keySize = estimateJsonStringChars(key, limit - totalSoFar);
+        const keyLimit = limit - totalSoFar - 6 - indentPerEntry - closingIndent;
+        if (keyLimit < 0) {
+          visiting.delete(current);
+          return null;
+        }
+        const keySize = estimateJsonStringChars(key, keyLimit);
         if (keySize < 0) {
           if (estimateJsonStringChars(key, maxChars) < 0) {
             oversizedSet?.add(current);
@@ -1009,7 +1081,7 @@ function isValueWithinSize(
           return null;
         }
         const entryBase = keySize + 6;
-        const remaining = limit - totalSoFar - entryBase - indentPerEntry;
+        const remaining = limit - totalSoFar - entryBase - indentPerEntry - closingIndent;
         if (remaining < 0) {
           visiting.delete(current);
           return null;
@@ -1023,6 +1095,7 @@ function isValueWithinSize(
           visiting.delete(current);
           return null;
         }
+        if (entries === 0) entries = 1;
         baseSize += entryBase + child.baseSize + 2 * child.entries;
         entries += child.entries + 1;
       }
@@ -1301,7 +1374,7 @@ function buildSchemaNode(
           budgets,
           caches,
           diagnostics,
-          `${diagPath}.${propKey}`,
+          diagnostics.truncated ? "" : `${diagPath}.${diagToken(propKey)}`,
         ),
       );
     }
@@ -1320,7 +1393,7 @@ function buildSchemaNode(
           budgets,
           caches,
           diagnostics,
-          `${diagPath}[]`,
+          diagnostics.truncated ? "" : `${diagPath}[]`,
         )
       : null;
 
@@ -2031,7 +2104,7 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
   }
 
   if (typeof getOwn(parsed, "swagger") === "string") {
-    const swaggerVersion = String(getOwn(parsed, "swagger"));
+    const swaggerVersion = diagToken(String(getOwn(parsed, "swagger")));
     return {
       ok: false,
       error: `Swagger ${swaggerVersion} is not supported. This viewer supports OpenAPI 3.0 and 3.1 JSON specifications only.`,
@@ -2542,6 +2615,7 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
 
   let groupedCardCount = 0;
   let groupedCardWeight = 0;
+  let fanoutTruncated = false;
   for (const op of operations) {
     const opWeight = computeOperationWeight(op);
     for (const [tagIdx, tag] of op.tags.entries()) {
@@ -2549,13 +2623,19 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
         cardsTruncated = true;
         break;
       }
-      if (tagIdx > 0 && groupedCardWeight + opWeight > MAX_GROUPED_CARD_WEIGHT) {
+      if (
+        tagIdx > 0 &&
+        (fanoutTruncated || groupedCardWeight + opWeight > MAX_GROUPED_CARD_WEIGHT)
+      ) {
         cardsTruncated = true;
-        diagnostics.add(
-          "warning",
-          "tags",
-          `Tag fan-out display budget (${MAX_GROUPED_CARD_WEIGHT}) reached; duplicate cards across secondary tags were omitted.`,
-        );
+        if (!fanoutTruncated) {
+          fanoutTruncated = true;
+          diagnostics.add(
+            "warning",
+            "tags",
+            `Tag fan-out display budget (${MAX_GROUPED_CARD_WEIGHT}) reached; duplicate cards across secondary tags were omitted.`,
+          );
+        }
         break;
       }
       let bucket = groupMap.get(tag);

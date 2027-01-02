@@ -170,8 +170,15 @@ import "../../tools/openapi-viewer/styles.css";
         <section
           id="oas-preview-pane"
           aria-label="API documentation preview"
-          class="oas-preview-pane min-w-0 rounded-2xl border border-base-content/10 bg-base-200/30 p-4 sm:p-6"
+          class="oas-preview-pane relative min-w-0 rounded-2xl border border-base-content/10 bg-base-200/30 p-4 sm:p-6"
         >
+          <span
+            id="oas-parsing-badge"
+            hidden
+            class="pointer-events-none absolute top-4 right-4 z-10 rounded-md border border-base-content/14 bg-base-100/95 px-2 py-0.5 font-mono text-[11px] text-base-content/70 shadow-sm"
+          >
+            Parsing...
+          </span>
           <!-- Empty state (rendered statically for fast LCP) -->
           <div id="oas-empty-state" class="py-12 text-center">
             <span class="mx-auto inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/12 text-primary">
@@ -209,13 +216,6 @@ import "../../tools/openapi-viewer/styles.css";
                   class="mt-2 max-w-3xl text-sm leading-relaxed whitespace-pre-wrap text-base-content/75"
                 ></p>
               </div>
-              <span
-                id="oas-parsing-badge"
-                hidden
-                class="shrink-0 rounded-md border border-base-content/14 bg-base-100/75 px-2 py-0.5 font-mono text-[11px] text-base-content/70"
-              >
-                Parsing...
-              </span>
             </div>
 
             <!-- Stats, server & security strip -->

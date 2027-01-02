@@ -5,8 +5,10 @@ import {
   buildCurlSnippet,
   formatByteSize,
   MAX_SPEC_BYTES,
+  measureOperationRenderCost,
   type OpenApiOperation,
   type OpenApiParseResult,
+  type OperationRenderCost,
   parseOpenApiSpec,
   type ParsedOpenApiDoc,
   type SchemaNode,
@@ -20,6 +22,7 @@ const SEARCH_DEBOUNCE_MS = 60;
 const FILTER_ANNOUNCE_MS = 260;
 const MAX_EXPAND_ALL_CARDS = 250;
 const MAX_EXPAND_ALL_ROWS = 3_000;
+const MAX_EXPAND_ALL_CHARS = 1_000_000;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 interface RenderedCard {
@@ -617,12 +620,15 @@ export function initOpenApiViewer(): void {
   let activeDoc: ParsedOpenApiDoc | null = null;
   let renderedGroups: RenderedGroup[] = [];
   let cardByDetails = new WeakMap<HTMLDetailsElement, RenderedCard>();
+  let opCostCache = new WeakMap<OpenApiOperation, OperationRenderCost>();
   let visibleCount = 0;
   let visibleOpenCount = 0;
   let activeTag: string | null = null;
   let inputCollapsed = false;
   let requestSeq = 0;
   let fileLoadSeq = 0;
+  let errorSeq = 0;
+  let errorRafId: number | null = null;
   let latestRawText = "";
   let switchToPreviewOnOk = false;
   let parseInFlight = false;
@@ -704,15 +710,35 @@ export function initOpenApiViewer(): void {
     toggleAllBtn.disabled = true;
   };
 
+  const cancelPendingError = (): void => {
+    errorSeq += 1;
+    if (errorRafId !== null) {
+      window.cancelAnimationFrame(errorRafId);
+      errorRafId = null;
+    }
+  };
+
+  const getOperationCost = (op: OpenApiOperation): OperationRenderCost => {
+    let cost = opCostCache.get(op);
+    if (!cost) {
+      cost = measureOperationRenderCost(op);
+      opCostCache.set(op, cost);
+    }
+    return cost;
+  };
+
   const showInputError = (message: string): void => {
+    cancelPendingError();
+    const seq = errorSeq;
     parsingBadge.hidden = true;
     const isRepeat = !errorEl.hidden && errorEl.textContent === message;
     clearDocsDom();
     if (isRepeat) {
       errorEl.textContent = "";
       errorEl.hidden = false;
-      requestAnimationFrame(() => {
-        if (!errorEl.hidden) errorEl.textContent = message;
+      errorRafId = window.requestAnimationFrame(() => {
+        errorRafId = null;
+        if (seq === errorSeq && !errorEl.hidden) errorEl.textContent = message;
       });
     } else {
       errorEl.textContent = message;
@@ -896,6 +922,7 @@ export function initOpenApiViewer(): void {
     }
 
     errorEl.hidden = true;
+    cancelPendingError();
     errorEl.textContent = "";
     jsonInput.removeAttribute("aria-invalid");
 
@@ -921,7 +948,7 @@ export function initOpenApiViewer(): void {
       formatByteSize(doc.byteSize),
     ];
     if (doc.cardsTruncated) {
-      statLabels.push("Tag groups capped at 1,500 cards");
+      statLabels.push("Tag groups capped");
     }
     for (const text of statLabels) {
       const chip = document.createElement("span");
@@ -1096,6 +1123,7 @@ export function initOpenApiViewer(): void {
     const rawText = jsonInput.value;
     if (rawText.trim().length === 0) {
       cancelPendingParse();
+      cancelPendingError();
       errorEl.hidden = true;
       errorEl.textContent = "";
       jsonInput.removeAttribute("aria-invalid");
@@ -1210,6 +1238,7 @@ export function initOpenApiViewer(): void {
     jsonInput.value = "";
     searchInput.value = "";
     activeTag = null;
+    cancelPendingError();
     errorEl.hidden = true;
     errorEl.textContent = "";
     jsonInput.removeAttribute("aria-invalid");
@@ -1279,15 +1308,18 @@ export function initOpenApiViewer(): void {
 
     let expandedNow = 0;
     let expandedRows = 0;
+    let expandedChars = 0;
     let hitBatchCap = false;
     for (const group of renderedGroups) {
       if (group.section.hidden) continue;
       for (const card of group.cards) {
         if (card.details.hidden || card.lastOpen) continue;
-        const cardRows = 1 + card.op.parameters.length + card.op.responses.length;
+        const cost = getOperationCost(card.op);
         if (
           expandedNow > 0 &&
-          (expandedNow >= MAX_EXPAND_ALL_CARDS || expandedRows + cardRows > MAX_EXPAND_ALL_ROWS)
+          (expandedNow >= MAX_EXPAND_ALL_CARDS ||
+            expandedRows + cost.rows > MAX_EXPAND_ALL_ROWS ||
+            expandedChars + cost.chars > MAX_EXPAND_ALL_CHARS)
         ) {
           hitBatchCap = true;
           break;
@@ -1302,7 +1334,8 @@ export function initOpenApiViewer(): void {
         card.details.open = true;
         visibleOpenCount += 1;
         expandedNow += 1;
-        expandedRows += cardRows;
+        expandedRows += cost.rows;
+        expandedChars += cost.chars;
       }
       if (hitBatchCap) break;
     }
@@ -1345,6 +1378,7 @@ export function initOpenApiViewer(): void {
       debounceTimer = null;
     }
     cancelFilterTimers();
+    cancelPendingError();
     if (parseInFlight) {
       requestSeq += 1;
       parseInFlight = false;
