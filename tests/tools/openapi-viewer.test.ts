@@ -576,7 +576,8 @@ describe("openapi-viewer engine", () => {
     expect(result.doc.servers[0]?.url).toBe("https://api.example.com/v2");
     expect(result.doc.servers[1]?.url).toContain("{a}");
     expect(result.doc.servers[2]?.url).toContain("{big}");
-    expect(result.doc.servers[3]?.url).toContain("{env}");
+    expect(result.doc.servers[3]?.url.length).toBeLessThanOrEqual(2_048);
+    expect(result.doc.servers[3]?.url.endsWith("… (truncated)")).toBe(true);
     expect(
       result.doc.diagnostics.some((d) =>
         d.message.includes('Server variable "big" default exceeded 512'),
@@ -781,9 +782,10 @@ describe("openapi-viewer engine", () => {
     expect(performance.now() - noisyStart).toBeLessThan(2_000);
     if (noisyRes.ok) {
       expect(noisyRes.doc.operations).toHaveLength(100);
+      expect(noisyRes.doc.diagnostics.every((d) => !d.path.includes("unknown64"))).toBe(true);
     }
 
-    // 7. 31-hop shared parameter $ref chain is memoized via WeakMap and completes quickly
+    // 7. 31-hop shared parameter $ref chain is memoized via WeakMap and avoids $ref cap
     const chainParams: Record<string, unknown> = {};
     for (let i = 0; i < 31; i += 1) {
       chainParams[`P${i}`] =
@@ -791,7 +793,6 @@ describe("openapi-viewer engine", () => {
           ? { $ref: `#/components/parameters/P${i + 1}` }
           : { name: "x", in: "query", schema: { type: "string" } };
     }
-    const chainStart = performance.now();
     const chainRes = parseOpenApiSpec(
       JSON.stringify({
         openapi: "3.1.0",
@@ -803,6 +804,7 @@ describe("openapi-viewer engine", () => {
               parameters: Array.from({ length: 50 }, () => ({
                 $ref: "#/components/parameters/P0",
               })),
+              get: { responses: { "200": { description: "ok" } } },
             },
           },
         },
@@ -812,7 +814,19 @@ describe("openapi-viewer engine", () => {
       }),
     );
     expect(chainRes.ok).toBe(true);
-    expect(performance.now() - chainStart).toBeLessThan(2_000);
+    if (chainRes.ok) {
+      expect(chainRes.doc.operations).toHaveLength(500);
+      expect(chainRes.doc.operations[0]?.parameters.map((p) => p.name)).toEqual(["x"]);
+      expect(
+        chainRes.doc.diagnostics.every((d) => !d.message.includes("$ref resolution limit")),
+      ).toBe(true);
+      expect(
+        chainRes.doc.diagnostics.some((d) => d.message.includes("Schema display node limit")),
+      ).toBe(true);
+      const lastOpParam =
+        chainRes.doc.operations[chainRes.doc.operations.length - 1]?.parameters[0];
+      expect(lastOpParam?.typeLabel).toBe("truncated");
+    }
 
     // 8. allOf ownProps with __proto__ skips forbidden key without dropping later properties
     const allOfProtoRes = parseOpenApiSpec(
@@ -822,6 +836,160 @@ describe("openapi-viewer engine", () => {
     if (allOfProtoRes.ok) {
       const sample = allOfProtoRes.doc.operations[0]?.requestBody?.contents[0]?.sampleJson;
       expect(sample).toContain('"after": "string"');
+      expect(sample).not.toContain('"__proto__"');
+    }
+  });
+
+  it("enforces Round 4 DAG/escaping, schema $ref memoization, typeLabel/path/server bounds, and curl re-validation", () => {
+    // 1. DAG + control-char JSON escaping is rejected by isValueWithinSize (no heap blowup)
+    const dagLeaf = { a: "\u0000".repeat(40_000) };
+    const dagInner: Record<string, unknown> = {};
+    for (let i = 0; i < 29; i += 1) dagInner[`k${i}`] = { $ref: "#/components/schemas/Leaf" };
+    const dagOuter: Record<string, unknown> = {};
+    for (let i = 0; i < 15; i += 1) {
+      dagOuter[`g${i}`] = { type: "object", properties: dagInner };
+    }
+    const dagRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "DAG", version: "1.0.0" },
+        components: { schemas: { Leaf: { example: dagLeaf } } },
+        paths: {
+          "/dag": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": { schema: { type: "object", properties: dagOuter } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(dagRes.ok).toBe(true);
+    if (dagRes.ok) {
+      expect(dagRes.doc.operations[0]?.responses[0]?.contents[0]?.sampleJson).toBeNull();
+    }
+
+    // 2. MAX_REF_RESOLUTIONS (4,000) triggers single warning + non-schema resolveRefObject cycle
+    const respDefs: Record<string, unknown> = {
+      CycleA: { $ref: "#/components/responses/CycleB" },
+      CycleB: { $ref: "#/components/responses/CycleA" },
+    };
+    const refCapPaths: Record<string, unknown> = {
+      "/cycle": {
+        get: { responses: { "200": { $ref: "#/components/responses/CycleA" } } },
+      },
+    };
+    for (let i = 0; i < 900; i += 1) {
+      const responses: Record<string, unknown> = {};
+      for (let s = 0; s < 5; s += 1) {
+        const key = `R_${i}_${s}`;
+        respDefs[key] = { description: "ok" };
+        responses[`20${s}`] = { $ref: `#/components/responses/${key}` };
+      }
+      refCapPaths[`/r/${i}`] = { get: { responses } };
+    }
+    const refCapRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "RefCap", version: "1.0.0" },
+        components: { responses: respDefs },
+        paths: refCapPaths,
+      }),
+    );
+    expect(refCapRes.ok).toBe(true);
+    if (refCapRes.ok) {
+      expect(
+        refCapRes.doc.diagnostics.some((d) =>
+          d.message.includes("$ref resolution limit (4000) reached"),
+        ),
+      ).toBe(true);
+    }
+
+    // 3. Unbounded schema typeLabel/refName/externalRef/unresolvedRef are capped at 512 chars
+    const huge = "T".repeat(10_000);
+    const labelRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "Labels", version: "1.0.0" },
+        components: {
+          schemas: {
+            Huge: { type: ["string", huge], format: "F".repeat(10_000) },
+          },
+        },
+        paths: {
+          "/labels": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      schema: {
+                        type: "object",
+                        properties: {
+                          h: { $ref: "#/components/schemas/Huge" },
+                          e: { $ref: `https://evil.example/${huge}` },
+                          u: { $ref: `#/components/schemas/${huge}` },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(labelRes.ok).toBe(true);
+    if (labelRes.ok) {
+      const props = labelRes.doc.operations[0]?.responses[0]?.contents[0]?.schema?.properties ?? [];
+      for (const p of props) {
+        expect(p.typeLabel.length).toBeLessThanOrEqual(512);
+        if (p.refName) expect(p.refName.length).toBeLessThanOrEqual(512);
+        if (p.externalRef) expect(p.externalRef.length).toBeLessThanOrEqual(512);
+        if (p.unresolvedRef) expect(p.unresolvedRef.length).toBeLessThanOrEqual(512);
+      }
+    }
+
+    // 4. Duplicate mixed-case methods deduplicate; huge path & raw server.url are bounded; curl refuses truncated/protocol-relative
+    const bigPath = `/${"p".repeat(5_000)}`;
+    const bigServer = `https://example.com/${"s".repeat(3_000)}`;
+    const dupCaseRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "DupCase", version: "1.0.0" },
+        servers: [{ url: bigServer }],
+        paths: {
+          [bigPath]: {
+            get: { responses: { "200": { description: "ok" } } },
+            Get: { responses: { "200": { description: "dup" } } },
+            gEt: { responses: { "200": { description: "dup2" } } },
+          },
+        },
+      }),
+    );
+    expect(dupCaseRes.ok).toBe(true);
+    if (dupCaseRes.ok) {
+      expect(dupCaseRes.doc.operations).toHaveLength(1);
+      const op = dupCaseRes.doc.operations[0]!;
+      expect(op.path.length).toBeLessThanOrEqual(2_048);
+      expect(dupCaseRes.doc.servers[0]?.url.length).toBeLessThanOrEqual(2_048);
+      expect(
+        dupCaseRes.doc.diagnostics.some((d) => d.message.includes("duplicate HTTP method")),
+      ).toBe(true);
+      expect(buildCurlSnippet(op, dupCaseRes.doc.servers[0]!.url, [])).toContain(
+        "# Refused to generate curl command",
+      );
+      expect(buildCurlSnippet({ ...op, path: "//evil.com" }, "/", [])).toContain(
+        "# Refused to generate curl command",
+      );
     }
   });
 

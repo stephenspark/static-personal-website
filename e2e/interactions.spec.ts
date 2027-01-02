@@ -526,6 +526,7 @@ test.describe("interactive behaviors", () => {
     await expect(visibleOps).toHaveCount(2);
     await page.locator("#oas-search").fill("create");
     await expect(visibleOps).toHaveCount(1);
+    await expect(page.locator("#oas-live-region")).toContainText("Showing 1 endpoint");
 
     // Expand all hydrates body lazily and syncs aria-expanded on individual collapse
     const toggleAll = page.locator("#oas-toggle-all");

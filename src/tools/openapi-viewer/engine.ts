@@ -21,9 +21,10 @@ const MAX_SECURITY_SCHEMES = 50;
 const MAX_TAGS = 200;
 const MAX_PATHS = 2_000;
 const MAX_PATH_ITEM_KEY_SCAN = 64;
+const MAX_PATH_LENGTH = 2_048;
 const MAX_REQUIRED_KEYS = 200;
 const MAX_SCHEMA_MERGE_KEYS = 200;
-const MAX_CACHED_KEYS = MAX_SCHEMA_MERGE_KEYS + 4;
+const MAX_CACHED_KEYS = 501;
 const MAX_SUMMARY_CHARS = 512;
 const MAX_DESCRIPTION_CHARS = 8_192;
 const MAX_DIAGNOSTICS = 200;
@@ -200,12 +201,23 @@ interface ResolvedRefObject {
   readonly unresolvedRef: string | null;
 }
 
+interface ResolvedSchemaRef {
+  readonly value: Record<string, unknown> | boolean | null;
+  readonly refName: string | null;
+  readonly circular: boolean;
+  readonly externalRef: string | null;
+  readonly unresolvedRef: string | null;
+  readonly chainDepth: number;
+}
+
 interface ParseCaches {
   readonly scalarPreviews: WeakMap<object, string | null>;
   readonly sampleJson: WeakMap<object, string | null>;
   readonly requiredSets: WeakMap<object, ReadonlySet<string>>;
   readonly refObjects: WeakMap<object, ResolvedRefObject>;
+  readonly schemaRefs: WeakMap<object, ResolvedSchemaRef>;
   readonly objectKeys: WeakMap<object, readonly string[]>;
+  readonly oversizedSamples: WeakSet<object>;
 }
 
 interface DiagnosticCollector {
@@ -345,8 +357,8 @@ function decodePointerToken(segment: string): string {
 
 function refDisplayName(ref: string): string {
   const idx = ref.lastIndexOf("/");
-  if (idx < 0 || idx === ref.length - 1) return ref;
-  return decodePointerToken(ref.slice(idx + 1));
+  const raw = idx < 0 || idx === ref.length - 1 ? ref : decodePointerToken(ref.slice(idx + 1));
+  return asBoundedString(raw, MAX_SUMMARY_CHARS) ?? raw;
 }
 
 /**
@@ -462,6 +474,8 @@ function resolveRefObject(
     return { value: raw, refName: null, circular: false, externalRef: null, unresolvedRef: null };
   }
 
+  // Intentionally caches first-occurrence failures (external/missing/non-object) too,
+  // preserving the 200-item diagnostic budget and avoiding re-walking broken $ref chains.
   if (seenRefs.size === 0 && caches.refObjects.has(raw)) {
     return caches.refObjects.get(raw)!;
   }
@@ -496,6 +510,7 @@ function resolveRefObject(
   }
   budgets.refResolutions += 1;
 
+  const boundedRef = asBoundedString(ref, MAX_SUMMARY_CHARS);
   const resolved = resolveJsonPointer(root, ref);
   if (!resolved.ok) {
     const out: ResolvedRefObject =
@@ -505,14 +520,20 @@ function resolveRefObject(
             diagPath,
             `External $ref "${ref}" is not fetched in offline viewer mode.`,
           ),
-          { value: null, refName: display, circular: false, externalRef: ref, unresolvedRef: null })
+          {
+            value: null,
+            refName: display,
+            circular: false,
+            externalRef: boundedRef,
+            unresolvedRef: null,
+          })
         : (diagnostics.add("error", diagPath, `Unresolved $ref "${ref}" (${resolved.reason}).`),
           {
             value: null,
             refName: display,
             circular: false,
             externalRef: null,
-            unresolvedRef: ref,
+            unresolvedRef: boundedRef,
           });
     if (seenRefs.size === 0) caches.refObjects.set(raw, out);
     return out;
@@ -525,7 +546,7 @@ function resolveRefObject(
       refName: display,
       circular: false,
       externalRef: null,
-      unresolvedRef: ref,
+      unresolvedRef: boundedRef,
     };
     if (seenRefs.size === 0) caches.refObjects.set(raw, out);
     return out;
@@ -570,99 +591,218 @@ function resolveRefObject(
 function resolveSchemaRef(
   root: Record<string, unknown>,
   raw: Record<string, unknown>,
+  budgets: ParseBudgets,
+  caches: ParseCaches,
   diagnostics: DiagnosticCollector,
   diagPath: string,
-  seenRefs: ReadonlySet<string>,
-  keyCache: WeakMap<object, readonly string[]>,
-): {
-  value: Record<string, unknown> | boolean | null;
-  refName: string | null;
-  circular: boolean;
-  externalRef: string | null;
-  unresolvedRef: string | null;
-} {
+  activeRefs: ReadonlySet<string>,
+  remainingHops: number,
+  emitDiagnostics: boolean,
+): ResolvedSchemaRef {
   const ref = getOwn(raw, "$ref");
   if (typeof ref !== "string") {
-    return { value: raw, refName: null, circular: false, externalRef: null, unresolvedRef: null };
+    return {
+      value: raw,
+      refName: null,
+      circular: false,
+      externalRef: null,
+      unresolvedRef: null,
+      chainDepth: 0,
+    };
+  }
+
+  // Only consult raw-level cache when caller has no inherited activeRefs that could alter cycles.
+  if (activeRefs.size === 0 && caches.schemaRefs.has(raw)) {
+    const cached = caches.schemaRefs.get(raw)!;
+    if (cached.chainDepth > remainingHops) {
+      return {
+        value: null,
+        refName: cached.refName,
+        circular: true,
+        externalRef: null,
+        unresolvedRef: null,
+        chainDepth: cached.chainDepth,
+      };
+    }
+    return cached;
   }
 
   const display = refDisplayName(ref);
-  if (seenRefs.has(ref)) {
+  const boundedRef = asBoundedString(ref, MAX_SUMMARY_CHARS);
+  if (activeRefs.has(ref) || remainingHops <= 0) {
     return {
       value: null,
       refName: display,
       circular: true,
       externalRef: null,
       unresolvedRef: null,
+      chainDepth: 1,
     };
   }
 
-  const resolved = resolveJsonPointer(root, ref);
-  if (!resolved.ok) {
-    if (resolved.reason === "external") {
+  if (budgets.refResolutions >= MAX_REF_RESOLUTIONS) {
+    if (emitDiagnostics && !budgets.refResolutionsTruncated) {
+      budgets.refResolutionsTruncated = true;
       diagnostics.add(
         "warning",
         diagPath,
-        `External $ref "${ref}" is not fetched in offline viewer mode.`,
+        `$ref resolution limit (${MAX_REF_RESOLUTIONS}) reached; remaining references were skipped.`,
       );
-      return {
-        value: null,
-        refName: display,
-        circular: false,
-        externalRef: ref,
-        unresolvedRef: null,
-      };
     }
-    diagnostics.add("error", diagPath, `Unresolved $ref "${ref}" (${resolved.reason}).`);
     return {
       value: null,
       refName: display,
       circular: false,
       externalRef: null,
-      unresolvedRef: ref,
+      unresolvedRef: boundedRef,
+      chainDepth: 1,
     };
+  }
+  budgets.refResolutions += 1;
+
+  const resolved = resolveJsonPointer(root, ref);
+  if (!resolved.ok) {
+    if (emitDiagnostics) {
+      if (resolved.reason === "external") {
+        diagnostics.add(
+          "warning",
+          diagPath,
+          `External $ref "${ref}" is not fetched in offline viewer mode.`,
+        );
+      } else {
+        diagnostics.add("error", diagPath, `Unresolved $ref "${ref}" (${resolved.reason}).`);
+      }
+    }
+    const out: ResolvedSchemaRef = {
+      value: null,
+      refName: display,
+      circular: false,
+      externalRef: resolved.reason === "external" ? boundedRef : null,
+      unresolvedRef: resolved.reason === "external" ? null : boundedRef,
+      chainDepth: 1,
+    };
+    if (activeRefs.size === 0) caches.schemaRefs.set(raw, out);
+    return out;
   }
 
   if (typeof resolved.value === "boolean") {
-    return {
+    const out: ResolvedSchemaRef = {
       value: resolved.value,
       refName: display,
       circular: false,
       externalRef: null,
       unresolvedRef: null,
+      chainDepth: 1,
     };
+    if (activeRefs.size === 0) caches.schemaRefs.set(raw, out);
+    return out;
   }
 
   if (!isRecord(resolved.value)) {
-    diagnostics.add("error", diagPath, `$ref "${ref}" did not resolve to a schema object.`);
-    return {
+    if (emitDiagnostics) {
+      diagnostics.add("error", diagPath, `$ref "${ref}" did not resolve to a schema object.`);
+    }
+    const out: ResolvedSchemaRef = {
       value: null,
       refName: display,
       circular: false,
       externalRef: null,
-      unresolvedRef: ref,
+      unresolvedRef: boundedRef,
+      chainDepth: 1,
     };
+    if (activeRefs.size === 0) caches.schemaRefs.set(raw, out);
+    return out;
   }
 
-  return {
-    value: mergeSchemaSiblings(resolved.value, raw, keyCache),
+  const target = resolved.value;
+  if (typeof getOwn(target, "$ref") === "string") {
+    const cachedTarget = caches.schemaRefs.get(target);
+    let chained: ResolvedSchemaRef;
+    if (cachedTarget) {
+      chained =
+        cachedTarget.chainDepth > remainingHops - 1
+          ? {
+              value: null,
+              refName: cachedTarget.refName,
+              circular: true,
+              externalRef: null,
+              unresolvedRef: null,
+              chainDepth: cachedTarget.chainDepth,
+            }
+          : cachedTarget;
+    } else {
+      const nextRefs = new Set(activeRefs);
+      nextRefs.add(ref);
+      chained = resolveSchemaRef(
+        root,
+        target,
+        budgets,
+        caches,
+        diagnostics,
+        diagPath,
+        nextRefs,
+        remainingHops - 1,
+        emitDiagnostics,
+      );
+      // Cache acyclic, non-depth/budget-truncated intermediate chains for O(1) reuse across ops.
+      if (!chained.circular && !budgets.refResolutionsTruncated) {
+        caches.schemaRefs.set(target, chained);
+      }
+    }
+    if (typeof chained.value === "boolean" || chained.value === null) {
+      const out: ResolvedSchemaRef = {
+        ...chained,
+        refName: chained.refName ?? display,
+        chainDepth: chained.chainDepth + 1,
+      };
+      if (activeRefs.size === 0 && !out.circular && !budgets.refResolutionsTruncated) {
+        caches.schemaRefs.set(raw, out);
+      }
+      return out;
+    }
+    const merged = mergeSchemaSiblings(chained.value, raw, caches.objectKeys);
+    const out: ResolvedSchemaRef = {
+      value: merged,
+      refName: display,
+      circular: false,
+      externalRef: null,
+      unresolvedRef: null,
+      chainDepth: chained.chainDepth + 1,
+    };
+    if (activeRefs.size === 0 && !budgets.refResolutionsTruncated) {
+      caches.schemaRefs.set(raw, out);
+    }
+    return out;
+  }
+
+  const out: ResolvedSchemaRef = {
+    value: mergeSchemaSiblings(target, raw, caches.objectKeys),
     refName: display,
     circular: false,
     externalRef: null,
     unresolvedRef: null,
+    chainDepth: 1,
   };
+  if (activeRefs.size === 0) caches.schemaRefs.set(raw, out);
+  return out;
 }
 
 function summarizeTypeLabel(schema: Record<string, unknown>, refName: string | null): string {
   const rawType = getOwn(schema, "type");
-  const format = asString(getOwn(schema, "format"));
+  const format = asBoundedString(getOwn(schema, "format"), MAX_SUMMARY_CHARS);
+  const boundedRefName = refName ? (asBoundedString(refName, MAX_SUMMARY_CHARS) ?? refName) : null;
   const nullable = getOwn(schema, "nullable") === true;
   let base: string;
 
   if (typeof rawType === "string") {
-    base = rawType;
+    base = asBoundedString(rawType, MAX_SUMMARY_CHARS) ?? rawType;
   } else if (Array.isArray(rawType)) {
-    const types = rawType.filter((t): t is string => typeof t === "string");
+    const types: string[] = [];
+    for (const item of rawType.slice(0, 16)) {
+      if (typeof item === "string") {
+        types.push(asBoundedString(item, 64) ?? item);
+      }
+    }
     base = types.length > 0 ? types.join(" | ") : "any";
   } else if (getOwn(schema, "properties")) {
     base = "object";
@@ -674,66 +814,150 @@ function summarizeTypeLabel(schema: Record<string, unknown>, refName: string | n
     base = "oneOf";
   } else if (getOwn(schema, "anyOf")) {
     base = "anyOf";
-  } else if (refName) {
-    base = refName;
+  } else if (boundedRefName) {
+    base = boundedRefName;
   } else {
     base = "any";
   }
 
   if (format && base !== format) base = `${base} (${format})`;
-  if (refName && base !== refName) base = `${base} · ${refName}`;
+  if (boundedRefName && base !== boundedRefName) base = `${base} · ${boundedRefName}`;
   if (nullable && !base.includes("null")) base = `${base} | null`;
-  return base;
+  return asBoundedString(base, MAX_SUMMARY_CHARS) ?? "any";
+}
+
+function estimateJsonStringChars(str: string, limit: number): number {
+  let len = 2;
+  for (let i = 0; i < str.length; i += 1) {
+    const code = str.charCodeAt(i);
+    if (code < 0x20) {
+      len += code === 8 || code === 9 || code === 10 || code === 12 || code === 13 ? 2 : 6;
+    } else if (code === 34 || code === 92) {
+      len += 2;
+    } else {
+      len += 1;
+    }
+    if (len > limit) return -1;
+  }
+  return len;
 }
 
 /**
- * Bounded structural check so giant objects never trigger huge JSON.stringify allocations.
+ * Cycle-safe memoized expanded JSON size check accounting for DAG fan-out,
+ * JSON control/quote escaping, pretty-print indentation, and dictionary-mode key caching.
  */
-function isValueWithinSize(value: unknown, maxChars: number, maxNodes = 400): boolean {
-  let estChars = 0;
+function isValueWithinSize(
+  value: unknown,
+  maxChars: number,
+  maxNodes = 400,
+  keyCache?: WeakMap<object, readonly string[]>,
+  oversizedSet?: WeakSet<object>,
+): boolean {
   let nodes = 0;
-  const stack: unknown[] = [value];
-  const seen = new Set<object>();
+  const visiting = new Set<object>();
+  const sizeCache = new Map<object, number>();
 
-  while (stack.length > 0) {
-    const current = stack.pop();
+  const measure = (current: unknown, depth: number, limit: number): number => {
     nodes += 1;
-    if (nodes > maxNodes || estChars > maxChars) return false;
+    if (nodes > maxNodes || depth > 64 || limit < 0) return -1;
 
-    if (current === null || current === undefined) {
-      estChars += 4;
-    } else if (typeof current === "string") {
-      estChars += current.length + 2;
-    } else if (typeof current === "number" || typeof current === "boolean") {
-      estChars += String(current).length;
-    } else if (typeof current === "object") {
-      if (seen.has(current)) continue;
-      seen.add(current);
-      if (Array.isArray(current)) {
-        if (current.length > maxNodes) return false;
-        for (const item of current) stack.push(item);
-      } else {
-        const keys = takeOwnKeys(current as Record<string, unknown>, maxNodes + 1);
-        if (keys.length > maxNodes) return false;
-        for (const key of keys) {
-          estChars += key.length + 4;
-          stack.push((current as Record<string, unknown>)[key]);
+    if (current === null || current === undefined) return 4;
+    if (typeof current === "string") return estimateJsonStringChars(current, limit);
+    if (typeof current === "number" || typeof current === "boolean") {
+      const len = String(current).length;
+      return len > limit ? -1 : len;
+    }
+    if (typeof current !== "object") return 0;
+
+    if (oversizedSet?.has(current)) return -1;
+    if (visiting.has(current)) return 0;
+    const cached = sizeCache.get(current);
+    if (cached !== undefined) {
+      return cached > limit ? -1 : cached;
+    }
+
+    visiting.add(current);
+    let total = 2;
+    const indentOverhead = 2 + depth * 2;
+
+    if (Array.isArray(current)) {
+      if (current.length > maxNodes) {
+        oversizedSet?.add(current);
+        visiting.delete(current);
+        return -1;
+      }
+      for (const item of current) {
+        const remaining = limit - total - indentOverhead;
+        if (remaining < 0) {
+          visiting.delete(current);
+          return -1;
+        }
+        const itemSize = measure(item, depth + 1, remaining);
+        if (itemSize < 0) {
+          visiting.delete(current);
+          return -1;
+        }
+        total += itemSize + indentOverhead;
+        if (total > maxChars) {
+          oversizedSet?.add(current);
+          visiting.delete(current);
+          return -1;
+        }
+      }
+    } else {
+      const record = current as Record<string, unknown>;
+      const keys = takeOwnKeys(record, maxNodes + 1, undefined, keyCache);
+      if (keys.length > maxNodes) {
+        oversizedSet?.add(current);
+        visiting.delete(current);
+        return -1;
+      }
+      for (const key of keys) {
+        const keySize = estimateJsonStringChars(key, limit - total);
+        if (keySize < 0) {
+          visiting.delete(current);
+          return -1;
+        }
+        const entryOverhead = keySize + 2 + indentOverhead;
+        const remaining = limit - total - entryOverhead;
+        if (remaining < 0) {
+          visiting.delete(current);
+          return -1;
+        }
+        const valSize = measure(record[key], depth + 1, remaining);
+        if (valSize < 0) {
+          visiting.delete(current);
+          return -1;
+        }
+        total += entryOverhead + valSize;
+        if (total > maxChars) {
+          oversizedSet?.add(current);
+          visiting.delete(current);
+          return -1;
         }
       }
     }
-  }
 
-  return estChars <= maxChars;
+    visiting.delete(current);
+    sizeCache.set(current, total);
+    return total;
+  };
+
+  return measure(value, 0, maxChars) >= 0;
 }
 
-function formatScalarPreview(value: unknown, cache: WeakMap<object, string | null>): string | null {
+function formatScalarPreview(
+  value: unknown,
+  cache: WeakMap<object, string | null>,
+  keyCache?: WeakMap<object, readonly string[]>,
+): string | null {
   if (value === undefined) return null;
   if (typeof value === "string") {
     return value.length > 120 ? `${value.slice(0, 117)}...` : value;
   }
   if (typeof value === "object" && value !== null) {
     if (cache.has(value)) return cache.get(value) ?? null;
-    if (!isValueWithinSize(value, 2_000, 80)) {
+    if (!isValueWithinSize(value, 2_000, 80, keyCache)) {
       const label = Array.isArray(value) ? "[...]" : "{...}";
       cache.set(value, label);
       return label;
@@ -764,6 +988,7 @@ function formatScalarPreview(value: unknown, cache: WeakMap<object, string | nul
 function extractSiblingAnnotations(
   schema: Record<string, unknown>,
   cache: WeakMap<object, string | null>,
+  keyCache: WeakMap<object, readonly string[]>,
 ): {
   enumValues: string[];
   defaultValue: string | null;
@@ -773,11 +998,11 @@ function extractSiblingAnnotations(
   const rawEnum = getOwn(schema, "enum");
   if (Array.isArray(rawEnum)) {
     for (const item of rawEnum.slice(0, 24)) {
-      const preview = formatScalarPreview(item, cache);
+      const preview = formatScalarPreview(item, cache, keyCache);
       if (preview !== null) enumValues.push(preview);
     }
   } else if (Object.hasOwn(schema, "const")) {
-    const preview = formatScalarPreview(getOwn(schema, "const"), cache);
+    const preview = formatScalarPreview(getOwn(schema, "const"), cache, keyCache);
     if (preview !== null) enumValues.push(preview);
   }
 
@@ -791,8 +1016,8 @@ function extractSiblingAnnotations(
 
   return {
     enumValues,
-    defaultValue: formatScalarPreview(getOwn(schema, "default"), cache),
-    exampleValue: formatScalarPreview(firstExample, cache),
+    defaultValue: formatScalarPreview(getOwn(schema, "default"), cache, keyCache),
+    exampleValue: formatScalarPreview(firstExample, cache, keyCache),
   };
 }
 
@@ -839,11 +1064,12 @@ function buildSchemaNode(
   required: boolean,
   depth: number,
   activeRefs: ReadonlySet<string>,
-  budget: NodeBudget,
+  budgets: ParseBudgets,
   caches: ParseCaches,
   diagnostics: DiagnosticCollector,
   diagPath: string,
 ): SchemaNode {
+  const budget = budgets.schema;
   if (budget.nodes >= budget.limit) {
     return makeTruncatedNode(name, required);
   }
@@ -874,42 +1100,22 @@ function buildSchemaNode(
   let nextActiveRefs = activeRefs;
   let refName: string | null = null;
   let schema: Record<string, unknown> = rawSchema;
-  let chainSteps = 0;
 
-  while (typeof getOwn(schema, "$ref") === "string") {
+  if (typeof getOwn(schema, "$ref") === "string") {
     const rawRef = String(getOwn(schema, "$ref"));
     const display = refDisplayName(rawRef);
-    refName = refName ?? display;
-
-    if (nextActiveRefs.has(rawRef) || depth + chainSteps >= MAX_REF_DEPTH) {
-      return {
-        name,
-        typeLabel: `${refName} (circular)`,
-        description: asBoundedString(getOwn(schema, "description"), MAX_DESCRIPTION_CHARS),
-        required,
-        deprecated: getOwn(schema, "deprecated") === true,
-        refName,
-        circular: true,
-        externalRef: null,
-        unresolvedRef: null,
-        enumValues: [],
-        defaultValue: null,
-        exampleValue: null,
-        properties: [],
-        items: null,
-        variants: [],
-        variantKind: null,
-        truncated: false,
-      };
-    }
+    refName = display;
 
     const resolved = resolveSchemaRef(
       root,
       schema,
+      budgets,
+      caches,
       diagnostics,
       diagPath,
       nextActiveRefs,
-      caches.objectKeys,
+      MAX_REF_DEPTH - depth,
+      true,
     );
     if (
       resolved.externalRef ||
@@ -919,11 +1125,15 @@ function buildSchemaNode(
     ) {
       return {
         name,
-        typeLabel: resolved.externalRef
-          ? `${refName} (external)`
-          : resolved.circular
-            ? `${refName} (circular)`
-            : `${refName} (unresolved)`,
+        typeLabel:
+          asBoundedString(
+            resolved.externalRef
+              ? `${refName} (external)`
+              : resolved.circular
+                ? `${refName} (circular)`
+                : `${refName} (unresolved)`,
+            MAX_SUMMARY_CHARS,
+          ) ?? "unresolved",
         description: asBoundedString(getOwn(schema, "description"), MAX_DESCRIPTION_CHARS),
         required,
         deprecated: getOwn(schema, "deprecated") === true,
@@ -943,10 +1153,18 @@ function buildSchemaNode(
     }
 
     if (typeof resolved.value === "boolean") {
-      const annotations = extractSiblingAnnotations(schema, caches.scalarPreviews);
+      const annotations = extractSiblingAnnotations(
+        schema,
+        caches.scalarPreviews,
+        caches.objectKeys,
+      );
       return {
         name,
-        typeLabel: resolved.value ? `any · ${refName}` : `never · ${refName}`,
+        typeLabel:
+          asBoundedString(
+            resolved.value ? `any · ${refName}` : `never · ${refName}`,
+            MAX_SUMMARY_CHARS,
+          ) ?? "any",
         description: asBoundedString(getOwn(schema, "description"), MAX_DESCRIPTION_CHARS),
         required,
         deprecated: getOwn(schema, "deprecated") === true,
@@ -967,11 +1185,10 @@ function buildSchemaNode(
     copy.add(rawRef);
     nextActiveRefs = copy;
     schema = resolved.value;
-    chainSteps += 1;
   }
 
   const requiredSet = getRequiredSet(getOwn(schema, "required"), caches.requiredSets);
-  const annotations = extractSiblingAnnotations(schema, caches.scalarPreviews);
+  const annotations = extractSiblingAnnotations(schema, caches.scalarPreviews, caches.objectKeys);
 
   const properties: SchemaNode[] = [];
   const rawProps = getOwn(schema, "properties");
@@ -990,7 +1207,7 @@ function buildSchemaNode(
           requiredSet.has(propKey),
           depth + 1,
           nextActiveRefs,
-          budget,
+          budgets,
           caches,
           diagnostics,
           `${diagPath}.${propKey}`,
@@ -1009,7 +1226,7 @@ function buildSchemaNode(
           false,
           depth + 1,
           nextActiveRefs,
-          budget,
+          budgets,
           caches,
           diagnostics,
           `${diagPath}[]`,
@@ -1035,7 +1252,7 @@ function buildSchemaNode(
             false,
             depth + 1,
             nextActiveRefs,
-            budget,
+            budgets,
             caches,
             diagnostics,
             `${diagPath}.${kind}[${idx}]`,
@@ -1088,9 +1305,12 @@ function synthesizeExampleValue(
   rawSchema: unknown,
   depth: number,
   activeRefs: ReadonlySet<string>,
-  budget: NodeBudget,
-  keyCache: WeakMap<object, readonly string[]>,
+  budgets: ParseBudgets,
+  caches: ParseCaches,
+  diagnostics: DiagnosticCollector,
+  diagPath: string,
 ): unknown {
+  const budget = budgets.sample;
   if (budget.nodes >= budget.limit || depth > 8) {
     return undefined;
   }
@@ -1100,30 +1320,38 @@ function synthesizeExampleValue(
 
   let nextActiveRefs = activeRefs;
   let schema: Record<string, unknown> = rawSchema;
-  let chainSteps = 0;
 
-  while (typeof getOwn(schema, "$ref") === "string") {
+  if (typeof getOwn(schema, "$ref") === "string") {
     const rawRef = String(getOwn(schema, "$ref"));
-    if (nextActiveRefs.has(rawRef) || chainSteps >= MAX_REF_DEPTH) {
-      return `[Circular ${refDisplayName(rawRef)}]`;
+    const resolved = resolveSchemaRef(
+      root,
+      schema,
+      budgets,
+      caches,
+      diagnostics,
+      diagPath,
+      nextActiveRefs,
+      MAX_REF_DEPTH - depth,
+      false,
+    );
+    if (resolved.circular) {
+      return `[Circular ${resolved.refName ?? refDisplayName(rawRef)}]`;
     }
-    const resolved = resolveJsonPointer(root, rawRef);
-    if (!resolved.ok) return undefined;
     if (typeof resolved.value === "boolean") {
       const sibling = readSchemaLiteralExample(schema);
       return sibling.found ? sibling.value : undefined;
     }
-    if (!isRecord(resolved.value)) return undefined;
+    if (!resolved.value) return undefined;
     const copy = new Set(nextActiveRefs);
     copy.add(rawRef);
     nextActiveRefs = copy;
-    schema = mergeSchemaSiblings(resolved.value, schema, keyCache);
-    chainSteps += 1;
+    schema = resolved.value;
   }
 
   const literal = readSchemaLiteralExample(schema);
   if (literal.found) return literal.value;
 
+  const keyCache = caches.objectKeys;
   const allOf = getOwn(schema, "allOf");
   if (Array.isArray(allOf) && allOf.length > 0) {
     const merged: Record<string, unknown> = {};
@@ -1131,7 +1359,16 @@ function synthesizeExampleValue(
     const skipForbidden = (k: string): boolean => FORBIDDEN_POINTER_KEYS.has(k);
     for (const part of allOf) {
       if (budget.nodes >= budget.limit || mergedCount >= 32) break;
-      const value = synthesizeExampleValue(root, part, depth + 1, nextActiveRefs, budget, keyCache);
+      const value = synthesizeExampleValue(
+        root,
+        part,
+        depth + 1,
+        nextActiveRefs,
+        budgets,
+        caches,
+        diagnostics,
+        diagPath,
+      );
       if (isRecord(value)) {
         for (const key of takeOwnKeys(value, 32, skipForbidden, keyCache)) {
           if (!Object.hasOwn(merged, key)) {
@@ -1151,8 +1388,10 @@ function synthesizeExampleValue(
           getOwn(ownProps, key),
           depth + 1,
           nextActiveRefs,
-          budget,
-          keyCache,
+          budgets,
+          caches,
+          diagnostics,
+          diagPath,
         );
         if (sample !== undefined) {
           if (!Object.hasOwn(merged, key) && mergedCount >= 32) break;
@@ -1167,7 +1406,16 @@ function synthesizeExampleValue(
   for (const combo of ["oneOf", "anyOf"] as const) {
     const branches = getOwn(schema, combo);
     if (Array.isArray(branches) && branches.length > 0) {
-      return synthesizeExampleValue(root, branches[0], depth + 1, nextActiveRefs, budget, keyCache);
+      return synthesizeExampleValue(
+        root,
+        branches[0],
+        depth + 1,
+        nextActiveRefs,
+        budgets,
+        caches,
+        diagnostics,
+        diagPath,
+      );
     }
   }
 
@@ -1193,8 +1441,10 @@ function synthesizeExampleValue(
         getOwn(props, key),
         depth + 1,
         nextActiveRefs,
-        budget,
-        keyCache,
+        budgets,
+        caches,
+        diagnostics,
+        diagPath,
       );
       if (sample !== undefined) out[key] = sample;
     }
@@ -1208,8 +1458,10 @@ function synthesizeExampleValue(
       items,
       depth + 1,
       nextActiveRefs,
-      budget,
-      keyCache,
+      budgets,
+      caches,
+      diagnostics,
+      diagPath,
     );
     return sampleItem === undefined ? [] : [sampleItem];
   }
@@ -1235,8 +1487,9 @@ function synthesizeExampleValue(
 function serializeSamplePayload(
   payload: unknown,
   budgets: ParseBudgets,
-  cache: WeakMap<object, string | null>,
+  caches: ParseCaches,
 ): string | null {
+  const cache = caches.sampleJson;
   if (payload === undefined) return null;
   if (
     budgets.serializedSamples >= MAX_SERIALIZED_SAMPLES ||
@@ -1263,7 +1516,15 @@ function serializeSamplePayload(
   } else if (typeof payload === "object" && payload !== null) {
     if (cache.has(payload)) {
       formatted = cache.get(payload) ?? null;
-    } else if (!isValueWithinSize(payload, MAX_SAMPLE_JSON_CHARS * 2, 500)) {
+    } else if (
+      !isValueWithinSize(
+        payload,
+        MAX_SAMPLE_JSON_CHARS * 2,
+        500,
+        caches.objectKeys,
+        caches.oversizedSamples,
+      )
+    ) {
       cache.set(payload, null);
       return null;
     } else {
@@ -1342,13 +1603,15 @@ function formatSampleJson(
         rawSchema,
         0,
         new Set(),
-        budgets.sample,
-        caches.objectKeys,
+        budgets,
+        caches,
+        diagnostics,
+        diagPath,
       );
     }
   }
 
-  return serializeSamplePayload(payload, budgets, caches.sampleJson);
+  return serializeSamplePayload(payload, budgets, caches);
 }
 
 function parseMediaContents(
@@ -1400,7 +1663,7 @@ function parseMediaContents(
           false,
           0,
           new Set(),
-          budgets.schema,
+          budgets,
           caches,
           diagnostics,
           `${diagPath}.${mediaType}`,
@@ -1501,7 +1764,7 @@ function parseParameters(
           required,
           0,
           new Set(),
-          budgets.schema,
+          budgets,
           caches,
           diagnostics,
           `${diagPath}[${idx}].schema`,
@@ -1529,7 +1792,11 @@ function parseParameters(
       description: asBoundedString(getOwn(param, "description"), MAX_DESCRIPTION_CHARS),
       typeLabel,
       enumValues,
-      exampleValue: formatScalarPreview(getOwn(param, "example"), caches.scalarPreviews),
+      exampleValue: formatScalarPreview(
+        getOwn(param, "example"),
+        caches.scalarPreviews,
+        caches.objectKeys,
+      ),
     });
   }
 
@@ -1711,14 +1978,25 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
         diagnostics.add("warning", `servers[${idx}]`, "Server entry is missing a url.");
         continue;
       }
-      const url = substituteServerVariables(
+      const rawSubstituted = substituteServerVariables(
         rawUrl,
         getOwn(entry, "variables"),
         diagnostics,
         `servers[${idx}]`,
       );
+      let displayUrl = rawSubstituted;
+      if (rawSubstituted.length > MAX_SERVER_URL_LENGTH) {
+        if (!isRecord(getOwn(entry, "variables"))) {
+          diagnostics.add(
+            "warning",
+            `servers[${idx}]`,
+            `Server URL exceeded ${MAX_SERVER_URL_LENGTH} characters; truncated for display.`,
+          );
+        }
+        displayUrl = asBoundedString(rawSubstituted, MAX_SERVER_URL_LENGTH) ?? rawSubstituted;
+      }
       servers.push({
-        url,
+        url: displayUrl,
         description: asBoundedString(getOwn(entry, "description"), MAX_DESCRIPTION_CHARS),
       });
     }
@@ -1741,7 +2019,9 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
     sampleJson: new WeakMap(),
     requiredSets: new WeakMap(),
     refObjects: new WeakMap(),
+    schemaRefs: new WeakMap(),
     objectKeys: new WeakMap(),
+    oversizedSamples: new WeakSet(),
   };
 
   const securitySchemes: OpenApiSecurityScheme[] = [];
@@ -1839,12 +2119,12 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
         lowerMethod: HttpMethod;
         rawOp: Record<string, unknown>;
       }> = [];
-      const seenMethodKeys = new Set<string>();
+      const seenLowerMethods = new Set<string>();
 
       for (const method of HTTP_METHODS) {
         const rawOp = getOwn(pathItem, method);
         if (isRecord(rawOp)) {
-          seenMethodKeys.add(method);
+          seenLowerMethods.add(method);
           methodEntries.push({ methodKey: method, lowerMethod: method, rawOp });
         }
       }
@@ -1855,7 +2135,6 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
         undefined,
         caches.objectKeys,
       )) {
-        if (seenMethodKeys.has(methodKey)) continue;
         const lowerMethod = methodKey.toLowerCase();
         if (PATH_ITEM_METADATA_KEYS.has(lowerMethod) || methodKey.startsWith("x-")) continue;
 
@@ -1868,8 +2147,20 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
           continue;
         }
 
+        if (seenLowerMethods.has(lowerMethod)) {
+          if (methodKey !== lowerMethod) {
+            diagnostics.add(
+              "warning",
+              `paths.${pathKey}.${methodKey}`,
+              `Ignored duplicate HTTP method "${methodKey}" (collides with "${lowerMethod}").`,
+            );
+          }
+          continue;
+        }
+
         const rawOp = pathItem[methodKey];
         if (!isRecord(rawOp)) continue;
+        seenLowerMethods.add(lowerMethod);
         methodEntries.push({
           methodKey,
           lowerMethod: lowerMethod as HttpMethod,
@@ -2020,10 +2311,12 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
           : globalSecurity;
 
         const methodUpper = lowerMethod.toUpperCase() as Uppercase<HttpMethod>;
+        const boundedPath = asBoundedString(pathKey, MAX_PATH_LENGTH) ?? pathKey;
+        const opIdSuffix = pathKey.length > MAX_PATH_LENGTH ? `#${operations.length}` : "";
         operations.push({
-          id: `${lowerMethod}:${pathKey}`,
+          id: `${lowerMethod}:${boundedPath}${opIdSuffix}`,
           method: methodUpper,
-          path: pathKey,
+          path: boundedPath,
           summary: asBoundedString(getOwn(rawOp, "summary"), MAX_SUMMARY_CHARS),
           description: asBoundedString(getOwn(rawOp, "description"), MAX_DESCRIPTION_CHARS),
           operationId,
@@ -2110,6 +2403,9 @@ export function buildCurlSnippet(
   securitySchemes: readonly OpenApiSecurityScheme[],
 ): string {
   const trimmed = stripControlChars(baseUrl.trim() || "https://api.example.com");
+  if (trimmed.length > MAX_SERVER_URL_LENGTH || trimmed.endsWith("… (truncated)")) {
+    return "# Refused to generate curl command: server URL exceeds maximum supported length.";
+  }
   const isAllowedBase = /^https?:\/\//i.test(trimmed) || /^\/(?![/\\])/.test(trimmed);
   if (!isAllowedBase) {
     return "# Refused to generate curl command: server URL must use http://, https://, or a relative / path.";
@@ -2153,6 +2449,9 @@ export function buildCurlSnippet(
 
   const queryString = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
   const url = `${cleanBase}${pathWithPlaceholders.startsWith("/") ? "" : "/"}${pathWithPlaceholders}${queryString}`;
+  if (!(/^https?:\/\//i.test(url) || /^\/(?![/\\])/.test(url))) {
+    return "# Refused to generate curl command: resolved URL must use http://, https://, or a relative / path.";
+  }
 
   const lines: string[] = [];
   const methodFlag =

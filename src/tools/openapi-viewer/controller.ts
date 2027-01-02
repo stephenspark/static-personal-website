@@ -1114,6 +1114,8 @@ export function initOpenApiViewer(): void {
     switchToPreviewOnOk = openPreviewOnSuccess;
 
     const dispatch = (): void => {
+      debounceTimer = null;
+      latestRawText = rawText;
       const id = ++requestSeq;
       parseInFlight = true;
       parsingBadge.hidden = false;
@@ -1308,6 +1310,7 @@ export function initOpenApiViewer(): void {
       requestSeq += 1;
       parseInFlight = false;
     }
+    latestRawText = "";
     switchToPreviewOnOk = false;
     parsingBadge.hidden = true;
     if (!event.persisted) {
