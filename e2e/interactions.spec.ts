@@ -809,7 +809,12 @@ test.describe("interactive behaviors", () => {
     const firstCard = page.locator("#oas-groups details").first();
     await expect(firstCard).toContainText("+5 more");
     const multiSpanCount = await firstCard.locator("pre code span").count();
+    expect(multiSpanCount).toBeGreaterThan(0);
     expect(multiSpanCount).toBeLessThanOrEqual(4_000);
+    const lastSampleCode = firstCard.locator("pre:not([aria-label^='curl']) code").last();
+    await expect(lastSampleCode.locator("span")).toHaveCount(0);
+    const hasHorizontalOverflow = await firstCard.evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(hasHorizontalOverflow).toBe(false);
 
     // Non-truncated JSON exceeding MAX_HIGHLIGHT_TOKENS (4,000) falls back to plain textContent (0 spans)
     await page.goto("/tools/jwt-decoder");
@@ -839,23 +844,38 @@ test.describe("interactive behaviors", () => {
     await page.locator("#oas-json-input").fill(swaggerPayload);
     await expect(page.locator("#oas-error")).toContainText("Swagger 2.0");
 
-    // Re-upload the same invalid Swagger file and fire pagehide synchronously before the repeat-error rAF runs
+    // Re-upload the same invalid YAML file and fire pagehide synchronously before the repeat-error rAF runs
     const restored = await page.evaluate(async (raw) => {
       const errorEl = document.getElementById("oas-error");
       const inputEl = document.getElementById("oas-file-input") as HTMLInputElement;
-      const dt = new DataTransfer();
-      dt.items.add(new File([raw], "spec.yaml", { type: "application/yaml" }));
-      inputEl.files = dt.files;
+      const makeYamlFiles = () => {
+        const dt = new DataTransfer();
+        dt.items.add(new File([raw], "spec.yaml", { type: "application/yaml" }));
+        return dt.files;
+      };
+      inputEl.files = makeYamlFiles();
       inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+      const firstErrorText = errorEl?.textContent ?? "";
       // Trigger identical error a second time so rAF clearing activates
-      inputEl.files = dt.files;
+      inputEl.files = makeYamlFiles();
       inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+      const clearedBeforePagehide = errorEl?.textContent ?? "";
       window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+      const syncRestoredAfterPagehide = errorEl?.textContent ?? "";
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      return { hidden: errorEl?.hidden, text: errorEl?.textContent ?? "" };
+      return {
+        hidden: errorEl?.hidden,
+        firstErrorText,
+        clearedBeforePagehide,
+        syncRestoredAfterPagehide,
+        text: errorEl?.textContent ?? "",
+      };
     }, swaggerPayload);
 
     expect(restored.hidden).toBe(false);
+    expect(restored.firstErrorText).toContain("YAML");
+    expect(restored.clearedBeforePagehide).toBe("");
+    expect(restored.syncRestoredAfterPagehide).toContain("YAML");
     expect(restored.text).toContain("YAML");
   });
 });

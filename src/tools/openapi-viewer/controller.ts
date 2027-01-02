@@ -1032,12 +1032,13 @@ export function initOpenApiViewer(): void {
       const secFrag = document.createDocumentFragment();
       for (const scheme of doc.securitySchemes) {
         const card = document.createElement("div");
-        card.className = "rounded-lg border border-base-content/10 bg-base-200/45 p-2.5 text-xs";
+        card.className =
+          "min-w-0 rounded-lg border border-base-content/10 bg-base-200/45 p-2.5 text-xs";
         const title = document.createElement("p");
-        title.className = "font-mono font-semibold text-base-content";
+        title.className = "font-mono font-semibold break-all text-base-content";
         title.textContent = scheme.name;
         const detail = document.createElement("p");
-        detail.className = "mt-0.5 font-mono text-[11px] text-base-content/70";
+        detail.className = "mt-0.5 font-mono text-[11px] break-words text-base-content/70";
         const meta = [
           scheme.type,
           scheme.scheme,

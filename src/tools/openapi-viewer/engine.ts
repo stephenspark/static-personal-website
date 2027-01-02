@@ -1,8 +1,6 @@
 export const MAX_SPEC_BYTES = 5 * 1024 * 1024;
 const MAX_REF_DEPTH = 32;
 const MAX_POINTER_SEGMENTS = 128;
-const MAX_SCHEMA_REF_DIAG_CACHE = 1_000;
-const MAX_LARGE_POINTER_CACHE = 250;
 const MAX_SCHEMA_NODES = 2_000;
 const MAX_SAMPLE_NODES = 2_000;
 const MAX_TOTAL_MEDIA_CONTENTS = 2_000;
@@ -240,7 +238,6 @@ interface ParseCaches {
   readonly refObjects: WeakMap<object, ResolvedRefObject>;
   readonly schemaRefs: WeakMap<object, ResolvedSchemaRef>;
   readonly pointerResults: Map<string, CachedPointerLookup>;
-  readonly largePointerResults: Map<string, CachedPointerLookup>;
   readonly objectKeys: WeakMap<object, readonly string[]>;
   readonly oversizedSamples: WeakSet<object>;
 }
@@ -333,7 +330,7 @@ export function measureOperationRenderCost(op: OpenApiOperation): OperationRende
     acc.chars += op.requestBody.description?.length ?? 0;
     for (const content of op.requestBody.contents) {
       if (content.sampleJson) {
-        acc.chars += op.path.length * 2 + content.mediaType.length * 2 + 64;
+        acc.chars += op.path.length * 2 + content.mediaType.length * 3 + op.method.length * 2 + 71;
         if (firstReqSampleLen === 0 && content.mediaType.toLowerCase().includes("json")) {
           firstReqSampleLen = content.sampleJson.length;
         }
@@ -350,7 +347,11 @@ export function measureOperationRenderCost(op: OpenApiOperation): OperationRende
     for (const content of resp.contents) {
       if (content.sampleJson) {
         acc.chars +=
-          op.path.length * 2 + resp.statusCode.length * 2 + content.mediaType.length * 2 + 64;
+          op.path.length * 2 +
+          resp.statusCode.length * 2 +
+          content.mediaType.length * 3 +
+          op.method.length * 2 +
+          65;
         sampleChars += content.sampleJson.length;
       } else {
         acc.chars += content.mediaType.length;
@@ -474,7 +475,7 @@ export function validateSpecFile(file: {
     file.type === "text/json" ||
     file.type === "text/plain";
   if (!isJsonExt && !isJsonMime) {
-    return `Unsupported file type (${diagToken(file.type || file.name)}). Choose an OpenAPI .json file.`;
+    return `Unsupported file type (${diagToken(file.type)}). Choose an OpenAPI .json file.`;
   }
   return null;
 }
@@ -516,12 +517,35 @@ function decodePointerToken(segment: string): string {
   return decoded.replace(/~1/g, "/").replace(/~0/g, "~");
 }
 
+function decodeDisplaySegment(segment: string): string {
+  let candidate = segment;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      return decodeURIComponent(candidate).replace(/~1/g, "/").replace(/~0/g, "~");
+    } catch {
+      const trimmed = candidate.replace(/%[0-9a-fA-F]{0,2}$/, "");
+      if (trimmed === candidate) break;
+      candidate = trimmed;
+    }
+  }
+  return segment.replace(/~1/g, "/").replace(/~0/g, "~");
+}
+
 function refDisplayName(ref: string): string {
   const idx = ref.lastIndexOf("/");
   const isWhole = idx < 0 || idx === ref.length - 1;
   const raw = isWhole ? ref : ref.slice(idx + 1);
-  const candidate = raw.length > MAX_SUMMARY_CHARS * 4 ? raw.slice(0, MAX_SUMMARY_CHARS * 4) : raw;
-  const decoded = isWhole ? candidate : decodePointerToken(candidate);
+  let candidate = raw;
+  if (!isWhole && raw.length > MAX_SUMMARY_CHARS * 4) {
+    candidate = raw.slice(0, MAX_SUMMARY_CHARS * 4);
+    const lastCode = candidate.charCodeAt(candidate.length - 1);
+    if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+      candidate = candidate.slice(0, -1);
+    }
+  } else if (isWhole && raw.length > MAX_SUMMARY_CHARS * 4) {
+    candidate = raw.slice(0, MAX_SUMMARY_CHARS * 4);
+  }
+  const decoded = isWhole ? candidate : decodeDisplaySegment(candidate);
   return asBoundedString(decoded, MAX_SUMMARY_CHARS) ?? decoded;
 }
 
@@ -658,7 +682,8 @@ function resolveRefObject(
     return { value: null, circular: true };
   }
 
-  if (budgets.refResolutions >= MAX_REF_RESOLUTIONS) {
+  let lookup = caches.pointerResults.get(ref);
+  if (!lookup && budgets.refResolutions >= MAX_REF_RESOLUTIONS) {
     if (!budgets.refResolutionsTruncated) {
       budgets.refResolutionsTruncated = true;
       diagnostics.add(
@@ -670,8 +695,15 @@ function resolveRefObject(
     return { value: null, circular: false };
   }
   budgets.refResolutions += 1;
-
-  const resolved = resolveJsonPointer(root, ref);
+  if (!lookup) {
+    lookup = {
+      resolved: resolveJsonPointer(root, ref),
+      display: refDisplayName(ref),
+      boundedRef: asBoundedString(ref, MAX_SUMMARY_CHARS),
+    };
+    caches.pointerResults.set(ref, lookup);
+  }
+  const resolved = lookup.resolved;
   if (!resolved.ok) {
     if (!diagnostics.truncated) {
       const safeRef = diagToken(ref);
@@ -775,32 +807,23 @@ function resolveSchemaRef(
   // Failed lookups (missing/external/non-object) cannot cycle, so reuse them even when
   // activeRefs.size > 0; non-failed lookups require activeRefs.size === 0 to stay cycle-exact.
   const cachedRaw = caches.schemaRefs.get(raw);
-  if (cachedRaw) {
-    if (cachedRaw.failureDiagnostic) {
-      flushCachedSchemaDiagnostic(cachedRaw, emitDiagnostics, diagnostics, diagPath);
-      return cachedRaw;
+  if (cachedRaw && (cachedRaw.failureDiagnostic || activeRefs.size === 0)) {
+    if (cachedRaw.chainDepth > remainingHops) {
+      return {
+        value: null,
+        refName: cachedRaw.refName,
+        circular: true,
+        externalRef: null,
+        unresolvedRef: null,
+        chainDepth: cachedRaw.chainDepth,
+        traversedRefs: cachedRaw.traversedRefs,
+      };
     }
-    if (activeRefs.size === 0) {
-      if (cachedRaw.chainDepth > remainingHops) {
-        return {
-          value: null,
-          refName: cachedRaw.refName,
-          circular: true,
-          externalRef: null,
-          unresolvedRef: null,
-          chainDepth: cachedRaw.chainDepth,
-          traversedRefs: cachedRaw.traversedRefs,
-        };
-      }
-      flushCachedSchemaDiagnostic(cachedRaw, emitDiagnostics, diagnostics, diagPath);
-      return cachedRaw;
-    }
+    flushCachedSchemaDiagnostic(cachedRaw, emitDiagnostics, diagnostics, diagPath);
+    return cachedRaw;
   }
 
-  const isLargeRef = ref.length > MAX_SUMMARY_CHARS;
-  const cachedPointer = isLargeRef
-    ? caches.largePointerResults.get(ref)
-    : caches.pointerResults.get(ref);
+  let cachedPointer = caches.pointerResults.get(ref);
   const display = cachedPointer ? cachedPointer.display : refDisplayName(ref);
   const boundedRef = cachedPointer
     ? cachedPointer.boundedRef
@@ -817,7 +840,7 @@ function resolveSchemaRef(
     };
   }
 
-  if (budgets.refResolutions >= MAX_REF_RESOLUTIONS) {
+  if (!cachedPointer && budgets.refResolutions >= MAX_REF_RESOLUTIONS) {
     if (emitDiagnostics && !budgets.refResolutionsTruncated) {
       budgets.refResolutionsTruncated = true;
       diagnostics.add(
@@ -838,19 +861,15 @@ function resolveSchemaRef(
   }
   budgets.refResolutions += 1;
 
-  let resolved: JsonPointerResolution;
-  if (cachedPointer) {
-    resolved = cachedPointer.resolved;
-  } else {
-    resolved = resolveJsonPointer(root, ref);
-    if (isLargeRef) {
-      if (caches.largePointerResults.size < MAX_LARGE_POINTER_CACHE) {
-        caches.largePointerResults.set(ref, { resolved, display, boundedRef });
-      }
-    } else if (caches.pointerResults.size < MAX_SCHEMA_REF_DIAG_CACHE) {
-      caches.pointerResults.set(ref, { resolved, display, boundedRef });
-    }
+  if (!cachedPointer) {
+    cachedPointer = {
+      resolved: resolveJsonPointer(root, ref),
+      display,
+      boundedRef,
+    };
+    caches.pointerResults.set(ref, cachedPointer);
   }
+  const resolved = cachedPointer.resolved;
   if (!resolved.ok) {
     const safeRef = diagToken(ref);
     const failureDiagnostic: FailureDiagnostic =
@@ -2315,7 +2334,6 @@ export function parseOpenApiSpec(rawText: string): OpenApiParseResult {
     refObjects: new WeakMap(),
     schemaRefs: new WeakMap(),
     pointerResults: new Map(),
-    largePointerResults: new Map(),
     objectKeys: new WeakMap(),
     oversizedSamples: new WeakSet(),
   };

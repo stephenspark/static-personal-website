@@ -1511,8 +1511,76 @@ describe("openapi-viewer engine", () => {
     if (ariaCostRes.ok) {
       expect(
         measureOperationRenderCost(ariaCostRes.doc.operations[0]!).chars,
-      ).toBeGreaterThanOrEqual(3_098_000);
+      ).toBeGreaterThanOrEqual(3_359_000);
     }
+
+    // 2e8. Sliced percent-encoded $ref display names still decode valid leading escapes, and
+    // circular object/schema $refs reuse the unified MAX_REF_RESOLUTIONS pointer cache.
+    const encodedRefRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "EncodedRef", version: "1.0.0" },
+        paths: {
+          "/enc": {
+            get: {
+              responses: {
+                "200": {
+                  description: "ok",
+                  content: {
+                    "application/json": {
+                      schema: { $ref: `#/components/schemas/${"%20".repeat(683)}` },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(encodedRefRes.ok).toBe(true);
+    if (encodedRefRes.ok) {
+      const refName =
+        encodedRefRes.doc.operations[0]?.responses[0]?.contents[0]?.schema?.refName ?? "";
+      expect(refName).not.toContain("%20");
+      expect(refName.startsWith(" ")).toBe(true);
+    }
+
+    const hugeCircularKey = `c${"~1".repeat(250_000)}`;
+    const circObjRes = parseOpenApiSpec(
+      JSON.stringify({
+        openapi: "3.1.0",
+        info: { title: "CircObj", version: "1.0.0" },
+        components: {
+          examples: {
+            Alias: { $ref: `#/components/examples/${hugeCircularKey}` },
+            [hugeCircularKey]: { $ref: "#/components/examples/Alias" },
+          },
+        },
+        paths: Object.fromEntries(
+          Array.from({ length: 100 }, (_, i) => [
+            `/c/${i}`,
+            {
+              get: {
+                responses: {
+                  "200": {
+                    description: "ok",
+                    content: {
+                      "application/json": {
+                        examples: {
+                          a: { $ref: "#/components/examples/Alias" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          ]),
+        ),
+      }),
+    );
+    expect(circObjRes.ok).toBe(true);
 
     // 2f. resolveSchemaRef chainDepth > remainingHops returns circular when reused at deeper depth
     const depthSchemas: Record<string, unknown> = {};
